@@ -11,6 +11,7 @@ import { hashPassword } from "@/lib/password";
 import { rateLimit, rateLimitResponse } from "@/lib/rate-limit";
 import { z } from "zod";
 import { handleApiError } from "@/lib/error-handler";
+import { getWalletRegistrationPolicy } from "@/lib/wallet-policy";
 
 // Zod schema for validating registration input.
 const RegisterSchema = z.object({
@@ -18,11 +19,6 @@ const RegisterSchema = z.object({
   password: z.string().min(8, "Password must be at least 8 characters"),
   name: z.string().optional(),
 });
-
-interface StatsConfigParsed {
-  enabled?: boolean;
-  welcomeBonus?: number;
-}
 
 export async function POST(req: NextRequest) {
   try {
@@ -48,27 +44,10 @@ export async function POST(req: NextRequest) {
     // Hash the password securely before storing it.
     const hashedPassword = await hashPassword(validData.password);
 
-    // Default values for wallet and welcome bonus.
-    let welcomeBonusAmount = 25.0;
-    let isWalletActive = true;
-
-    // Fetch the store configuration to read the wallet state and welcome bonus.
-    try {
-      const setting = await prisma.storeSetting.findUnique({
-        where: { id: "store-config-default" },
-      });
-      if (setting?.statsConfig) {
-        const parsed: StatsConfigParsed =
-          typeof setting.statsConfig === "string"
-            ? JSON.parse(setting.statsConfig)
-            : (setting.statsConfig as unknown as StatsConfigParsed);
-
-        isWalletActive = parsed.enabled !== false;
-        welcomeBonusAmount = parsed.enabled ? Number(parsed.welcomeBonus ?? 25) : 0;
-      }
-    } catch (configError) {
-      console.warn("[Register API] Failed to parse store statsConfig:", configError);
-    }
+    // Shared policy helper: reads the store configuration for the wallet
+    // state and welcome bonus — the same policy OAuth sign-ups receive via
+    // the NextAuth adapter's createUser override.
+    const policy = await getWalletRegistrationPolicy();
 
     // Create the new user record with the wallet balance if enabled.
     const newUser = await prisma.user.create({
@@ -76,7 +55,7 @@ export async function POST(req: NextRequest) {
         email: cleanEmail,
         name: validData.name || cleanEmail.split("@")[0],
         passwordHash: hashedPassword,
-        balance: isWalletActive ? welcomeBonusAmount : 0,
+        balance: policy.walletEnabled ? policy.welcomeBonusAmount : 0,
         status: "Active",
         role: "user",
       },
