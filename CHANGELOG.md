@@ -3,6 +3,16 @@
 All notable changes to MAISON are documented here. Per-version feature details
 also live in [`README.md`](./README.md#-version-history--changelog).
 
+## [1.3.45] — "Top Rated Only" Sort Requires Real Reviews
+
+### Fixed
+- **"Top Rated Only" no longer ranks review-less products first.** The
+  sort ordered by the stored `rating` alone, so products seeded with
+  `rating: 5.0` but `reviewsCount: 0` appeared above genuinely reviewed
+  ones (e.g. a real 4.8★ with 50 reviews). When `sortBy === "rating"`,
+  the search engine now also requires `reviewsCount > 0`, matching the
+  option's label promise and the 1.3.44 filter fix.
+
 ## [1.3.44] — Shop Rating Filter Requires Real Reviews
 
 ### Fixed
