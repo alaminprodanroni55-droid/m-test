@@ -172,7 +172,7 @@ export function PdpModals({ product, allProducts, sizeCharts, activeVariant, sel
         />
       )}
 
-      <AtelierAICurator product={product} allProducts={allProducts} showStickyBar={showStickyBar} />
+      <AtelierAICurator product={product} allProducts={allProducts} showStickyBar={showStickyBar} activeVariant={activeVariant} />
     </>
   );
 }
