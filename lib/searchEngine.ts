@@ -79,6 +79,13 @@ export async function executeScalableSearch(params: SearchQueryParams): Promise<
     });
   }
 
+  // "Top Rated Only" must not let review-less products with a seeded high
+  // rating outrank genuinely reviewed ones — restrict to products that
+  // actually have reviews.
+  if (params.sortBy === "rating") {
+    whereConditions.push({ reviewsCount: { gt: 0 } });
+  }
+
   const where: Prisma.ProductWhereInput = whereConditions.length > 0 ? { AND: whereConditions } : {};
 
   // Determines the sort order based on the provided sort parameter.
