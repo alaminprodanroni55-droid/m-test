@@ -57,7 +57,7 @@ import SuccessScreen from "./checkout/SuccessScreen";
 export default function CheckoutClient() {
   const _router = useRouter();
   const searchParams = useSearchParams();
-  const { cart, setCartOpen: _setCartOpen } = useCart();
+  const { cart, clearCart, setCartOpen: _setCartOpen } = useCart();
   const { t } = useTranslation();
   const { showToast } = useFeedback();
   const { products, shippingZones = [], storeSettings } = useProducts();
@@ -319,7 +319,8 @@ export default function CheckoutClient() {
     if (!rawConfig) return null;
     try {
       const pb = typeof rawConfig === "string" ? JSON.parse(rawConfig) : rawConfig;
-      const tier3 = Number(pb.tier3 || 500);
+      const rawTier3 = Number(pb.tier3);
+      const tier3 = Number.isFinite(rawTier3) && rawTier3 > 0 ? rawTier3 : 500;
       const giftProductId = pb.giftProductId ? Number(pb.giftProductId) : null;
 
       if (giftProductId && pricingSummary.originalGrossTotal >= tier3) {
@@ -365,9 +366,10 @@ export default function CheckoutClient() {
 
     if (searchParams.get("success") === "true") {
       setIsSuccess(true);
-      if (typeof window !== "undefined") {
-        localStorage.removeItem("maison_cart");
-      }
+      // Clear the cart through the context so both the in-memory state and
+      // the storage sync stay consistent — removing the storage key alone
+      // leaves the stale cart in memory, which the sync effect re-saves.
+      clearCart();
     }
 
     const loadLiveCheckoutDetails = async () => {
@@ -395,7 +397,7 @@ export default function CheckoutClient() {
     };
 
     void loadLiveCheckoutDetails();
-  }, [searchParams, setEmail, setPhone, setName, setAddress, setCity, setPostcode, setUserWalletBalance]);
+  }, [searchParams, setEmail, setPhone, setName, setAddress, setCity, setPostcode, setUserWalletBalance, clearCart]);
 
   // Load the admin-configured custom gateways (MFS, bank wire, etc.).
   useEffect(() => {
@@ -682,7 +684,10 @@ export default function CheckoutClient() {
           })),
         });
 
-        localStorage.removeItem("maison_cart");
+        // Clear the cart through the context so the in-memory state and the
+        // storage sync both reset — a direct storage removal leaves the
+        // stale cart in memory for the sync effect to re-save.
+        clearCart();
         setIsSuccess(true);
         window.scrollTo(0, 0);
 
