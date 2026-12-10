@@ -1162,7 +1162,8 @@
       "deliveryCharge": "Delivery Charge",
       "selectAreaHint": "Select area above",
       "totalPayable": "Total Payable",
-      "sslNote": "256-Bit Encrypted SSL Checkout"
+      "sslNote": "256-Bit Encrypted SSL Checkout",
+      "removeCoupon": "✕ Remove"
     },
     "wallet": {
       "title": "Apply Wallet Credits",
@@ -1198,7 +1199,8 @@
       "orderFailed": "Failed to register order in database.",
       "submitError": "An error occurred while submitting your order.",
       "couponInvalid": "Invalid coupon code."
-    }
+    },
+    "regionNoMatch": "No matching region found."
   },
   "cart": {
     "title": "Shopping Bag",

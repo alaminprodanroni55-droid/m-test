@@ -33,15 +33,22 @@ export function SearchableRegionSelect({
 
   const selectedZone = shippingZones.find((z) => z.id === selectedRegionId);
 
-  // Close the dropdown when clicking outside.
+  // Close the dropdown when clicking outside or pressing Escape.
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
       if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
         setIsOpen(false);
       }
     };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setIsOpen(false);
+    };
     document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
   }, []);
 
   // Filter zones based on the search query.
@@ -113,7 +120,7 @@ export function SearchableRegionSelect({
                 })
               ) : (
                 <div className="p-4 text-center text-xs text-[var(--muted)]">
-                  No matching region found.
+                  {t("checkout.regionNoMatch", "No matching region found.")}
                 </div>
               )}
             </div>

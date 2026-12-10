@@ -35,10 +35,16 @@ export default function OrderSummaryPanel({ shippingZones, currency, freeGiftIte
   const {
     selectedRegionId, setSelectedRegionId, setCity,
     couponInput, setCouponInput,
-    appliedDiscount, appliedCouponLabel,
+    appliedDiscount, setAppliedDiscount, appliedCouponLabel, setAppliedCouponLabel,
     useWalletCredits, setUseWalletCredits,
     userWalletBalance,
   } = useCheckoutStore();
+
+  const handleRemoveCoupon = () => {
+    setAppliedDiscount(0);
+    setAppliedCouponLabel("");
+    setCouponInput("");
+  };
 
   return (
           <div className="md:col-span-5 md:sticky md:top-24 flex flex-col gap-6 text-left order-1 md:order-2 font-sans select-none">
@@ -128,23 +134,40 @@ export default function OrderSummaryPanel({ shippingZones, currency, freeGiftIte
               </div>
 
               {/* Coupon form */}
-              <form onSubmit={handleApplyCoupon} className="w-full border-b border-[var(--border)]/60 pb-5 mb-5">
-                <div className="relative flex items-center w-full bg-[var(--bg)] border border-[var(--border)] rounded-xl overflow-hidden focus-within:border-[var(--gold)] transition-colors">
-                  <input
-                    type="text"
-                    value={couponInput}
-                    onChange={(e) => setCouponInput(e.target.value)}
-                    placeholder={t("checkout.summary.couponPlaceholder", "PROMO CODE")}
-                    className="w-full h-11 bg-transparent px-3.5 text-xs text-[var(--text)] uppercase tracking-wider font-semibold focus:outline-none min-w-0"
-                  />
-                  <button
-                    type="submit"
-                    className="h-11 px-5 bg-[var(--gold)] hover:bg-black text-black hover:text-[var(--gold)] font-bold text-[9.5px] uppercase tracking-widest transition-colors shrink-0 cursor-pointer active:scale-95"
-                  >
-                    {t("checkout.summary.apply", "Apply")}
-                  </button>
-                </div>
-              </form>
+              <div className="w-full border-b border-[var(--border)]/60 pb-5 mb-5">
+                <form onSubmit={handleApplyCoupon}>
+                  <div className="relative flex items-center w-full bg-[var(--bg)] border border-[var(--border)] rounded-xl overflow-hidden focus-within:border-[var(--gold)] transition-colors">
+                    <input
+                      type="text"
+                      value={couponInput}
+                      onChange={(e) => setCouponInput(e.target.value)}
+                      placeholder={t("checkout.summary.couponPlaceholder", "PROMO CODE")}
+                      className="w-full h-11 bg-transparent px-3.5 text-xs text-[var(--text)] uppercase tracking-wider font-semibold focus:outline-none min-w-0"
+                    />
+                    <button
+                      type="submit"
+                      className="h-11 px-5 bg-[var(--gold)] hover:bg-black text-black hover:text-[var(--gold)] font-bold text-[9.5px] uppercase tracking-widest transition-colors shrink-0 cursor-pointer active:scale-95"
+                    >
+                      {t("checkout.summary.apply", "Apply")}
+                    </button>
+                  </div>
+                </form>
+
+                {appliedDiscount > 0 && (
+                  <div className="flex items-center justify-between mt-2.5 px-1">
+                    <span className="text-[9.5px] font-bold text-green-600 uppercase tracking-wider font-mono">
+                      ✓ {t("checkout.summary.coupon", "Promo Coupon ({code})").replace("{code}", appliedCouponLabel)}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={handleRemoveCoupon}
+                      className="text-[9px] uppercase font-bold text-[var(--muted)] hover:text-red-500 tracking-wider transition-colors cursor-pointer"
+                    >
+                      {t("checkout.summary.removeCoupon", "✕ Remove")}
+                    </button>
+                  </div>
+                )}
+              </div>
 
               {/* Wallet credits — shown only when the patron has a balance. */}
               {userWalletBalance > 0 && (
