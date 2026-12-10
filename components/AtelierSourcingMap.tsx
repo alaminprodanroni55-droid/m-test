@@ -350,7 +350,7 @@ export function AtelierSourcingMap({ product }: AtelierSourcingMapProps) {
   const activeStage = stages[activeStep] || stages[0];
 
   return (
-    <div className="p-6 bg-[var(--card-bg)] border border-[var(--border)] rounded-2xl text-left font-sans select-none animate-fadein mt-6">
+    <div className="p-6 bg-[var(--card-bg)] border border-[var(--border)] rounded-2xl text-left font-sans select-none animate-fadein">
       <style>{`
         @keyframes ping {
           75%, 100% { transform: scale(1.8); opacity: 0; }

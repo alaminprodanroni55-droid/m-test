@@ -194,7 +194,7 @@ export function AtelierProductPassport({ product }: AtelierProductPassportProps)
         }
       `}</style>
 
-      <div className="p-6 bg-[var(--card-bg)] border border-[var(--border)] rounded-2xl text-left font-sans select-none animate-fadein mt-6">
+      <div className="p-6 bg-[var(--card-bg)] border border-[var(--border)] rounded-2xl text-left font-sans select-none animate-fadein">
         {/* Header with title and block number */}
         <div className="flex items-center justify-between border-b border-[var(--border)]/40 pb-4 mb-4">
           <div className="flex items-center gap-2.5">

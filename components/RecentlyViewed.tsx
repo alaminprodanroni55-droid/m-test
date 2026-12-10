@@ -65,7 +65,7 @@ export function RecentlyViewed({ currentProductId }: { currentProductId?: number
   if (recentProducts.length === 0) return null;
 
   return (
-    <div className="border-t border-[var(--border)] mt-16 pt-12 font-sans select-none text-left animate-fadein">
+    <div className="font-sans select-none text-left animate-fadein">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-end mb-6 gap-4">
         <div>
           <span className="text-[9px] uppercase tracking-[0.3em] text-[var(--gold)] font-bold block mb-1 flex items-center gap-1.5">

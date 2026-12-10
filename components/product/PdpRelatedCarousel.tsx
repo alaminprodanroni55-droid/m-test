@@ -18,7 +18,7 @@ export function PdpRelatedCarousel({ relatedProducts, scrollRef }: PdpRelatedCar
   return (
     <>
         {/* Related products carousel */}
-        <div className="border-t border-[var(--border)] mt-20 pt-16 font-sans select-none">
+        <div className="font-sans select-none">
           <div className="flex flex-col sm:flex-row justify-between items-start sm:items-end mb-8 gap-4">
             <div className="text-left">
               <span className="font-sans text-[10px] tracking-[0.4em] text-[var(--gold)] uppercase block mb-2 font-bold">

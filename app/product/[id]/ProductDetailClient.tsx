@@ -35,6 +35,7 @@ import { PdpLightbox } from "@/components/product/PdpLightbox";
 import { PdpMonogramPreview } from "@/components/product/PdpMonogramPreview";
 import { PdpStickyBar } from "@/components/product/PdpStickyBar";
 import { PdpRelatedCarousel } from "@/components/product/PdpRelatedCarousel";
+import { PdpBand, PDP_CONTAINER } from "@/components/product/PdpBand";
 
 import { useProductSelection } from "@/hooks/product/useProductSelection";
 import { useProductPricing } from "@/hooks/product/useProductPricing";
@@ -137,7 +138,9 @@ export default function ProductDetailClient({
 
   return (
     <div className="min-h-screen bg-[var(--bg)] pt-20 sm:pt-24 md:pt-28 pb-20 md:pb-16 font-sans text-left">
-      <div className="max-w-7xl mx-auto px-4 md:px-8">
+      {/* Constrained luxury container: wide gutters on every screen, stepping
+          up on xl/2xl monitors so big desktops stay balanced, never stretched. */}
+      <div className={PDP_CONTAINER}>
         
         {/* Back navigation */}
         <div className="mb-8 flex justify-between items-center border-b border-[var(--border)]/60 pb-5">
@@ -202,17 +205,34 @@ export default function ProductDetailClient({
           </div>
 
         </div>
-
-        {/* Feature modules rendered below the fold */}
-        <MixAndMatch currentProduct={product} allProducts={allProducts} />
-        <AtelierProductPassport product={product} />
-        <AtelierSourcingMap product={product} />
-        <AtelierCoShopping product={product} allProducts={allProducts} />
-
-        <PdpRelatedCarousel relatedProducts={relatedProducts} scrollRef={scrollRef} />
-
-        <RecentlyViewed currentProductId={product.id} />
       </div>
+
+      {/* Full-bleed editorial bands below the fold: each module owns the entire
+          viewport width while its content stays aligned with the grid above.
+          Alternating tones give the page a deliberate contract — expand rhythm. */}
+      <PdpBand tone="default">
+        <MixAndMatch currentProduct={product} allProducts={allProducts} />
+      </PdpBand>
+
+      <PdpBand tone="muted">
+        <AtelierProductPassport product={product} />
+      </PdpBand>
+
+      <PdpBand tone="default">
+        <AtelierSourcingMap product={product} />
+      </PdpBand>
+
+      <PdpBand tone="muted">
+        <AtelierCoShopping product={product} allProducts={allProducts} />
+      </PdpBand>
+
+      <PdpBand tone="default">
+        <PdpRelatedCarousel relatedProducts={relatedProducts} scrollRef={scrollRef} />
+      </PdpBand>
+
+      <PdpBand tone="muted">
+        <RecentlyViewed currentProductId={product.id} />
+      </PdpBand>
 
       <PdpModals
         product={product}
