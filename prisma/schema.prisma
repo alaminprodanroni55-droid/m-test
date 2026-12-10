@@ -285,6 +285,7 @@ model User {
   role          String    @default("user")
   accounts      Account[]
   sessions      Session[]
+  passwordResetTokens PasswordResetToken[]
   phone         String?
   balance       Float     @default(150.0)
   status        String    @default("Active")
@@ -323,6 +324,22 @@ model Session {
   userId       String
   expires      DateTime
   user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+// Single-use password reset tokens. Only the SHA-256 hash of the token is
+// stored, so a database leak cannot mint reset links. Tokens expire and are
+// marked used on consumption (see app/api/auth/reset-password).
+model PasswordResetToken {
+  id        String    @id @default(cuid())
+  userId    String
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
 }

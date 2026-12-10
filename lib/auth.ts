@@ -238,4 +238,10 @@ export const authOptions: NextAuthOptions = {
   },
 
   secret: process.env.NEXTAUTH_SECRET,
+
+  // Branded error page for failed sign-ins (OAuth failures, unlinked
+  // accounts) instead of NextAuth's unstyled default.
+  pages: {
+    error: "/auth/error",
+  },
 };

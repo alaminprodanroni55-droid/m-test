@@ -15,6 +15,8 @@ const API_DIR = path.join(process.cwd(), "app", "api");
 // so they must be rate-limited; the Stripe webhook verifies its signature.
 const PUBLIC_RATE_LIMITED = new Set([
   "auth/register",
+  "auth/forgot-password",
+  "auth/reset-password",
   "checkout/stripe",
   "coupons/validate",
   "newsletter",

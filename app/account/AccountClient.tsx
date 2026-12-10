@@ -9,14 +9,14 @@
 "use client";
 
 import { ApiError, postJson } from "@/lib/api/client";
-import { RegisterResponseSchema } from "@/lib/api/schemas";
+import { RegisterResponseSchema, PasswordResetResponseSchema } from "@/lib/api/schemas";
 import type { RegisterRequest } from "@/lib/api/schemas";
 import type { FormEvent} from "react";
 import { useState, useEffect, useMemo } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useSession, signIn, signOut, getSession } from "next-auth/react";
+import { useSession, signIn, signOut, getSession, getProviders } from "next-auth/react";
 import {
   User as UserIcon, Package, MapPin, Wallet, LogOut,
   Mail, Lock, Eye, EyeOff, ShieldCheck
@@ -119,6 +119,18 @@ export default function AccountClient({
   const [isLoggingIn, setIsLoggingIn] = useState(false);
   const [isSignUp, setIsSignUp] = useState(false);
 
+  // Google sign-in only renders when the server actually exposes the
+  // provider — without this, the button promised a flow the store had not
+  // configured and bounced visitors to a raw NextAuth page.
+  const [hasGoogleProvider, setHasGoogleProvider] = useState(false);
+
+  // Password recovery: forgot-password request mode and the set-new-password
+  // mode (entered via /account?reset=<token> from the reset email).
+  const [isForgotMode, setIsForgotMode] = useState(false);
+  const [forgotSent, setForgotSent] = useState(false);
+  const [resetToken, setResetToken] = useState("");
+  const [isResetting, setIsResetting] = useState(false);
+
   // Seed state from server-provided props so the first paint has real data
   // instead of flashing empty fields.
   const [profile, setProfile] = useState<ProfileData>(
@@ -163,6 +175,20 @@ export default function AccountClient({
   useEffect(() => {
     setMounted(true);
 
+    // Detect which auth providers the server exposes for this deployment.
+    getProviders()
+      .then((providers) => setHasGoogleProvider(Boolean(providers?.google)))
+      .catch(() => setHasGoogleProvider(false));
+
+    // A reset link from the recovery email enters here: pick up the token,
+    // then strip it from the URL so it is not left lying in the address bar.
+    const urlToken = searchParams.get("reset");
+    if (urlToken && /^[a-f0-9]{64}$/i.test(urlToken)) {
+      setResetToken(urlToken);
+      setIsForgotMode(false);
+      window.history.replaceState(null, "", "/account");
+    }
+
     // If the server already shipped both profile and orders, skip the
     // client-side fetch entirely — otherwise we'd trigger a redundant
     // network waterfall on every page load.
@@ -203,7 +229,7 @@ export default function AccountClient({
         })
         .catch(() => {});
     }
-  }, [status, initialProfile, initialOrders.length, language]);
+  }, [status, initialProfile, initialOrders.length, language, searchParams]);
 
   // Guard against SSR/CSR mismatch before we know the session state.
   if (!mounted) {
@@ -215,6 +241,60 @@ export default function AccountClient({
       </div>
     );
   }
+
+  // Requests a password recovery email. The server answers identically for
+  // existing and unknown accounts, so the shared success state is honest.
+  const handleForgotPassword = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!loginEmail) {
+      showToast(t("account.auth.fillRequired", "Please fill out required fields."), "error");
+      return;
+    }
+    setIsLoggingIn(true);
+    try {
+      await postJson("/api/auth/forgot-password", PasswordResetResponseSchema, { email: loginEmail });
+      setForgotSent(true);
+    } catch (err) {
+      showToast(
+        err instanceof ApiError ? err.message : t("account.auth.forgotFailed", "Could not send the reset email. Please try again."),
+        "error"
+      );
+    } finally {
+      setIsLoggingIn(false);
+    }
+  };
+
+  // Consumes the emailed token and sets the new password.
+  const handlePasswordReset = async (e: FormEvent) => {
+    e.preventDefault();
+    if (loginPassword.length < 8) {
+      showToast(t("account.auth.passwordMin", "Password must be at least 8 characters long."), "error");
+      return;
+    }
+    if (loginPassword !== loginConfirmPassword) {
+      showToast(t("account.auth.passwordMismatch", "Passwords do not match. Please re-check."), "error");
+      return;
+    }
+    setIsResetting(true);
+    try {
+      const result = await postJson("/api/auth/reset-password", PasswordResetResponseSchema, {
+        token: resetToken,
+        password: loginPassword,
+      });
+      showToast(t("account.auth.resetSuccess", result.message), "success");
+      setResetToken("");
+      setLoginPassword("");
+      setLoginConfirmPassword("");
+      setIsSignUp(false);
+    } catch (err) {
+      showToast(
+        err instanceof ApiError ? err.message : t("account.auth.resetFailed", "Could not update the password. Please request a new link."),
+        "error"
+      );
+    } finally {
+      setIsResetting(false);
+    }
+  };
 
    // Handles both login and registration with role-based routing.
   const handleCredentialsLogin = async (e: FormEvent) => {
@@ -337,6 +417,152 @@ export default function AccountClient({
     });
   };
 
+  // Set-new-password mode, entered from the emailed reset link.
+  if (status === "unauthenticated" && !session && resetToken) {
+    return (
+      <div className="min-h-screen bg-[var(--bg)] flex items-center justify-center px-6 font-sans">
+        <div className="w-full max-w-md bg-[var(--card-bg)] border border-[var(--border)] rounded-3xl p-6 md:p-8 shadow-xl text-center">
+          <div className="flex flex-col items-center gap-1.5 mb-6">
+            <span className="font-sans text-[8px] tracking-[0.4em] text-[var(--gold)] uppercase font-bold block mb-1">
+              {t("account.auth.portalTitle", "Private Access Portal")}
+            </span>
+            <h1 className="text-2xl font-serif font-normal text-[var(--text)] tracking-wider">
+              {t("account.auth.resetTitle", "Choose a New Password")}
+            </h1>
+            <div className="w-10 h-0.5 bg-[var(--gold)] mt-2" />
+          </div>
+
+          <form onSubmit={handlePasswordReset} className="space-y-4 text-left">
+            <div>
+              <label className="block text-[8px] uppercase tracking-wider text-[var(--muted)] font-bold mb-2">
+                {t("account.auth.newPassword", "New Password")}
+              </label>
+              <div className="relative">
+                <input
+                  type={showPassword ? "text" : "password"}
+                  required
+                  minLength={8}
+                  autoComplete="new-password"
+                  value={loginPassword}
+                  onChange={(e) => setLoginPassword(e.target.value)}
+                  placeholder="••••••••"
+                  className="w-full bg-[var(--bg)] border border-[var(--border)] rounded-md pl-10 pr-10 py-3 text-xs text-[var(--text)] focus:outline-none focus:border-[var(--gold)] transition-colors"
+                />
+                <Lock size={14} className="absolute left-3.5 top-3.5 text-[var(--muted)]" />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword(!showPassword)}
+                  className="absolute right-3.5 top-3.5 text-[var(--muted)] hover:text-[var(--gold)] cursor-pointer focus:outline-none transition-colors"
+                  title={showPassword ? t("account.auth.hidePassword", "Hide password") : t("account.auth.showPassword", "Show password")}
+                >
+                  {showPassword ? <EyeOff size={14} /> : <Eye size={14} />}
+                </button>
+              </div>
+              <span className="block text-[8px] text-[var(--gold)] font-mono mt-1">{t("account.auth.passwordHint", "Min. 8 chars")}</span>
+            </div>
+
+            <div>
+              <label className="block text-[8px] uppercase tracking-wider text-[var(--muted)] font-bold mb-2">
+                {t("account.auth.confirmPassword", "Confirm Password")}
+              </label>
+              <div className="relative">
+                <input
+                  type={showPassword ? "text" : "password"}
+                  required
+                  autoComplete="new-password"
+                  value={loginConfirmPassword}
+                  onChange={(e) => setLoginConfirmPassword(e.target.value)}
+                  placeholder="••••••••"
+                  className="w-full bg-[var(--bg)] border border-[var(--border)] rounded-md pl-10 pr-10 py-3 text-xs text-[var(--text)] focus:outline-none focus:border-[var(--gold)] transition-colors"
+                />
+                <Lock size={14} className="absolute left-3.5 top-3.5 text-[var(--muted)]" />
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              disabled={isResetting}
+              className="w-full py-3 bg-[var(--gold)] text-black text-[10px] font-bold uppercase tracking-widest rounded-lg hover:opacity-90 transition-opacity disabled:opacity-60 cursor-pointer"
+            >
+              {isResetting ? t("account.auth.processing", "Processing...") : t("account.auth.resetSubmit", "Update Password")}
+            </button>
+          </form>
+        </div>
+      </div>
+    );
+  }
+
+  // Forgot-password request mode.
+  if (status === "unauthenticated" && !session && isForgotMode) {
+    return (
+      <div className="min-h-screen bg-[var(--bg)] flex items-center justify-center px-6 font-sans">
+        <div className="w-full max-w-md bg-[var(--card-bg)] border border-[var(--border)] rounded-3xl p-6 md:p-8 shadow-xl text-center">
+          <div className="flex flex-col items-center gap-1.5 mb-6">
+            <span className="font-sans text-[8px] tracking-[0.4em] text-[var(--gold)] uppercase font-bold block mb-1">
+              {t("account.auth.portalTitle", "Private Access Portal")}
+            </span>
+            <h1 className="text-2xl font-serif font-normal text-[var(--text)] tracking-wider">
+              {t("account.auth.forgotTitle", "Reset Your Password")}
+            </h1>
+            <div className="w-10 h-0.5 bg-[var(--gold)] mt-2" />
+          </div>
+
+          {forgotSent ? (
+            <div className="space-y-5">
+              <p className="text-xs text-[var(--muted)] leading-relaxed">
+                {t("account.auth.forgotSent", "If an account exists for this email, a reset link has been sent. Please check your inbox — the link is valid for 30 minutes.")}
+              </p>
+              <button
+                type="button"
+                onClick={() => { setIsForgotMode(false); setForgotSent(false); }}
+                className="w-full py-3 border border-[var(--gold)] text-[var(--gold)] text-xs font-bold uppercase tracking-widest rounded-lg hover:bg-[var(--gold)] hover:text-black transition-colors cursor-pointer"
+              >
+                {t("account.auth.backToLogin", "Back to Login")}
+              </button>
+            </div>
+          ) : (
+            <form onSubmit={handleForgotPassword} className="space-y-4 text-left">
+              <p className="text-xs text-[var(--muted)] leading-relaxed">
+                {t("account.auth.forgotIntro", "Enter the email linked to your private account and we will send you a reset link.")}
+              </p>
+              <div>
+                <label className="block text-[8px] uppercase tracking-wider text-[var(--muted)] font-bold mb-2">
+                  {t("account.auth.email", "Email Address")}
+                </label>
+                <div className="relative">
+                  <input
+                    type="email"
+                    required
+                    autoComplete="email"
+                    value={loginEmail}
+                    onChange={(e) => setLoginEmail(e.target.value)}
+                    placeholder="patron@example.com"
+                    className="w-full bg-[var(--bg)] border border-[var(--border)] rounded-md pl-10 pr-4 py-3 text-xs text-[var(--text)] focus:outline-none focus:border-[var(--gold)] transition-colors"
+                  />
+                  <Mail size={14} className="absolute left-3.5 top-3.5 text-[var(--muted)]" />
+                </div>
+              </div>
+              <button
+                type="submit"
+                disabled={isLoggingIn}
+                className="w-full py-3 bg-[var(--gold)] text-black text-[10px] font-bold uppercase tracking-widest rounded-lg hover:opacity-90 transition-opacity disabled:opacity-60 cursor-pointer"
+              >
+                {isLoggingIn ? t("account.auth.processing", "Processing...") : t("account.auth.forgotSubmit", "Send Reset Link")}
+              </button>
+              <button
+                type="button"
+                onClick={() => setIsForgotMode(false)}
+                className="w-full text-[10px] text-[var(--muted)] hover:text-[var(--gold)] uppercase tracking-widest font-bold cursor-pointer bg-transparent border-none"
+              >
+                {t("account.auth.backToLogin", "Back to Login")}
+              </button>
+            </form>
+          )}
+        </div>
+      </div>
+    );
+  }
+
   // Unauthenticated visitors see the login / register portal.
   if (status === "unauthenticated" && !session) {
     return (
@@ -396,6 +622,15 @@ export default function AccountClient({
                 <label className="block text-[8px] uppercase tracking-wider text-[var(--muted)] font-bold">
                   {t("account.auth.password", "Private Password")}
                 </label>
+                {!isSignUp && (
+                  <button
+                    type="button"
+                    onClick={() => { setIsForgotMode(true); setForgotSent(false); }}
+                    className="text-[8px] text-[var(--muted)] hover:text-[var(--gold)] font-bold cursor-pointer bg-transparent border-none"
+                  >
+                    {t("account.auth.forgotLink", "Forgot password?")}
+                  </button>
+                )}
                 {isSignUp && (
                   <span className="text-[8px] text-[var(--gold)] font-mono">{t("account.auth.passwordHint", "Min. 8 chars")}</span>
                 )}
@@ -479,6 +714,7 @@ export default function AccountClient({
             </button>
           </p>
 
+          {hasGoogleProvider && (
           <div className="relative flex py-4 items-center select-none">
             <div className="flex-grow border-t border-[var(--border)]/60" />
             <span className="flex-shrink mx-4 text-[8px] text-[var(--muted)] uppercase tracking-widest font-bold">
@@ -486,7 +722,9 @@ export default function AccountClient({
             </span>
             <div className="flex-grow border-t border-[var(--border)]/60" />
           </div>
+          )}
 
+          {hasGoogleProvider && (
           <button
             type="button"
             onClick={() => signIn("google")}
@@ -500,6 +738,7 @@ export default function AccountClient({
             </svg>
             {t("account.auth.google", "Continue with Google")}
           </button>
+          )}
         </div>
       </div>
     );

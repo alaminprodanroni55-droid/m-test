@@ -15,6 +15,7 @@ import { NextResponse } from "next/server";
 const RATE_LIMIT_CONFIG = {
   login: { limit: 5, window: 60 },      // 5 login attempts per 60 seconds
   loginEmail: { limit: 10, window: 900 }, // 10 attempts per account per 15 minutes
+  passwordReset: { limit: 3, window: 900 }, // 3 reset emails per IP per 15 minutes
   checkout: { limit: 10, window: 60 },  // 10 order submissions per 60 seconds
   upload: { limit: 10, window: 60 },    // 10 public uploads per 60 seconds
   form: { limit: 5, window: 60 },       // 5 public form submissions per 60 seconds

@@ -3,6 +3,28 @@
 All notable changes to MAISON are documented here. Per-version feature details
 also live in [`README.md`](./README.md#-version-history--changelog).
 
+## [1.3.74] — Auth Pass 2: Password Recovery, Provider-Aware Google Button, Branded OAuth Errors
+
+### Added
+- **Password recovery flow.** "Forgot password?" on the login portal sends a
+  reset email through the admin-configured delivery provider (Resend/SMTP).
+  Links (`/account?reset=<token>`) are single-use, expire after 30 minutes,
+  and only the token's SHA-256 hash is stored (new `PasswordResetToken`
+  table — schema, migration and `database/schema.sql` shipped together).
+  The forgot-password endpoint answers identically for existing and unknown
+  accounts, and checks email-configuration availability before the account
+  lookup so missing email setup never leaks which addresses are registered.
+- **Branded sign-in error page** (`/auth/error`, wired via NextAuth
+  `pages.error`) for failed OAuth flows, including the "Google account not
+  linked" case, replacing NextAuth's unstyled default page.
+
+### Fixed
+- **The "Continue with Google" button now renders only when the Google
+  provider is actually configured** (`getProviders()` check) — previously it
+  always showed and bounced unconfigured stores' visitors to a raw NextAuth
+  page. The "Or Connect Via" divider hides with it.
+- **Registration now caps the name field at 100 characters.**
+
 ## [1.3.73] — Login Audit: Honest Auth Error Codes, Query Forwarding, Autocomplete
 
 ### Fixed
