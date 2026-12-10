@@ -73,7 +73,8 @@
     "remove_from_wishlist": "إزالة من المفضلة",
     "toggle_wishlist_aria": "تبديل المفضلة",
     "select_variant_aria": "اختيار {color}",
-    "added": "تمت الإضافة"
+    "added": "تمت الإضافة",
+    "stockOnRequest": "يُؤكَّد التوفر عند إتمام الطلب"
   },
   "pdp": {
     "skuCopyTitle": "انقر لنسخ رمز SKU",

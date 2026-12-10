@@ -3,6 +3,23 @@
 All notable changes to MAISON are documented here. Per-version feature details
 also live in [`README.md`](./README.md#-version-history--changelog).
 
+## [1.3.46] — QuickView Honest Rating & Stock
+
+### Fixed
+- **QuickView no longer shows a fabricated 5-star rating on review-less
+  products.** The rating row (`product.rating || 5` with "(0 reviews)")
+  is now hidden entirely when `reviewsCount` is 0, matching the PDP and
+  shop-card behavior.
+- **QuickView no longer fabricates stock.** The `soldLast24h ? 12 : 35`
+  fallback lost its invented 35 — with no usable stock data the modal now
+  shows an honest "Availability confirmed at checkout" (new
+  `product.stockOnRequest` key in en/bn/ar) and keeps the buy buttons
+  enabled (real stock is still enforced by the cart). The simulated
+  `soldLast24h → 12` urgency path stays by design.
+- **Malformed variant stock no longer renders "NaN Available".** The
+  variant/SKU stock is now parsed with a `Number.isFinite` guard; a
+  non-numeric value is treated as unknown instead of NaN.
+
 ## [1.3.45] — "Top Rated Only" Sort Requires Real Reviews
 
 ### Fixed

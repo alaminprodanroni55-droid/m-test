@@ -179,16 +179,20 @@ export function QuickViewModal() {
   }, [currentOldPrice, currentPrice]);
 
   // Hook: Determine the available stock count for the selected configuration.
-  const currentStock = useMemo(() => {
+  // Null means no usable stock data — the UI then shows an honest
+  // availability message instead of a fabricated count. The soldLast24h → 12
+  // path is the simulated-urgency fallback and stays by design.
+  const currentStock: number | null = useMemo(() => {
     if (!product) return 0;
-    if (activeSKU && typeof activeSKU.stock === "number" && !isNaN(activeSKU.stock)) {
-      return Number(activeSKU.stock);
+    if (activeSKU && typeof activeSKU.stock === "number" && Number.isFinite(activeSKU.stock)) {
+      return activeSKU.stock;
     }
     const rawStock = activeVariant?.stock;
     if (rawStock !== undefined && rawStock !== null && rawStock !== "") {
-      return Number(rawStock);
+      const parsed = Number(rawStock);
+      return Number.isFinite(parsed) ? parsed : null;
     }
-    return product.soldLast24h ? 12 : 35;
+    return product.soldLast24h ? 12 : null;
   }, [product, activeSKU, activeVariant]);
 
   // Hook: Check if the product is already in the wishlist.
@@ -308,21 +312,23 @@ export function QuickViewModal() {
                 {product.title}
               </h3>
 
-              {/* Rating */}
-              <div className="flex items-center gap-1.5 mt-2">
-                <div className="flex text-[var(--gold)] text-xs">
-                  {[...Array(5)].map((_, i) => (
-                    <Star
-                      key={i}
-                      size={12}
-                      fill={i < Math.round(product.rating || 5) ? "currentColor" : "none"}
-                    />
-                  ))}
+              {/* Rating — hidden entirely when the product has no reviews */}
+              {(product.reviewsCount || 0) > 0 && (
+                <div className="flex items-center gap-1.5 mt-2">
+                  <div className="flex text-[var(--gold)] text-xs">
+                    {[...Array(5)].map((_, i) => (
+                      <Star
+                        key={i}
+                        size={12}
+                        fill={i < Math.round(product.rating || 5) ? "currentColor" : "none"}
+                      />
+                    ))}
+                  </div>
+                  <span className="text-[10px] text-[var(--muted)] font-semibold">
+                    {product.rating || 5} ({product.reviewsCount} reviews)
+                  </span>
                 </div>
-                <span className="text-[10px] text-[var(--muted)] font-semibold">
-                  {product.rating || 5} ({product.reviewsCount || 0} reviews)
-                </span>
-              </div>
+              )}
 
               {/* Pricing */}
               <div className="flex items-baseline gap-2.5 mt-3 pt-3 border-t border-[var(--border)]/50">
@@ -378,7 +384,11 @@ export function QuickViewModal() {
 
             {/* Dynamic Stock Status Indicator */}
             <div className="text-[9px] font-bold uppercase tracking-wider flex items-center gap-1.5 pt-1">
-              {currentStock > 0 ? (
+              {currentStock === null ? (
+                <span className="text-[var(--gold)]">
+                  {t("product.stockOnRequest", "Availability confirmed at checkout")}
+                </span>
+              ) : currentStock > 0 ? (
                 currentStock <= 5 ? (
                   <span className="text-amber-500 flex items-center gap-1 animate-pulse">
                     <Flame size={12} /> Low Stock: Only {currentStock} Left!
