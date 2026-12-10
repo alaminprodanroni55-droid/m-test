@@ -1,21 +1,21 @@
 // components/AtelierSourcingMap.tsx
 // This component renders an interactive heritage GPS sourcing map for a product,
 // displaying the geographical lifecycle of materials and craftsmanship. It uses
-// Leaflet to render a dark satellite map with animated golden polyline routes
+// Leaflet (bundled locally via the shared useLeaflet hook — no CDN dependency)
+// to render a dark satellite map with animated golden polyline routes
 // connecting each sourcing stage, along with markers that highlight the active
 // stage. The component supports dynamic sourcing configurations from the product
 // data and falls back to default stages based on product category.
 
 "use client";
 
-import type * as L from "leaflet";
-
 import { useState, useEffect, useRef, useMemo } from "react";
-import { MapPin, Globe, Compass, Leaf, UserCheck, RefreshCw, Plus, Minus, Route } from "lucide-react";
+import { MapPin, Globe, Compass, Leaf, UserCheck, RefreshCw, Plus, Minus, Route, WifiOff } from "lucide-react";
 import type { Product } from "@/types/ecommerce";
 import { useProducts } from "@/context/ProductsContext";
 import { KineticTitle } from "@/components/KineticTitle";
 import { useTranslation } from "@/context/LanguageContext";
+import { useLeaflet, type LeafletMap, type LeafletMarker, type LeafletPolyline } from "@/hooks/useLeaflet";
 
 interface AtelierSourcingMapProps {
   product: Product;
@@ -43,12 +43,13 @@ export function AtelierSourcingMap({ product }: AtelierSourcingMapProps) {
   const brandName = storeSettings?.storeName || "Maison";
 
   const [activeStep, setActiveStep] = useState(0);
-  const [isMapReady, setIsMapReady] = useState(false);
+
+  const { L, isReady: isMapReady, error: mapError, retry: retryMap } = useLeaflet();
 
   const mapRef = useRef<HTMLDivElement | null>(null);
-  const leafletMapRef = useRef<L.Map | null>(null);
-  const markersRef = useRef<L.Marker[]>([]);
-  const polylineRef = useRef<L.Polyline | null>(null);
+  const leafletMapRef = useRef<LeafletMap | null>(null);
+  const markersRef = useRef<LeafletMarker[]>([]);
+  const polylineRef = useRef<LeafletPolyline | null>(null);
 
   // Reset to the first stage when the product changes.
   useEffect(() => {
@@ -199,46 +200,25 @@ export function AtelierSourcingMap({ product }: AtelierSourcingMapProps) {
     return { isEnabled: true, stages: defaultStages };
   }, [product, brandName]);
 
-  // Load Leaflet CSS and JavaScript dynamically.
+  // Keep the Leaflet canvas in sync with its container. Without this, tiles
+  // render grey or misaligned whenever the container resizes after init
+  // (desktop viewport changes, PDP band reflows, mobile orientation flips).
   useEffect(() => {
-    let isMounted = true;
-    if (typeof window === "undefined") return;
+    const el = mapRef.current;
+    if (!isMapReady || !el || typeof ResizeObserver === "undefined") return;
 
-    if (!document.getElementById("leaflet-css")) {
-      const link = document.createElement("link");
-      link.id = "leaflet-css";
-      link.rel = "stylesheet";
-      link.href = "https://unpkg.com/leaflet@1.9.4/dist/leaflet.css";
-      document.head.appendChild(link);
-    }
-
-    if (!window.L) {
-      if (!document.getElementById("leaflet-js")) {
-        const script = document.createElement("script");
-        script.id = "leaflet-js";
-        script.src = "https://unpkg.com/leaflet@1.9.4/dist/leaflet.js";
-        script.onload = () => {
-          if (isMounted) setIsMapReady(true);
-        };
-        document.body.appendChild(script);
-      } else {
-        const existingScript = document.getElementById("leaflet-js");
-        existingScript?.addEventListener("load", () => {
-          if (isMounted) setIsMapReady(true);
-        });
-      }
-    } else {
-      setIsMapReady(true);
-    }
+    const ro = new ResizeObserver(() => leafletMapRef.current?.invalidateSize());
+    ro.observe(el);
+    const settle = setTimeout(() => leafletMapRef.current?.invalidateSize(), 250);
 
     return () => {
-      isMounted = false;
+      ro.disconnect();
+      clearTimeout(settle);
     };
-  }, []);
+  }, [isMapReady]);
 
   // Initialize and update the Leaflet map whenever the map is ready or the active step changes.
   useEffect(() => {
-    const L = window.L;
     if (!isMapReady || !L || !mapRef.current) return;
 
     const currentStage = stages[activeStep] || stages[0];
@@ -322,7 +302,7 @@ export function AtelierSourcingMap({ product }: AtelierSourcingMapProps) {
       marker.on("click", () => setActiveStep(idx));
       markersRef.current.push(marker);
     });
-  }, [isMapReady, activeStep, stages]);
+  }, [isMapReady, activeStep, stages, L]);
 
   // Clean up the map instance on unmount.
   useEffect(() => {
@@ -391,7 +371,22 @@ export function AtelierSourcingMap({ product }: AtelierSourcingMapProps) {
 
       {/* Map Container */}
       <div className="relative aspect-[16/9] md:aspect-[21/9] w-full rounded-2xl border border-[var(--border)] bg-stone-950 overflow-hidden shadow-2xl">
-        {!isMapReady && (
+        {mapError ? (
+          <div className="absolute inset-0 bg-stone-950 z-20 flex flex-col items-center justify-center gap-3 px-6 text-center">
+            <WifiOff size={18} className="text-[var(--gold)]" />
+            <span className="text-[var(--gold)] font-mono text-[9px] uppercase tracking-widest">
+              {t("passport.map_error", "Live map could not be loaded. Check your connection and try again.")}
+            </span>
+            <button
+              type="button"
+              onClick={retryMap}
+              className="mt-1 flex items-center gap-1.5 rounded-lg border border-[var(--gold)]/40 bg-[var(--gold)]/10 px-3.5 py-1.5 text-[9px] font-mono font-bold uppercase tracking-widest text-[var(--gold)] transition-colors hover:bg-[var(--gold)] hover:text-black cursor-pointer"
+            >
+              <RefreshCw size={11} />
+              {t("passport.map_retry", "Retry")}
+            </button>
+          </div>
+        ) : !isMapReady && (
           <div className="absolute inset-0 bg-stone-950/90 z-20 flex flex-col items-center justify-center gap-2 text-[var(--gold)] font-mono text-[9px] uppercase tracking-widest animate-pulse">
             <RefreshCw size={16} className="animate-spin" />
             <span>{t("passport.map_loading", "Loading High-Definition Satellite Map...")}</span>

@@ -3,6 +3,25 @@
 All notable changes to MAISON are documented here. Per-version feature details
 also live in [`README.md`](./README.md#-version-history--changelog).
 
+## [1.3.33] — GPS Map Reliability Fix
+
+### Fixed
+- **Leaflet no longer loads from the unpkg CDN.** The sourcing map (PDP) and
+  the store-stock modal map previously injected `leaflet.js`/`leaflet.css`
+  from `unpkg.com` at runtime — when that CDN was blocked, throttled or slow
+  (a common failure outside US/EU regions), the map never initialized and
+  stayed on an infinite "Loading…" spinner. Leaflet is now a bundled npm
+  dependency loaded through a new shared `useLeaflet` hook with a 10s timeout.
+- **Graceful failure UI:** if the map library still cannot load, both maps
+  render an on-brand fallback with a Retry button instead of a spinner that
+  never resolves.
+- **`invalidateSize()` sync:** a `ResizeObserver` (plus a post-init settle
+  tick) now keeps the Leaflet canvas in sync with its container, eliminating
+  grey/misaligned tiles after modal open animations, PDP band reflows or
+  viewport/orientation changes.
+- New `passport.map_error`, `passport.map_retry`, `pdpMod.store.mapError` and
+  `pdpMod.store.mapRetry` strings added to all three locales (en/bn/ar).
+
 ## [1.3.32] — Final Audit Polish (Docs Accuracy + Container Sweep)
 
 ### UI
