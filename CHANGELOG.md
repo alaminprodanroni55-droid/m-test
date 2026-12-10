@@ -3,6 +3,24 @@
 All notable changes to MAISON are documented here. Per-version feature details
 also live in [`README.md`](./README.md#-version-history--changelog).
 
+## [1.3.69] — Account Audit Pass 4: Consistent Welcome Bonus on Google Sign-Ups
+
+### Fixed
+- **Google OAuth sign-ups now receive the same admin-configured welcome
+  bonus as email registrations.** The NextAuth Prisma adapter's default
+  `createUser` silently fell back to the schema's unrelated hardcoded
+  `balance` default (150 credits) — so while the email registration API
+  honored the store's wallet settings (bonus amount, or zero when the
+  wallet is disabled), Google sign-ups always started with 150 credits
+  regardless of configuration. A `createUser` override now applies the
+  shared policy (bonus when the wallet is enabled, zero when not), and
+  the wallet banner's promise holds for every registration path.
+- The policy now lives in one place: a shared `getWalletRegistrationPolicy()`
+  helper (`lib/wallet-policy.ts`) reads the store `statsConfig` with
+  safe documented defaults (wallet on, 25 credits) and never throws on a
+  database outage; the registration API reuses it instead of its own
+  inline copy.
+
 ## [1.3.68] — Account Audit Pass 3: Per-Account Login Throttle
 
 ### Fixed

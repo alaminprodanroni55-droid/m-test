@@ -5,12 +5,14 @@
 // suspension checks during login and sign-in attempts.
 
 import type { NextAuthOptions } from "next-auth";
+import type { AdapterUser } from "next-auth/adapters";
 import { PrismaAdapter } from "@auth/prisma-adapter";
 import { prisma } from "@/lib/prisma";
 import GoogleProvider from "next-auth/providers/google";
 import CredentialsProvider from "next-auth/providers/credentials";
 import { verifyPassword } from "@/lib/password";
 import { rateLimitByIdentifier } from "@/lib/rate-limit";
+import { getWalletRegistrationPolicy } from "@/lib/wallet-policy";
 import { DEMO_MODE_ENABLED } from "@/lib/demo-guard";
 import { getGoogleAuthConfig } from "@/lib/secure-settings";
 
@@ -157,8 +159,25 @@ export async function getAuthOptions(): Promise<NextAuthOptions> {
 }
 
 export const authOptions: NextAuthOptions = {
-  // Uses Prisma as the database adapter for storing user sessions and accounts.
-  adapter: PrismaAdapter(prisma) as NextAuthOptions["adapter"],
+  // Prisma adapter for storing users, sessions, and OAuth accounts. The
+  // createUser override applies the same admin-configured welcome bonus the
+  // email registration API grants — without it, OAuth sign-ups silently
+  // fell back to the schema's unrelated `balance` default (150).
+  adapter: {
+    ...(PrismaAdapter(prisma) as NextAuthOptions["adapter"]),
+    async createUser(data: AdapterUser) {
+      const policy = await getWalletRegistrationPolicy();
+      const user = await prisma.user.create({
+        data: {
+          ...data,
+          balance: policy.walletEnabled ? policy.welcomeBonusAmount : 0,
+          role: "user",
+          status: "Active",
+        },
+      });
+      return user as unknown as AdapterUser;
+    },
+  },
 
   providers: buildProviders({
     clientId: process.env.GOOGLE_CLIENT_ID || "",
