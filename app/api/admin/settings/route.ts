@@ -265,6 +265,21 @@ export async function PATCH(request: Request) {
       ...(body.enableBankWire !== undefined && { enableBankWire: Boolean(body.enableBankWire) }),
       ...(body.enableCod !== undefined && { enableCod: Boolean(body.enableCod) }),
 
+      // BNPL bank-card EMI issuers — accepts an array or a newline-separated
+      // string from the admin form; stored as a sanitized string array.
+      ...(body.bnplEmiBanks !== undefined && {
+        bnplEmiBanks: (() => {
+          const raw = Array.isArray(body.bnplEmiBanks)
+            ? body.bnplEmiBanks
+            : String(body.bnplEmiBanks).split("\n");
+          const banks = raw
+            .map((b: unknown) => String(b ?? "").trim())
+            .filter((b: string) => b.length > 0 && b.length <= 80)
+            .slice(0, 20);
+          return banks.length > 0 ? banks : Prisma.JsonNull;
+        })(),
+      }),
+
       // Currency / forex config. Code is normalised to upper-case so
       // lookups against the rates table stay predictable.
       ...(body.currencyCode !== undefined && { currencyCode: String(body.currencyCode).toUpperCase().trim() }),

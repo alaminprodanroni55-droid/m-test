@@ -243,6 +243,9 @@ export interface StoreSettings {
   enableBankWire?: boolean;
   enableCod?: boolean;
 
+  // Admin-managed BNPL bank-card EMI issuer list shown at checkout.
+  bnplEmiBanks?: string[] | null;
+
   // Live Forex and target ISO currency configuration
   currencyCode?: string;
   autoConvertRates?: boolean;

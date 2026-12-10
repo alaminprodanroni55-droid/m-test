@@ -303,6 +303,8 @@ export default function SettingsTab({
     setEnableBankWire,
     enableCod,
     setEnableCod,
+    bnplEmiBanksText,
+    setBnplEmiBanksText,
     paymentMethodPayload,
   } = usePaymentMethodSettings(storeSettings);
 
@@ -637,6 +639,8 @@ export default function SettingsTab({
           setEnableBankWire={setEnableBankWire}
           enableCod={enableCod}
           setEnableCod={setEnableCod}
+          bnplEmiBanksText={bnplEmiBanksText}
+          setBnplEmiBanksText={setBnplEmiBanksText}
         />
 
         <PaymentKeysSection
