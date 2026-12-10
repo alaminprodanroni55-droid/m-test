@@ -1311,7 +1311,13 @@
       "orConnect": "Or Connect Via",
       "google": "Continue with Google",
       "namePlaceholder": "John Doe",
-      "verifying": "Verifying Credentials..."
+      "verifying": "Verifying Credentials...",
+      "registerSuccessNoWallet": "Account created successfully! Welcome to the private circle.",
+      "demoAccess": "One-Click Demo Access",
+      "demoAdmin": "Login as Admin",
+      "demoCustomer": "Login as Customer",
+      "demoSigningIn": "Signing in...",
+      "demoUnavailable": "Demo access is unavailable right now. Please try the manual login below."
     },
     "dashboard": {
       "directory": "Private Member Directory",

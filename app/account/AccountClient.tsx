@@ -253,7 +253,14 @@ export default function AccountClient({
           return;
         }
 
-        showToast(t("account.auth.registerSuccess", "Account created successfully with welcome bonus!"), "success");
+        // The welcome bonus only lands when the wallet feature is enabled —
+        // the toast must not promise credits the register API never grants.
+        showToast(
+          walletConfig.enabled
+            ? t("account.auth.registerSuccess", "Account created successfully with welcome bonus!")
+            : t("account.auth.registerSuccessNoWallet", "Account created successfully! Welcome to the private circle."),
+          "success"
+        );
       }
 
       // Execute credentials authentication
@@ -285,7 +292,9 @@ export default function AccountClient({
       } else {
         showToast(t("account.auth.loggedIn", "Logged in to {store} Private Circle.").replace("{store}", storeName), "success");
         const callbackUrl = searchParams.get("callbackUrl");
-        if (callbackUrl && !callbackUrl.startsWith("/admin")) {
+        // Same-origin paths only: external and protocol-relative URLs
+        // (https://…, //…) would turn login into an open redirect.
+        if (callbackUrl && callbackUrl.startsWith("/") && !callbackUrl.startsWith("//")) {
           router.push(callbackUrl);
         } else {
           router.refresh();
