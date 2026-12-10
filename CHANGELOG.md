@@ -3,6 +3,24 @@
 All notable changes to MAISON are documented here. Per-version feature details
 also live in [`README.md`](./README.md#-version-history--changelog).
 
+## [1.3.73] — Login Audit: Honest Auth Error Codes, Query Forwarding, Autocomplete
+
+### Fixed
+- **Login failures now show the honest reason instead of a blanket "Invalid
+  email or password."** NextAuth surfaces the `authorize` error message
+  verbatim in `signIn`'s result, but the client ignored it — so a throttled
+  account saw "wrong password". The credentials provider now throws stable
+  codes (`LOGIN_THROTTLED`, `INVALID_CREDENTIALS`, `ACCOUNT_SUSPENDED`,
+  `MISSING_CREDENTIALS`) and the client maps them to localized messages
+  (new `account.auth.loginThrottled` / `account.auth.accountSuspended`
+  keys in en/bn/ar).
+- **`/login` forwards query parameters** — `/login?callbackUrl=/wishlist`
+  previously dropped the callback on the redirect to `/account`; shared or
+  hand-typed login links now keep their post-login destination.
+- **Added `autoComplete` attributes to the auth form** (`email`, `name`,
+  `current-password` / `new-password`) so password managers and browser
+  autofill work correctly on login and sign-up.
+
 ## [1.3.72] — Category Audit Pass 3: Dead Metadata Removal, Unknown-Slug Recovery, Param Trimming
 
 ### Fixed
