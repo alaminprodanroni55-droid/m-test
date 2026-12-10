@@ -3,6 +3,18 @@
 All notable changes to MAISON are documented here. Per-version feature details
 also live in [`README.md`](./README.md#-version-history--changelog).
 
+## [1.3.47] — Shop URL Parameter Hardening
+
+### Fixed
+- **Malformed shop URLs can no longer break the page.** The client-side
+  filter state trusted URL params (`?minPrice=abc`, `?rating=xyz`,
+  `?sort=hack`) without validation, which could render "$NaN", break the
+  dual-range slider styles, produce an inverted price range with empty
+  results, or trigger API 400 rejections that left stale data. Initial
+  values are now validated and clamped: finite-check for prices with
+  bounds clamping and a swap for inverted ranges, 1–5 range check for the
+  rating, and an allowlist for the sort option (fallback "featured").
+
 ## [1.3.46] — QuickView Honest Rating & Stock
 
 ### Fixed

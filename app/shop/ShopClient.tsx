@@ -451,15 +451,26 @@ export default function ShopClient({
     const cat = searchParams.get("category");
     return cat ? cat.split(",") : [];
   });
-  const [priceRange, setPriceRange] = useState<[number, number]>([
-    Number(searchParams.get("minPrice") || absoluteMin),
-    Number(searchParams.get("maxPrice") || absoluteMax),
-  ]);
-  const [selectedRating, setSelectedRating] = useState<number | null>(() => {
-    const r = searchParams.get("rating");
-    return r ? Number(r) : null;
+  // URL params are untrusted (shared/bookmarked/edited links): parse with
+  // finite+bounds validation so malformed values can never render as NaN
+  // or produce an inverted price range / rejected API request.
+  const [priceRange, setPriceRange] = useState<[number, number]>(() => {
+    const rawMin = Number(searchParams.get("minPrice"));
+    const rawMax = Number(searchParams.get("maxPrice"));
+    let lo = Number.isFinite(rawMin) ? Math.min(absoluteMax, Math.max(absoluteMin, rawMin)) : absoluteMin;
+    let hi = Number.isFinite(rawMax) ? Math.min(absoluteMax, Math.max(absoluteMin, rawMax)) : absoluteMax;
+    if (lo > hi) [lo, hi] = [hi, lo];
+    return [lo, hi];
   });
-  const [sortBy, setSortBy] = useState(() => searchParams.get("sort") || "featured");
+  const [selectedRating, setSelectedRating] = useState<number | null>(() => {
+    const r = Number(searchParams.get("rating"));
+    return Number.isFinite(r) && r >= 1 && r <= 5 ? r : null;
+  });
+  const [sortBy, setSortBy] = useState(() => {
+    const allowed = ["featured", "price-asc", "price-desc", "rating", "alphabetical", "newest"];
+    const s = searchParams.get("sort");
+    return s && allowed.includes(s) ? s : "featured";
+  });
   const [currentPage, setCurrentPage] = useState(1);
   const [itemsPerPage, setItemsPerPage] = useState<number>(12);
 
