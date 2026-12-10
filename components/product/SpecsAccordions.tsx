@@ -7,6 +7,7 @@ import { localizeRichDetailBlocks, localizeProductTabs } from "@/lib/richBlockTr
 import { localizeText } from "@/lib/i18n-content";
 import type { Product, ProductQuestion, ProductReview, RichDetailBlock } from "@/types/ecommerce";
 import SmartImage from "@/components/ui/SmartImage";
+import { VideoEmbed } from "@/components/ui/VideoEmbed";
 
 const ProductReviews = dynamic(() => import("@/components/ProductReviews").then((m) => m.ProductReviews), { ssr: false });
 const ProductQA = dynamic(() => import("@/components/ProductQA").then((m) => m.ProductQA), { ssr: false });
@@ -139,35 +140,15 @@ export function SpecsAccordions({ product, expandedTabIndices, toggleTabIndex, q
                               const vimeoMatch = cleanUrl.match(/vimeo\.com\/(?:.*\/)?([0-9]+)/i);
 
                               return (
-                                <div key={bIdx} className="relative w-full max-w-lg aspect-video rounded-2xl overflow-hidden border border-[var(--border)] bg-black my-4 shadow-md">
-                                  {isDirectFile ? (
-                                    <video
-                                      src={cleanUrl}
-                                      controls
-                                      playsInline
-                                      loop
-                                      className="w-full h-full object-cover"
-                                    />
-                                  ) : ytId ? (
-                                    <iframe
-                                      src={`https://www.youtube.com/embed/${ytId}?rel=0&modestbranding=1`}
-                                      className="w-full h-full border-0"
-                                      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                                      allowFullScreen
-                                      title={t("pdp.videoTitle", "Product Video")}
-                                    />
-                                  ) : vimeoMatch && vimeoMatch[1] ? (
-                                    <iframe
-                                      src={`https://player.vimeo.com/video/${vimeoMatch[1]}`}
-                                      className="w-full h-full border-0"
-                                      allow="autoplay; fullscreen; picture-in-picture"
-                                      allowFullScreen
-                                      title={t("pdp.videoTitle", "Product Video")}
-                                    />
-                                  ) : (
-                                    <video src={cleanUrl} controls playsInline className="w-full h-full object-cover" />
-                                  )}
-                                </div>
+                                <VideoEmbed
+                                  key={bIdx}
+                                  src={isDirectFile ? cleanUrl : ytId ? `https://www.youtube.com/embed/${ytId}?rel=0&modestbranding=1` : `https://player.vimeo.com/video/${vimeoMatch?.[1]}`}
+                                  title={t("pdp.videoTitle", "Product Video")}
+                                  direct={isDirectFile}
+                                  allow={isDirectFile ? undefined : ytId ? "accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" : "autoplay; fullscreen; picture-in-picture"}
+                                  fallbackHref={isDirectFile ? undefined : cleanUrl}
+                                  className="w-full max-w-lg aspect-video rounded-2xl border border-[var(--border)] bg-black my-4 shadow-md"
+                                />
                               );
                             }
                             return null;

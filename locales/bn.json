@@ -195,7 +195,9 @@
     "privateServicesTitle": "{brand} প্রাইভেট সার্ভিসেস",
     "privateServicesDesc": "প্রাইভেট ভিডিও কনসালটেশনের সময় নিন বা আমাদের ফিজিক্যাল অ্যাটেলিয়েগুলোতে স্টক দেখুন।",
     "bookConsultation": "কনসালটেশন বুক করুন",
-    "checkStoreStock": "স্টোরের স্টক দেখুন"
+    "checkStoreStock": "স্টোরের স্টক দেখুন",
+    "videoLoading": "ভিডিও লোড হচ্ছে...",
+    "videoWatchDirect": "ভিডিও চলছে না? সরাসরি খুলুন"
   },
   "pdpMod": {
     "waitlist": {
@@ -218,7 +220,6 @@
       "copiedToast": "প্রোডাক্ট লিংক ক্লিপবোর্ডে কপি হয়েছে!",
       "sharedToast": "সফলভাবে শেয়ার হয়েছে!",
       "nativeShareText": "{storeName}-এ \"{title}\" আবিষ্কার করুন।",
-      "qrPreparingToast": "ডাউনলোডের জন্য QR কোড ইমেজ প্রস্তুত হচ্ছে...",
       "qrDownloadedToast": "QR কোড ইমেজ সফলভাবে ডাউনলোড হয়েছে!",
       "qrDownloadFailToast": "QR কোড ইমেজ ডাউনলোড করতে ব্যর্থ হয়েছে।",
       "nativeShare": "মোবাইল নেটিভ শেয়ার শিট খুলুন",
@@ -234,7 +235,6 @@
       "emailLink": "ইমেইল লিংক",
       "qrTitle": "মোবাইল QR স্ক্যান করুন",
       "qrDesc": "মার্কেটিং কার্ডের জন্য ফোনের ক্যামেরা দিয়ে স্ক্যান করুন বা PNG ইমেজ ডাউনলোড করুন।",
-      "downloading": "ডাউনলোড হচ্ছে...",
       "downloadQr": "QR ইমেজ ডাউনলোড করুন",
       "qrAlt": "প্রোডাক্ট পেজ QR"
     },

@@ -3,6 +3,28 @@
 All notable changes to MAISON are documented here. Per-version feature details
 also live in [`README.md`](./README.md#-version-history--changelog).
 
+## [1.3.35] — Local QR Generation & Video Embed Resilience
+
+### Fixed
+- **QR codes are now generated entirely on-device.** The AR modal and the
+  Share modal previously fetched codes from `api.qrserver.com` — a blocked or
+  slow third-party API left the AR mobile hand-off QR blank and broke the
+  share-QR download. Both now render through a new shared `QrCodeImage`
+  component powered by the bundled `qrcode` package (`useQrDataUrl` hook):
+  no network call, a branded pulsing placeholder while generating, and a
+  muted fallback icon on failure. The share-QR download now writes the local
+  data URL directly (no fetch/blob step).
+- **Video embeds never render as dead black boxes.** A new shared
+  `VideoEmbed` component wraps every third-party iframe (YouTube, Vimeo,
+  Instagram, TikTok, Facebook in reviews; YouTube/Vimeo in spec accordions;
+  direct MP4/WebM files keep the native player): a branded skeleton sits
+  behind the frame until the provider paints, and a "Video not playing?
+  Open it directly" pill links to the source platform so the review or spec
+  video is always reachable even when embeds are blocked.
+- New i18n strings in all three locales (en/bn/ar): `pdp.videoLoading`,
+  `pdp.videoWatchDirect`; removed the now-unused `pdpMod.share`
+  QR-download placeholder strings.
+
 ## [1.3.34] — 360° View & Web-AR Reliability Fix
 
 ### Fixed

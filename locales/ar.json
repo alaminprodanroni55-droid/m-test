@@ -195,7 +195,9 @@
     "privateServicesTitle": "الخدمات الخاصة في {brand}",
     "privateServicesDesc": "احجز استشارة فيديو خاصة أو افحص المخزون في أتيليهاتنا الفعلية.",
     "bookConsultation": "احجز استشارة",
-    "checkStoreStock": "تحقق من مخزون المتجر"
+    "checkStoreStock": "تحقق من مخزون المتجر",
+    "videoLoading": "جارٍ تحميل الفيديو...",
+    "videoWatchDirect": "لا يتم تشغيل الفيديو؟ افتحه مباشرة"
   },
   "pdpMod": {
     "waitlist": {
@@ -218,7 +220,6 @@
       "copiedToast": "تم نسخ رابط المنتج إلى الحافظة!",
       "sharedToast": "تمت المشاركة بنجاح!",
       "nativeShareText": "اكتشف \"{title}\" في {storeName}.",
-      "qrPreparingToast": "جارٍ تحضير صورة رمز QR للتنزيل...",
       "qrDownloadedToast": "تم تنزيل صورة رمز QR بنجاح!",
       "qrDownloadFailToast": "فشل تنزيل صورة رمز QR.",
       "nativeShare": "افتح ورقة المشاركة الأصلية للجوال",
@@ -234,7 +235,6 @@
       "emailLink": "رابط البريد الإلكتروني",
       "qrTitle": "امسح رمز QR عبر الجوال",
       "qrDesc": "امسح بكاميرا الهاتف أو نزّل صورة PNG لبطاقات التسويق.",
-      "downloading": "جارٍ التنزيل...",
       "downloadQr": "تنزيل صورة QR",
       "qrAlt": "رمز QR لصفحة المنتج"
     },
