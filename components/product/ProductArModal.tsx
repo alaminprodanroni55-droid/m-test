@@ -1,6 +1,7 @@
 // components/product/ProductArModal.tsx
 // This component renders a modal for viewing products in 3D and Augmented Reality (AR).
-// It uses Google's <model-viewer> WebGL component to display an interactive 3D model
+// It uses Google's <model-viewer> WebGL component (bundled locally via the shared
+// useModelViewer hook — no CDN dependency) to display an interactive 3D model
 // with orbit controls on desktop, and provides a QR code (deep-linked with ?ar=1)
 // for mobile users to scan and land directly in the AR view. The modal also offers
 // direct download links for the 3D asset files (.glb for Android, .usdz for iOS).
@@ -9,10 +10,11 @@
 
 import React, { useState, useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
-import { X, Sparkles, Download, QrCode, RotateCw, AlertTriangle, RotateCcw, Box } from "lucide-react";
+import { X, Sparkles, Download, QrCode, RotateCw, AlertTriangle, RotateCcw, Box, WifiOff } from "lucide-react";
 import type { Product } from "@/types/ecommerce";
 import { useTranslation } from "@/context/LanguageContext";
 import { withQueryParam } from "@/lib/arLaunch";
+import { useModelViewer } from "@/hooks/useModelViewer";
 import SmartImage from "@/components/ui/SmartImage";
 
 // Extended type definitions for Google model-viewer custom element
@@ -47,6 +49,7 @@ export function ProductArModal({ isOpen, onClose, product, storeName }: ProductA
   const [isClient, setIsClient] = useState(false);
   const [modelState, setModelState] = useState<ModelState>("loading");
   const [reloadKey, setReloadKey] = useState(0);
+  const { isReady: mvReady, error: mvError, retry: retryMv } = useModelViewer(isOpen);
   const viewerRef = useRef<HTMLElement | null>(null);
   const { t } = useTranslation();
 
@@ -65,15 +68,6 @@ export function ProductArModal({ isOpen, onClose, product, storeName }: ProductA
   useEffect(() => {
     if (!isOpen) return;
 
-    // Dynamically load the Google <model-viewer> script for 3D WebGL rendering.
-    if (typeof window !== "undefined" && !document.getElementById("google-model-viewer-script")) {
-      const script = document.createElement("script");
-      script.id = "google-model-viewer-script";
-      script.type = "module";
-      script.src = "https://ajax.googleapis.com/ajax/libs/model-viewer/3.4.0/model-viewer.min.js";
-      document.head.appendChild(script);
-    }
-
     // Close the modal when the Escape key is pressed.
     const handleEsc = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
@@ -86,7 +80,7 @@ export function ProductArModal({ isOpen, onClose, product, storeName }: ProductA
   // error UI instead of an eternal "Rendering..." poster.
   const viewerMounted = modelState === "loading";
   useEffect(() => {
-    if (!isOpen || !isClient) return;
+    if (!isOpen || !isClient || !mvReady) return;
     const viewer = viewerRef.current;
     if (!viewer) return;
 
@@ -99,7 +93,7 @@ export function ProductArModal({ isOpen, onClose, product, storeName }: ProductA
       viewer.removeEventListener("load", handleLoad);
       viewer.removeEventListener("error", handleError);
     };
-  }, [isOpen, isClient, reloadKey, viewerMounted]);
+  }, [isOpen, isClient, reloadKey, viewerMounted, mvReady]);
 
   if (!isOpen || !isClient) return null;
 
@@ -144,7 +138,29 @@ export function ProductArModal({ isOpen, onClose, product, storeName }: ProductA
             </div>
 
             {gltfUrl ? (
-              modelState !== "error" ? (
+              mvError ? (
+                /* The bundled model-viewer library itself failed to load. */
+                <div className="absolute inset-0 bg-stone-950 flex flex-col items-center justify-center gap-3 p-6 text-center">
+                  <WifiOff size={28} className="text-[var(--gold)]" />
+                  <p className="text-white/80 text-xs font-mono leading-relaxed">
+                    {t("pdpMod.ar.viewerError", "The 3D viewer could not be loaded. Check your connection and try again.")}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => { setModelState("loading"); setReloadKey((key) => key + 1); retryMv(); }}
+                    className="mt-1 px-4 py-2 bg-[var(--gold)]/20 hover:bg-[var(--gold)]/35 border border-[var(--gold)]/50 rounded-full text-[9px] font-bold uppercase tracking-widest text-[var(--gold)] flex items-center gap-1.5 cursor-pointer transition-colors"
+                  >
+                    <RotateCcw size={12} />
+                    {t("pdpMod.ar.modelErrorRetry", "Retry")}
+                  </button>
+                </div>
+              ) : !mvReady ? (
+                /* Library chunk still loading — brief branded spinner. */
+                <div className="absolute inset-0 bg-stone-950 flex flex-col items-center justify-center gap-2 text-[var(--gold)] text-[9px] uppercase tracking-widest gap-2 font-mono animate-pulse">
+                  <RotateCw size={20} className="animate-spin" />
+                  <span>{t("pdpMod.ar.viewerLoading", "Starting 3D Engine...")}</span>
+                </div>
+              ) : modelState !== "error" ? (
                 <model-viewer
                   key={reloadKey}
                   ref={viewerRef}
@@ -194,7 +210,7 @@ export function ProductArModal({ isOpen, onClose, product, storeName }: ProductA
             )}
 
             {/* Hint for desktop users */}
-            {gltfUrl && modelState !== "error" && (
+            {gltfUrl && mvReady && modelState !== "error" && (
               <div className="absolute bottom-3 left-3 right-3 z-20 text-[8px] uppercase tracking-widest text-white/60 font-mono bg-black/60 backdrop-blur-md p-2 rounded-xl text-center border border-white/10 pointer-events-none">
                 {t("pdpMod.ar.dragHint", "Drag with mouse to orbit 3D model on desktop")}
               </div>

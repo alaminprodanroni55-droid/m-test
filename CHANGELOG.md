@@ -3,6 +3,34 @@
 All notable changes to MAISON are documented here. Per-version feature details
 also live in [`README.md`](./README.md#-version-history--changelog).
 
+## [1.3.34] — 360° View & Web-AR Reliability Fix
+
+### Fixed
+- **`<model-viewer>` no longer loads from `ajax.googleapis.com`.** The AR
+  modal injected the library from a Google CDN at runtime with no failure
+  handling — a blocked or slow CDN meant the custom element never upgraded,
+  no `load`/`error` events ever fired, and the "Rendering 3D WebGL Mesh..."
+  poster spun forever. The library is now a bundled npm dependency
+  (`@google/model-viewer@^4.4.0`) loaded through a new shared
+  `useModelViewer` hook with a 10s timeout, and a library-load failure
+  renders a retryable error UI. `three` is added alongside it to satisfy
+  model-viewer's peer dependency.
+- **360° viewer no longer shows mock product photos.** When a product had
+  fewer than three frames configured, the viewer silently fell back to
+  hardcoded Unsplash photos of *different* products (or a single repeated
+  image). It now only ever renders frames uploaded for that product and shows
+  an honest empty state when none exist.
+- **Frame verification during preload:** broken frame URLs are dropped from
+  the rotation (so a dead image never appears mid-spin); if fewer than two
+  frames verify, a retryable error state replaces the spinner. A 12s preload
+  timeout guards against hanging requests.
+- **Admin save validation:** enabling 360° with fewer than 2 image frames now
+  blocks the save with a clear toast, plus a live "Needs 2+ frames" badge and
+  warning in the product form.
+- New i18n strings in all three locales (en/bn/ar): `viewer.preloading`,
+  `viewer.noFramesTitle`, `viewer.noFramesHint`, `viewer.framesError`,
+  `viewer.retry`, `pdpMod.ar.viewerError`, `pdpMod.ar.viewerLoading`.
+
 ## [1.3.33] — GPS Map Reliability Fix
 
 ### Fixed

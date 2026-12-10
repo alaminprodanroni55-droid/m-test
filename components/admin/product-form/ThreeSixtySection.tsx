@@ -41,6 +41,12 @@ export default function ThreeSixtySection() {
     }
   };
 
+  // A single frame cannot spin — warn live while the admin edits.
+  const frameCount = form.threeSixtyInput
+    ? form.threeSixtyInput.split(",").map((s) => s.trim()).filter(Boolean).length
+    : 0;
+  const framesInsufficient = form.threeSixtyEnabled && frameCount < 2;
+
   return (
             <div className="p-3 bg-[var(--bg)]/30 rounded-xl border border-[var(--border)]/40 space-y-2">
               <div className="flex items-center justify-between">
@@ -54,11 +60,17 @@ export default function ThreeSixtySection() {
                   Enable 360° Interactive Studio View
                 </label>
                 <span className={`text-[7px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full ${
-                  form.threeSixtyEnabled ? "bg-green-500/10 text-green-500" : "bg-red-500/10 text-red-500"
+                  framesInsufficient ? "bg-red-500/10 text-red-500" : form.threeSixtyEnabled ? "bg-green-500/10 text-green-500" : "bg-red-500/10 text-red-500"
                 }`}>
-                  {form.threeSixtyEnabled ? "Shown" : "Hidden"}
+                  {framesInsufficient ? "Needs 2+ frames" : form.threeSixtyEnabled ? "Shown" : "Hidden"}
                 </span>
               </div>
+
+              {framesInsufficient && (
+                <p className="text-[8px] font-bold uppercase tracking-wider text-red-500 bg-red-500/10 border border-red-500/20 rounded-lg px-2 py-1.5">
+                  At least 2 image frames are required to save with 360° enabled.
+                </p>
+              )}
 
               {form.threeSixtyEnabled && (
                 <div className="animate-fadein space-y-2 pt-1">

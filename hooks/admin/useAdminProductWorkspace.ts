@@ -47,6 +47,16 @@ export function useAdminProductWorkspace({ productForm, outletsList }: { product
       return;
     }
 
+    // A 360° toggle without usable frames would ship a viewer that cannot
+    // spin — block the save and tell the admin exactly what is missing.
+    const threeSixtyFrameCount = state.threeSixtyInput
+      ? state.threeSixtyInput.split(",").map((s) => s.trim()).filter(Boolean).length
+      : 0;
+    if (state.threeSixtyEnabled && threeSixtyFrameCount < 2) {
+      showToast("360° View is enabled but needs at least 2 image frames. Upload frames or disable the toggle.", "error");
+      return;
+    }
+
     const finalAttributes = state.formAttributes
       .map((attr) => ({
         name: attr.name,
