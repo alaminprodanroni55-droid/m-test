@@ -195,7 +195,9 @@
     "privateServicesTitle": "{brand} Private Services",
     "privateServicesDesc": "Schedule a private video consultation or inspect stock across our physical ateliers.",
     "bookConsultation": "Book Consultation",
-    "checkStoreStock": "Check Store Stock"
+    "checkStoreStock": "Check Store Stock",
+    "videoLoading": "Loading video...",
+    "videoWatchDirect": "Video not playing? Open it directly"
   },
   "pdpMod": {
     "waitlist": {
@@ -218,7 +220,6 @@
       "copiedToast": "Product link copied to clipboard!",
       "sharedToast": "Shared successfully!",
       "nativeShareText": "Discover \"{title}\" at {storeName}.",
-      "qrPreparingToast": "Preparing QR code image for download...",
       "qrDownloadedToast": "QR code image downloaded successfully!",
       "qrDownloadFailToast": "Failed to download QR code image.",
       "nativeShare": "Open Mobile Native Share Sheet",
@@ -234,7 +235,6 @@
       "emailLink": "Email Link",
       "qrTitle": "Scan Mobile QR Code",
       "qrDesc": "Scan with phone camera or download PNG image for marketing cards.",
-      "downloading": "Downloading...",
       "downloadQr": "Download QR Image",
       "qrAlt": "Product Page QR"
     },

@@ -15,7 +15,7 @@ import type { Product } from "@/types/ecommerce";
 import { useTranslation } from "@/context/LanguageContext";
 import { withQueryParam } from "@/lib/arLaunch";
 import { useModelViewer } from "@/hooks/useModelViewer";
-import SmartImage from "@/components/ui/SmartImage";
+import { QrCodeImage } from "@/components/ui/QrCodeImage";
 
 // Extended type definitions for Google model-viewer custom element
 declare global {
@@ -234,11 +234,9 @@ export function ProductArModal({ isOpen, onClose, product, storeName }: ProductA
             {/* QR code card for mobile AR */}
             <div className="p-4 bg-[var(--bg)] border border-[var(--gold)]/30 rounded-2xl flex flex-col items-center text-center space-y-3 shadow-md">
               <div className="p-2 bg-white rounded-xl border border-[var(--border)] shadow-md">
-                <SmartImage
-                  src={`https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=${encodeURIComponent(arDeepLinkUrl)}`}
+                <QrCodeImage
+                  value={arDeepLinkUrl}
                   alt={t("pdpMod.ar.qrAlt", "AR Mobile Scan QR")}
-                  width={112}
-                  height={112}
                   className="w-24 h-24 sm:w-28 sm:h-28 object-contain"
                 />
               </div>

@@ -12,7 +12,8 @@ import Image from "next/image";
 import { X, Copy, Check, Download, Smartphone, QrCode } from "lucide-react";
 import type { Product, Variant } from "@/types/ecommerce";
 import { useTranslation } from "@/context/LanguageContext";
-import SmartImage from "@/components/ui/SmartImage";
+import { QrCodeImage } from "@/components/ui/QrCodeImage";
+import { useQrDataUrl } from "@/hooks/useQrDataUrl";
 
 interface ProductShareModalProps {
   isOpen: boolean;
@@ -34,13 +35,13 @@ export function ProductShareModal({
   showToast,
 }: ProductShareModalProps) {
   const [copied, setCopied] = useState(false);
-  const [isDownloading, setIsDownloading] = useState(false);
   const { t } = useTranslation();
 
-  if (!isOpen) return null;
-
   const currentUrl = typeof window !== "undefined" ? window.location.href : "";
-  const qrCodeImageUrl = `https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=${encodeURIComponent(currentUrl)}`;
+  // QR is generated locally on-device — no third-party QR API dependency.
+  const { dataUrl: qrDataUrl } = useQrDataUrl(currentUrl || null);
+
+  if (!isOpen) return null;
 
   // Copies the current product URL to the clipboard and shows a toast notification.
   const handleCopyLink = async () => {
@@ -73,30 +74,21 @@ export function ProductShareModal({
     }
   };
 
-  // Downloads the QR code as a PNG image by fetching it from the QR server API.
-  const handleDownloadQR = async () => {
-    setIsDownloading(true);
-    showToast(t("pdpMod.share.qrPreparingToast", "Preparing QR code image for download..."), "info");
-
-    try {
-      const response = await fetch(qrCodeImageUrl);
-      const blob = await response.blob();
-      const blobUrl = window.URL.createObjectURL(blob);
-
-      const anchor = document.createElement("a");
-      anchor.href = blobUrl;
-      anchor.download = `${product.title.toLowerCase().replace(/[^a-z0-9]/g, "-")}-qr.png`;
-      document.body.appendChild(anchor);
-      anchor.click();
-      document.body.removeChild(anchor);
-      window.URL.revokeObjectURL(blobUrl);
-
-      showToast(t("pdpMod.share.qrDownloadedToast", "QR code image downloaded successfully!"), "success");
-    } catch (_err) {
+  // Downloads the locally generated QR code as a PNG — no network call needed.
+  const handleDownloadQR = () => {
+    if (!qrDataUrl) {
       showToast(t("pdpMod.share.qrDownloadFailToast", "Failed to download QR code image."), "error");
-    } finally {
-      setIsDownloading(false);
+      return;
     }
+
+    const anchor = document.createElement("a");
+    anchor.href = qrDataUrl;
+    anchor.download = `${product.title.toLowerCase().replace(/[^a-z0-9]/g, "-")}-qr.png`;
+    document.body.appendChild(anchor);
+    anchor.click();
+    document.body.removeChild(anchor);
+
+    showToast(t("pdpMod.share.qrDownloadedToast", "QR code image downloaded successfully!"), "success");
   };
 
   return (
@@ -254,19 +246,16 @@ export function ProductShareModal({
             <button
               type="button"
               onClick={handleDownloadQR}
-              disabled={isDownloading}
-              className="mt-1.5 px-3 py-1.5 border border-[var(--gold)]/40 hover:border-[var(--gold)] text-[var(--gold)] hover:bg-[var(--gold)] hover:text-black font-bold text-[8px] uppercase tracking-wider rounded-lg transition-all flex items-center gap-1 cursor-pointer active:scale-95 disabled:opacity-50"
+              className="mt-1.5 px-3 py-1.5 border border-[var(--gold)]/40 hover:border-[var(--gold)] text-[var(--gold)] hover:bg-[var(--gold)] hover:text-black font-bold text-[8px] uppercase tracking-wider rounded-lg transition-all flex items-center gap-1 cursor-pointer active:scale-95"
             >
-              <Download size={10} /> {isDownloading ? t("pdpMod.share.downloading", "Downloading...") : t("pdpMod.share.downloadQr", "Download QR Image")}
+              <Download size={10} /> {t("pdpMod.share.downloadQr", "Download QR Image")}
             </button>
           </div>
 
           <div className="p-1.5 bg-white rounded-xl border border-[var(--border)] shrink-0 shadow-md">
-            <SmartImage
-              src={qrCodeImageUrl}
+            <QrCodeImage
+              value={currentUrl || null}
               alt={t("pdpMod.share.qrAlt", "Product Page QR")}
-              width={56}
-              height={56}
               className="object-contain"
             />
           </div>

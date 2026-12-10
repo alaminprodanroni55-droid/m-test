@@ -15,6 +15,7 @@ import { createPortal } from "react-dom";
 import { useSession } from "next-auth/react";
 import { Star, ThumbsUp, Check, Search, Camera, MessageSquare, X, Video, Link as LinkIcon, UserCheck, Sparkles } from "lucide-react";
 import { useFeedback } from "@/context/FeedbackContext";
+import { VideoEmbed } from "@/components/ui/VideoEmbed";
 import { useTranslation } from "@/context/LanguageContext";
 
 import { useStableCallback } from "@/hooks/useStableCallback";
@@ -90,12 +91,12 @@ function renderUniversalVideoPlayer(url: string, t: (path: string, fallback?: st
 
   if (ytId) {
     return (
-      <iframe
+      <VideoEmbed
         src={`https://www.youtube.com/embed/${ytId}?autoplay=1&rel=0&modestbranding=1`}
-        className="w-full h-[75vh] max-w-3xl rounded-2xl border border-white/10 shadow-2xl"
-        allow="autoplay; encrypted-media; picture-in-picture"
-        allowFullScreen
         title={t("pdpComm.reviews.ytTitle", "YouTube Video Review")}
+        allow="autoplay; encrypted-media; picture-in-picture"
+        fallbackHref={cleanUrl}
+        className="w-full h-[75vh] max-w-3xl rounded-2xl border border-white/10 shadow-2xl"
       />
     );
   }
@@ -103,12 +104,12 @@ function renderUniversalVideoPlayer(url: string, t: (path: string, fallback?: st
   const vimeoMatch = cleanUrl.match(/vimeo\.com\/(?:.*\/)?([0-9]+)/i);
   if (vimeoMatch && vimeoMatch[1]) {
     return (
-      <iframe
+      <VideoEmbed
         src={`https://player.vimeo.com/video/${vimeoMatch[1]}?autoplay=1`}
-        className="w-full h-[75vh] max-w-3xl rounded-2xl border border-white/10 shadow-2xl"
-        allow="autoplay; fullscreen; picture-in-picture"
-        allowFullScreen
         title={t("pdpComm.reviews.vimeoTitle", "Vimeo Video Review")}
+        allow="autoplay; fullscreen; picture-in-picture"
+        fallbackHref={cleanUrl}
+        className="w-full h-[75vh] max-w-3xl rounded-2xl border border-white/10 shadow-2xl"
       />
     );
   }
@@ -116,11 +117,11 @@ function renderUniversalVideoPlayer(url: string, t: (path: string, fallback?: st
   const igMatch = cleanUrl.match(/instagram\.com\/(?:p|reel|reels|tv)\/([A-Za-z0-9_-]+)/i);
   if (igMatch && igMatch[1]) {
     return (
-      <iframe
+      <VideoEmbed
         src={`https://www.instagram.com/p/${igMatch[1]}/embed`}
-        className="w-full h-[75vh] max-w-md rounded-2xl border border-white/10 shadow-2xl bg-black"
-        allowFullScreen
         title={t("pdpComm.reviews.igTitle", "Instagram Reel Review")}
+        fallbackHref={cleanUrl}
+        className="w-full h-[75vh] max-w-md rounded-2xl border border-white/10 shadow-2xl bg-black"
       />
     );
   }
@@ -128,12 +129,12 @@ function renderUniversalVideoPlayer(url: string, t: (path: string, fallback?: st
   if (cleanUrl.includes("facebook.com") || cleanUrl.includes("fb.watch")) {
     const fbEmbedUrl = `https://www.facebook.com/plugins/video.php?href=${encodeURIComponent(cleanUrl)}&show_text=false&autoplay=true`;
     return (
-      <iframe
+      <VideoEmbed
         src={fbEmbedUrl}
-        className="w-full h-[75vh] max-w-2xl rounded-2xl border border-white/10 shadow-2xl bg-black"
-        allow="autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share"
-        allowFullScreen
         title={t("pdpComm.reviews.fbTitle", "Facebook Video Review")}
+        allow="autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share"
+        fallbackHref={cleanUrl}
+        className="w-full h-[75vh] max-w-2xl rounded-2xl border border-white/10 shadow-2xl bg-black"
       />
     );
   }
@@ -141,11 +142,11 @@ function renderUniversalVideoPlayer(url: string, t: (path: string, fallback?: st
   const tiktokMatch = cleanUrl.match(/tiktok\.com\/@[^\/]+\/video\/(\d+)/i);
   if (tiktokMatch && tiktokMatch[1]) {
     return (
-      <iframe
+      <VideoEmbed
         src={`https://www.tiktok.com/embed/v2/${tiktokMatch[1]}`}
-        className="w-full h-[75vh] max-w-md rounded-2xl border border-white/10 shadow-2xl bg-black"
-        allowFullScreen
         title={t("pdpComm.reviews.tiktokTitle", "TikTok Video Review")}
+        fallbackHref={cleanUrl}
+        className="w-full h-[75vh] max-w-md rounded-2xl border border-white/10 shadow-2xl bg-black"
       />
     );
   }
