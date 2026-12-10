@@ -3,6 +3,16 @@
 All notable changes to MAISON are documented here. Per-version feature details
 also live in [`README.md`](./README.md#-version-history--changelog).
 
+## [1.3.51] — Shop Price Slider Commit Debounced
+
+### Fixed
+- **Dragging the price slider no longer fires a server request per tick.**
+  Visual thumb position still updates instantly, but the parent
+  `priceRange` commit is debounced by 350ms, so a drag (or keyboard run)
+  produces one URL navigation and one results fetch instead of one per
+  movement — matching the search input's debounce behavior.
+- Price labels in the sidebar now format values with `toLocaleString()`.
+
 ## [1.3.50] — Shop Page Param Seeded From URL
 
 ### Fixed
