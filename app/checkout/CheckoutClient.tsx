@@ -596,8 +596,6 @@ export default function CheckoutClient() {
       monthlyInstallment: (pricingSummary.totalAmount / (emiTenure || 6)).toFixed(2),
     };
 
-    setConfirmedOrder(orderSnapshot);
-
     try {
       // Card and auto-EMI both go through Stripe; other methods fall
       // through to the standard /api/orders endpoint below.
@@ -652,7 +650,10 @@ export default function CheckoutClient() {
       }
 
       try {
-        await postJson(
+        // The server mints the canonical order ID — the customer-facing
+        // snapshot, analytics and the WhatsApp contract must all quote
+        // that same ID, not the client-side fallback.
+        const createdOrder = await postJson(
           "/api/orders",
           OrderCreatedResponseSchema,
           {
@@ -670,8 +671,12 @@ export default function CheckoutClient() {
             walletCreditsUsed: pricingSummary.walletDeduction,
           } satisfies OrderRequest
         );
+        const placedOrderId = typeof createdOrder.id === "string" && createdOrder.id ? createdOrder.id : generatedOrderId;
+        const finalSnapshot: PlacedOrderSummary = { ...orderSnapshot, orderId: placedOrderId };
+        setConfirmedOrder(finalSnapshot);
+
         trackPurchase({
-          transaction_id: generatedOrderId,
+          transaction_id: placedOrderId,
           value: pricingSummary.totalAmount,
           tax: pricingSummary.taxCost,
           shipping: pricingSummary.shippingCost,
@@ -694,7 +699,7 @@ export default function CheckoutClient() {
         // Cardless splits need a WhatsApp handshake before the plan is
         // activated, so redirect the customer to the concierge chat.
         if (isCardlessSplitOrder && whatsappNumber) {
-          const waUrl = buildCardlessWhatsAppUrl(orderSnapshot, whatsappNumber, storeName, cardlessSplitMath);
+          const waUrl = buildCardlessWhatsAppUrl(finalSnapshot, whatsappNumber, storeName, cardlessSplitMath);
           if (waUrl) {
             showToast(t("checkout.toasts.waRedirect", "Redirecting to WhatsApp for Cardless Verification..."), "info");
             setTimeout(() => {

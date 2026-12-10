@@ -1162,7 +1162,8 @@
       "deliveryCharge": "رسوم التوصيل",
       "selectAreaHint": "اختر المنطقة أعلاه",
       "totalPayable": "الإجمالي المستحق",
-      "sslNote": "دفع مشفر بـ SSL 256-بت"
+      "sslNote": "دفع مشفر بـ SSL 256-بت",
+      "removeCoupon": "✕ إزالة"
     },
     "wallet": {
       "title": "تطبيق رصيد المحفظة",
@@ -1198,7 +1199,8 @@
       "orderFailed": "فشل تسجيل الطلب في قاعدة البيانات.",
       "submitError": "حدث خطأ أثناء إرسال طلبك.",
       "couponInvalid": "رمز كوبون غير صالح."
-    }
+    },
+    "regionNoMatch": "لم يتم العثور على منطقة مطابقة."
   },
   "cart": {
     "title": "حقيبة التسوق",

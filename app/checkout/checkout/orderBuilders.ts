@@ -114,19 +114,23 @@ export function buildPaymentSummaryExtra(input: PaymentSummaryExtraInput): strin
     const activeGw = activeGateways.find((g) => g.id === selectedGatewayId) || activeGateways[0];
     const gwName = activeGw ? activeGw.name : "Mobile Banking";
     const gwAccount = activeGw ? activeGw.accountInfo : "N/A";
-    paymentSummaryExtra = ` [Payment: ${gwName} | Account: ${gwAccount} | Sender: ${senderNumber} | TrxID: ${trxId}${proofImage ? ` | ProofImage: ${proofImage}` : ""}]`;
+    paymentSummaryExtra += ` [Payment: ${gwName} | Account: ${gwAccount} | Sender: ${senderNumber} | TrxID: ${trxId}${proofImage ? ` | ProofImage: ${proofImage}` : ""}]`;
   } else if (paymentMethod === "bank") {
-    paymentSummaryExtra = ` [Payment: Bank Wire | Bank: ${customerBankName} | Ref: ${bankRefNo}${bankSlipImage ? ` | SlipImage: ${bankSlipImage}` : ""}]`;
+    paymentSummaryExtra += ` [Payment: Bank Wire | Bank: ${customerBankName} | Ref: ${bankRefNo}${bankSlipImage ? ` | SlipImage: ${bankSlipImage}` : ""}]`;
   } else if (paymentMethod === "bnpl") {
     if (emiType === "auto_card") {
-      paymentSummaryExtra = ` [Payment: BANK CARD EMI | Bank: ${selectedEmiBank} | Tenure: ${emiTenure} Months | Monthly: ${currency}${(pricingSummary.totalAmount / emiTenure).toFixed(2)}]`;
+      paymentSummaryExtra += ` [Payment: BANK CARD EMI | Bank: ${selectedEmiBank} | Tenure: ${emiTenure} Months | Monthly: ${currency}${(pricingSummary.totalAmount / emiTenure).toFixed(2)}]`;
     } else {
       const { isKlarna, totalInstallmentsCount, downPaymentToday, eligiblePerInstallment } = cardlessSplitMath;
-      paymentSummaryExtra = ` [Payment: CARDLESS ${isKlarna ? "KLARNA" : "AFTERPAY"} SMART SPLIT | Down Payment Today: ${currency}${downPaymentToday.toFixed(2)} | Future: ${totalInstallmentsCount - 1} Installments of ${currency}${eligiblePerInstallment.toFixed(2)} each] [AdvancePaid: ${downPaymentToday.toFixed(2)}]`;
+      paymentSummaryExtra += ` [Payment: CARDLESS ${isKlarna ? "KLARNA" : "AFTERPAY"} SMART SPLIT | Down Payment Today: ${currency}${downPaymentToday.toFixed(2)} | Future: ${totalInstallmentsCount - 1} Installments of ${currency}${eligiblePerInstallment.toFixed(2)} each] [AdvancePaid: ${downPaymentToday.toFixed(2)}]`;
     }
   }
 
-  if (pricingSummary.walletDeduction > 0) {
+  // The cardless down payment is already net of wallet credits (it is derived
+  // from the post-wallet total), so a second AdvancePaid field would be
+  // contradictory — only other methods report the wallet deduction here.
+  const isCardlessSplit = paymentMethod === "bnpl" && emiType === "manual_cardless";
+  if (pricingSummary.walletDeduction > 0 && !isCardlessSplit) {
     paymentSummaryExtra += ` [AdvancePaid: ${pricingSummary.walletDeduction}]`;
   }
 

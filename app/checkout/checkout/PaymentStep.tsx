@@ -46,11 +46,16 @@ export default function PaymentStep({
 
   if (step !== 3) return null;
 
+  // Static class map — Tailwind's JIT cannot generate interpolated classes,
+  // so every variant must appear as a complete literal in the source.
+  const optionCount = availablePaymentOptions.length;
+  const gridColsClass = optionCount >= 4 ? "sm:grid-cols-4" : optionCount === 3 ? "sm:grid-cols-3" : "sm:grid-cols-2";
+
   return (
     <form onSubmit={onSubmit} className="flex flex-col gap-4 mt-6 animate-fadein text-left">
                   {/* Method picker — options are built from admin toggles
                       and the BNPL eligibility analysis. */}
-                  <div className={`grid grid-cols-2 sm:grid-cols-${Math.min(availablePaymentOptions.length, 4)} gap-2 mb-2`}>
+                  <div className={`grid grid-cols-2 ${gridColsClass} gap-2 mb-2`}>
                     {availablePaymentOptions.map(({ value, icon: Icon, label }) => (
                       <button
                         key={value}
