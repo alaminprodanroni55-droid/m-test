@@ -3,6 +3,16 @@
 All notable changes to MAISON are documented here. Per-version feature details
 also live in [`README.md`](./README.md#-version-history--changelog).
 
+## [1.3.52] — Shop Page/Limit Synced To URL
+
+### Fixed
+- **Browsing position now survives a refresh or shared link.** Page
+  navigation previously never wrote `page` to the URL, so returning to
+  `/shop` after paging to page 5 reset to page 1. Non-default `page` and
+  `limit` (items-per-page) values are now synced to the URL, completing the
+  read side introduced in 1.3.50. Guard refs ensure filter resets and
+  page-size changes never fire redundant `router.replace` navigations.
+
 ## [1.3.51] — Shop Price Slider Commit Debounced
 
 ### Fixed
