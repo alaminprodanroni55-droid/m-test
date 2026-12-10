@@ -7,7 +7,7 @@
 
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import { Sparkles, Send, X, ShoppingBag, Check, RotateCcw } from "lucide-react";
 import type { Product, Variant } from "@/types/ecommerce";
 import { useProducts } from "@/context/ProductsContext";
@@ -48,7 +48,8 @@ const generateCuratorResponse = (
   currency: string,
   brandName: string = "Atelier",
   t: (path: string, fallback?: string) => string,
-  activeVariant?: Variant | null
+  activeVariant?: Variant | null,
+  freeShippingThreshold: number = 150
 ): { text: string; recommendations?: RecommendedProductItem[] } => {
   const q = query.toLowerCase();
 
@@ -180,7 +181,7 @@ const generateCuratorResponse = (
 
   // Shipping and delivery
   if (q.includes("shipping") || q.includes("delivery") || q.includes("send") || q.includes("dispatch") || q.includes("ডেলিভারি") || q.includes("শিপিং") || q.includes("توصيل") || q.includes("شحن")) {
-    return { text: t("ai.resp.shipping", "{brand} provides complimentary worldwide insured express shipping on all orders exceeding {amount}. Dispatched within 24 to 48 business hours.").replace("{brand}", brandName).replace("{amount}", `${currency}150`) };
+    return { text: t("ai.resp.shipping", "{brand} provides complimentary worldwide insured express shipping on all orders exceeding {amount}. Dispatched within 24 to 48 business hours.").replace("{brand}", brandName).replace("{amount}", `${currency}${freeShippingThreshold.toLocaleString()}`) };
   }
 
   // Sizing and fitment
@@ -208,6 +209,22 @@ export function AtelierAICurator({ product, allProducts, showStickyBar, activeVa
 
   const currency = storeSettings?.currencySymbol || "$";
   const brandName = storeSettings?.storeName || "Atelier";
+
+  // Free-shipping threshold from the admin-configured cart progress tiers,
+  // mirroring the cart ProgressBar so the Curator never quotes a stale amount.
+  const freeShippingThreshold = useMemo(() => {
+    const config = storeSettings?.cartProgressBarConfig;
+    if (config) {
+      try {
+        const parsed = typeof config === "string" ? JSON.parse(config) : config;
+        const tier1 = Number(parsed?.tier1);
+        if (Number.isFinite(tier1) && tier1 > 0) return tier1;
+      } catch (_e) {
+        // Malformed config falls through to the default threshold.
+      }
+    }
+    return 150;
+  }, [storeSettings?.cartProgressBarConfig]);
 
   const [isOpen, setIsOpen] = useState(false);
   const [messages, setMessages] = useState<Message[]>([]);
@@ -281,7 +298,7 @@ export function AtelierAICurator({ product, allProducts, showStickyBar, activeVa
 
     // Natural conversation delay simulation
     setTimeout(() => {
-      const response = generateCuratorResponse(textToSend, product, allProducts, currency, brandName, t, activeVariant);
+      const response = generateCuratorResponse(textToSend, product, allProducts, currency, brandName, t, activeVariant, freeShippingThreshold);
       const curatorMessage: Message = {
         id: `msg-curator-${Date.now()}`,
         sender: "curator",
