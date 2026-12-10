@@ -1,6 +1,6 @@
 {
   "name": "maison",
-  "version": "1.3.32",
+  "version": "1.3.33",
   "author": "Md Al Amin Prodan Roni",
   "private": true,
   "engines": {
@@ -42,6 +42,7 @@
     "@upstash/redis": "^1.34.0",
     "bcryptjs": "3.0.3",
     "cloudinary": "^2.2.0",
+    "leaflet": "^1.9.4",
     "lenis": "^1.1.20",
     "lucide-react": "^0.378.0",
     "next": "^15.5.29",

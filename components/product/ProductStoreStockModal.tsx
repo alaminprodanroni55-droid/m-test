@@ -1,19 +1,19 @@
 // components/product/ProductStoreStockModal.tsx
 // This client component renders a modal that displays physical store inventory
-// for a product. It includes an interactive satellite map (Leaflet) with GPS
+// for a product. It includes an interactive satellite map (Leaflet, bundled
+// locally via the shared useLeaflet hook — no CDN dependency) with GPS
 // location detection, store markers, and a list of outlets sorted by distance.
 // Users can search for outlets by name or city, and clicking a store in the
 // list centers the map on that location and opens its popup marker.
 
 "use client";
 
-import type * as L from "leaflet";
-
 import { useState, useEffect, useRef } from "react";
-import { X, MapPin, Search, RefreshCw, Compass } from "lucide-react";
+import { X, MapPin, Search, RefreshCw, Compass, WifiOff } from "lucide-react";
 import type { Product, StoreOutlet, OutletStockItem } from "@/types/ecommerce";
 import { sortOutletsByDistance } from "@/lib/geo";
 import { useTranslation } from "@/context/LanguageContext";
+import { useLeaflet, type LeafletMap, type LeafletMarker } from "@/hooks/useLeaflet";
 
 interface ProductStoreStockModalProps {
   isOpen: boolean;
@@ -36,44 +36,29 @@ export function ProductStoreStockModal({
   const [userCoords, setUserCoords] = useState<{ lat: number; lng: number } | null>(null);
 
   // Interactive Map States
-  const [isMapReady, setIsMapReady] = useState(false);
+  const { L, isReady: isMapReady, error: mapError, retry: retryMap } = useLeaflet(isOpen);
   const mapRef = useRef<HTMLDivElement | null>(null);
-  const leafletMapRef = useRef<L.Map | null>(null);
-  const markersRef = useRef<L.Marker[]>([]);
+  const leafletMapRef = useRef<LeafletMap | null>(null);
+  const markersRef = useRef<LeafletMarker[]>([]);
 
-  // Inject Leaflet CSS and JavaScript dynamically when the modal opens.
+  // Keep the Leaflet canvas in sync with its container so tiles never render
+  // grey or misaligned after modal open animations or viewport resizes.
   useEffect(() => {
-    if (!isOpen || typeof window === "undefined") return;
+    const el = mapRef.current;
+    if (!isMapReady || !el || typeof ResizeObserver === "undefined") return;
 
-    // Load Leaflet CSS if not already present.
-    if (!document.getElementById("leaflet-css")) {
-      const link = document.createElement("link");
-      link.id = "leaflet-css";
-      link.rel = "stylesheet";
-      link.href = "https://unpkg.com/leaflet@1.9.4/dist/leaflet.css";
-      document.head.appendChild(link);
-    }
+    const ro = new ResizeObserver(() => leafletMapRef.current?.invalidateSize());
+    ro.observe(el);
+    const settle = setTimeout(() => leafletMapRef.current?.invalidateSize(), 250);
 
-    // Load Leaflet JS if not already loaded.
-    if (!window.L) {
-      if (!document.getElementById("leaflet-js")) {
-        const script = document.createElement("script");
-        script.id = "leaflet-js";
-        script.src = "https://unpkg.com/leaflet@1.9.4/dist/leaflet.js";
-        script.onload = () => setIsMapReady(true);
-        document.body.appendChild(script);
-      } else {
-        const script = document.getElementById("leaflet-js");
-        script?.addEventListener("load", () => setIsMapReady(true));
-      }
-    } else {
-      setIsMapReady(true);
-    }
-  }, [isOpen]);
+    return () => {
+      ro.disconnect();
+      clearTimeout(settle);
+    };
+  }, [isMapReady]);
 
   // Initialize and update the Leaflet map when ready.
   useEffect(() => {
-    const L = window.L;
     if (!isOpen || !isMapReady || !L || !mapRef.current) return;
 
     const initialLat = userCoords ? userCoords.lat : (outlets[0]?.lat || 40.7635);
@@ -141,7 +126,7 @@ export function ProductStoreStockModal({
       marker.bindPopup(`<strong style="font-family: serif; color: #111;">${outlet.name}</strong><br/><span style="font-size: 10px;">${outlet.city}</span>`);
       markersRef.current.push(marker);
     });
-  }, [isOpen, isMapReady, userCoords, outlets]);
+  }, [isOpen, isMapReady, userCoords, outlets, L]);
 
   // Clean up the map instance when the modal closes.
   useEffect(() => {
@@ -181,7 +166,7 @@ export function ProductStoreStockModal({
       });
 
       // Find the corresponding marker and open its popup.
-      const targetMarker = markersRef.current.find((m: L.Marker) => {
+      const targetMarker = markersRef.current.find((m: LeafletMarker) => {
         const pos = m.getLatLng();
         return Math.abs(pos.lat - outlet.lat) < 0.0001 && Math.abs(pos.lng - outlet.lng) < 0.0001;
       });
@@ -278,7 +263,22 @@ export function ProductStoreStockModal({
 
         {/* Interactive Satellite Map Container */}
         <div className="relative aspect-[16/9] w-full rounded-2xl border border-[var(--border)] bg-stone-950 overflow-hidden shadow-inner">
-          {!isMapReady && (
+          {mapError ? (
+            <div className="absolute inset-0 bg-stone-950 z-20 flex flex-col items-center justify-center gap-3 px-6 text-center">
+              <WifiOff size={16} className="text-[var(--gold)]" />
+              <span className="text-[var(--gold)] font-mono text-[9px] uppercase tracking-widest">
+                {t("pdpMod.store.mapError", "Live map could not be loaded. Check your connection and try again.")}
+              </span>
+              <button
+                type="button"
+                onClick={retryMap}
+                className="flex items-center gap-1.5 rounded-lg border border-[var(--gold)]/40 bg-[var(--gold)]/10 px-3 py-1.5 text-[9px] font-mono font-bold uppercase tracking-widest text-[var(--gold)] transition-colors hover:bg-[var(--gold)] hover:text-black cursor-pointer"
+              >
+                <RefreshCw size={11} />
+                {t("pdpMod.store.mapRetry", "Retry")}
+              </button>
+            </div>
+          ) : !isMapReady && (
             <div className="absolute inset-0 bg-stone-950 flex items-center justify-center gap-2 text-[var(--gold)] text-[9px] font-mono uppercase tracking-widest animate-pulse">
               <RefreshCw size={14} className="animate-spin" />
               <span>{t("pdpMod.store.mapLoading", "Loading Satellite Map...")}</span>

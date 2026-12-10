@@ -365,7 +365,9 @@
       "inStock": "{count} in stock",
       "outOfStock": "Out of stock",
       "viewOnMap": "View on Map ➔",
-      "noOutlets": "No matching outlets found."
+      "noOutlets": "No matching outlets found.",
+      "mapError": "Live map could not be loaded. Check your connection and try again.",
+      "mapRetry": "Retry"
     },
     "rv": {
       "tag": "Browser History",
@@ -1001,7 +1003,9 @@
     "stage_n": "Stage {n}",
     "lifecycle_stage": "Current Lifecycle Stage",
     "region_country": "Region & Country",
-    "master_artisan": "Master Artisan"
+    "master_artisan": "Master Artisan",
+    "map_error": "Live map could not be loaded. Check your connection and try again.",
+    "map_retry": "Retry"
   },
   "checkout": {
     "backToBoutique": "Return to Boutique",
