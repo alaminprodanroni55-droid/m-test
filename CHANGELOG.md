@@ -3,6 +3,23 @@
 All notable changes to MAISON are documented here. Per-version feature details
 also live in [`README.md`](./README.md#-version-history--changelog).
 
+## [1.3.67] — Account Audit Pass 2: Same-Origin Login Redirects, Honest Registration Toast, Localized Demo Access
+
+### Fixed
+- **Login redirects are now same-origin only.** The post-login
+  `callbackUrl` was pushed verbatim, so `?callbackUrl=https://evil.com`
+  or a protocol-relative `//evil.com` URL could bounce freshly signed-in
+  patrons to an external site (open redirect). Only same-origin paths
+  (`/…`, never `//…`) are honored now; anything else falls back to a
+  normal refresh. The admin branch already enforced `/admin` and is
+  unchanged.
+- **The registration toast no longer promises a welcome bonus the
+  register API would never grant** — when the wallet feature is disabled
+  in store settings, the message drops the "with welcome bonus" claim.
+- **One-click demo access is localized** (en/bn/ar): section header,
+  both login buttons, the signing-in state, and the unavailable error
+  previously rendered hardcoded English.
+
 ## [1.3.66] — Account Audit: Localized Dates, Honest Empty States, Profile Save Hardening
 
 ### Fixed
