@@ -13,6 +13,7 @@ import { BLOG_POSTS } from "@/lib/data";
 import { prisma } from "@/lib/prisma";
 import { cookies } from "next/headers";
 import { localizeText } from "@/lib/i18n-content";
+import { PAGE_CONTAINER } from "@/components/ui/PageContainer";
 import { getCachedStoreSettings } from "@/lib/cachedData";
 import { getServerTranslation } from "@/lib/server-i18n";
 
@@ -61,7 +62,7 @@ export default async function BlogPage() {
 
   return (
     <main className="min-h-screen bg-[var(--bg)] pt-24 pb-16 font-sans select-none">
-      <div className="max-w-7xl mx-auto px-6 md:px-12 lg:px-20 text-left">
+      <div className={`${PAGE_CONTAINER} text-left`}>
 
         {/* Page Header */}
         <header className="text-center mb-16">

@@ -3,6 +3,21 @@
 All notable changes to MAISON are documented here. Per-version feature details
 also live in [`README.md`](./README.md#-version-history--changelog).
 
+## [1.3.31] — Editorial Pages & Focused Checkout Polish
+
+### UI
+- **About page:** container unified to `PAGE_CONTAINER` (1440px xl / 1520px
+  2xl). The brand-pillars section now renders as a viewport-wide muted band —
+  elevated card background with hairline borders — so the story page carries
+  the same contract — expand rhythm as the storefront and product page.
+- **Blog index:** container unified to `PAGE_CONTAINER`, aligning the journal
+  grid's edges with every other page. The article reading page keeps its
+  deliberate `max-w-3xl` editorial measure.
+- **Checkout:** new `FOCUSED_CONTAINER` constant (`max-w-6xl`, same gutter
+  scale) — a deliberately narrow, conversion-focused canvas that keeps the
+  buyer's attention on completing the order instead of the wide storefront
+  grid.
+
 ## [1.3.30] — Premium Luxury Home & Shop (Site-Wide Container System)
 
 ### UI

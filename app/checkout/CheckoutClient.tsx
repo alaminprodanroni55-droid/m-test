@@ -40,6 +40,7 @@ import { useCart } from "@/context/CartContext";
 import { useTranslation } from "@/context/LanguageContext";
 import { useFeedback } from "@/context/FeedbackContext";
 import { useProducts } from "@/context/ProductsContext";
+import { FOCUSED_CONTAINER } from "@/components/ui/PageContainer";
 import type { BnplConfig } from "@/types/ecommerce";
 import type { AdminCustomGateway } from "@/types/admin";
 import { calculateCartPricing } from "@/lib/cartCalculations";
@@ -737,7 +738,10 @@ export default function CheckoutClient() {
 
   return (
     <div className="min-h-screen bg-[var(--bg)] pt-24 pb-16 font-sans">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 md:px-12 lg:px-20">
+      {/* Deliberately narrow, conversion-focused container: same gutter scale
+          as the storefront so it feels like the same brand, but a tighter
+          canvas that keeps the buyer's attention on completing the order. */}
+      <div className={FOCUSED_CONTAINER}>
         <div className="mb-8 text-left">
           <Link href="/shop" className="inline-flex items-center gap-2 text-xs uppercase tracking-[0.18em] text-[var(--gold)] hover:opacity-80 font-bold">
             <ArrowLeft size={12} /> {t("checkout.backToBoutique", "Return to Boutique")}
