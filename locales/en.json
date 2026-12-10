@@ -1452,7 +1452,10 @@
   "blog": {
     "index": {
       "heroTitle": "Styling & Heritage Editorial",
-      "readArticle": "Read Article"
+      "readArticle": "Read Article",
+      "emptyTitle": "The Journal Awaits Its First Story",
+      "emptyBody": "Editorial articles will appear here once published.",
+      "emptyCta": "Explore the Collection"
     },
     "detail": {
       "backToJournal": "Back to Journal",
@@ -1462,7 +1465,8 @@
     },
     "share": {
       "button": "Share",
-      "copied": "Boutique link copied to your clipboard."
+      "copied": "Boutique link copied to your clipboard.",
+      "failed": "Could not copy the link. Please copy it from the address bar."
     }
   },
   "wishlist": {

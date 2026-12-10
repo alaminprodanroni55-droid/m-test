@@ -120,6 +120,29 @@ export function localizeText(
     : fallback;
 }
 
+// Formats a date for the active content language instead of a hardcoded
+// English format. Falls back to English whenever the locale is unknown or
+// the runtime cannot format it.
+export function formatLocalizedDate(
+  date: Date | string | number,
+  language: unknown
+): string {
+  const locale = language === "bn" ? "bn-BD" : language === "ar" ? "ar" : "en-US";
+  try {
+    return new Date(date).toLocaleDateString(locale, {
+      month: "long",
+      day: "numeric",
+      year: "numeric",
+    });
+  } catch {
+    return new Date(date).toLocaleDateString("en-US", {
+      month: "long",
+      day: "numeric",
+      year: "numeric",
+    });
+  }
+}
+
 // Resolves a structured (JSON-serialized) override for `field`, such as the
 // per-badge trust badge list or the digital passport details. Returns the
 // parsed object only when a non-empty, well-formed JSON string override is

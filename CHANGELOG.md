@@ -3,6 +3,27 @@
 All notable changes to MAISON are documented here. Per-version feature details
 also live in [`README.md`](./README.md#-version-history--changelog).
 
+## [1.3.63] — Blog Journal Integrity
+
+### Fixed
+- **The Share button now actually copies the article URL.** It used to show
+  a "link copied" toast without ever calling the clipboard — readers
+  thought they had shared while nothing was copied. A failure toast covers
+  clipboard-denied browsers.
+- **JSON-LD structured data is script-injection safe.** The serialized
+  block escapes `<` so a blog title containing `</script>` cannot break
+  out of the ld+json element.
+- **The journal index caps its fetch at the latest 24 articles** instead of
+  loading every post ever published.
+- **An intentionally emptied journal renders an empty state** instead of
+  silently resurrecting the static demo posts. The demo fallback still
+  covers database outages only.
+- **Article dates render in the active language** (Bengali / Arabic /
+  English) instead of a hardcoded en-US format.
+- **The journal index has a canonical URL**, and canonical/base URLs now
+  resolve from the actual request host — self-hosted and custom domains no
+  longer fall back to `your-domain.vercel.app` when env vars are absent.
+
 ## [1.3.62] — Refresh-Proof Checkout Form
 
 ### Added
