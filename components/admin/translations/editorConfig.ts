@@ -51,7 +51,8 @@ const BLOCK_TYPE_LABELS: Record<RichDetailBlock["type"], string> = {
   title: "Section Title",
   paragraph: "Paragraph",
   bullet: "Bullet List",
-  warning: "Quote",
+  warning: "Quote (legacy)",
+  quote: "Quote",
   image: "Image (shared media)",
   video: "Video (shared media)",
 };

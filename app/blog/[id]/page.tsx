@@ -261,8 +261,9 @@ export default async function BlogPostPage(props: { params: Promise<{ id: string
                   </div>
                 );
               }
-              // Quotes & Callouts
-              if (block.type === "warning") {
+              // Quotes & Callouts — the editor saves `"quote"`, while
+              // legacy seeded content uses `"warning"`; render both.
+              if (block.type === "quote" || block.type === "warning") {
                 return (
                   <div key={idx} className="p-6 bg-[var(--gold)]/5 border-l-4 border-[var(--gold)] rounded-r-2xl my-4 relative">
                     <Quote size={24} className="text-[var(--gold)] opacity-20 absolute top-4 right-4" />
