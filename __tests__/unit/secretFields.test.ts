@@ -10,6 +10,7 @@ describe("SECRET_FIELDS", () => {
     expect(SECRET_FIELDS.emailConfig).toEqual(["resendApiKey", "smtpPassword"]);
     expect(SECRET_FIELDS.paymentConfig).toEqual(["stripeSecretKey", "stripeWebhookSecret"]);
     expect(SECRET_FIELDS.telegramConfig).toEqual(["botToken"]);
+    expect(SECRET_FIELDS.googleAuthConfig).toEqual(["googleClientSecret"]);
   });
 });
 

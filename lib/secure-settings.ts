@@ -52,7 +52,9 @@ export function maskSecret(value: string | undefined | null): string {
 
 type JsonRecord = Record<string, unknown>;
 
-async function readConfigColumn(column: "emailConfig" | "paymentConfig" | "telegramConfig"): Promise<JsonRecord> {
+async function readConfigColumn(
+  column: "emailConfig" | "paymentConfig" | "telegramConfig" | "googleAuthConfig"
+): Promise<JsonRecord> {
   try {
     const row = await prisma.storeSetting.findUnique({
       where: { id: DEFAULT_SETTINGS_ID },
@@ -168,11 +170,52 @@ export function maskConfigForResponse(config: unknown): JsonRecord | null {
   }
 
   const masked: JsonRecord = { ...parsed };
-  for (const key of ["resendApiKey", "smtpPassword", "stripeSecretKey", "stripeWebhookSecret", "telegramBotToken"]) {
+  for (const key of ["resendApiKey", "smtpPassword", "stripeSecretKey", "stripeWebhookSecret", "telegramBotToken", "googleClientSecret"]) {
     if (key in masked) {
       masked[`${key}Configured`] = Boolean(str(masked[key]));
       masked[key] = maskSecret(str(masked[key]));
     }
   }
   return masked;
+}
+
+export interface GoogleAuthConfig {
+  clientId: string;
+  clientSecret: string;
+  configured: boolean;
+  source: "database" | "environment" | "none";
+}
+
+// Short-TTL cache so the NextAuth route handler (which resolves the Google
+// provider on every auth request) does not hit the database each time, while
+// admin panel changes still propagate within seconds.
+const GOOGLE_CONFIG_CACHE_TTL_MS = 30_000;
+let googleConfigCache: { data: GoogleAuthConfig; expiresAt: number } | null = null;
+
+// Resolves the Google OAuth credentials: the admin panel database values take
+// precedence, with the legacy environment variables (GOOGLE_CLIENT_ID /
+// GOOGLE_CLIENT_SECRET) as fallback so existing deployments keep working.
+export async function getGoogleAuthConfig(): Promise<GoogleAuthConfig> {
+  if (googleConfigCache && googleConfigCache.expiresAt > Date.now()) {
+    return googleConfigCache.data;
+  }
+
+  const stored = await readConfigColumn("googleAuthConfig");
+  const envClientId = process.env.GOOGLE_CLIENT_ID?.trim() || "";
+  const envClientSecret = process.env.GOOGLE_CLIENT_SECRET?.trim() || "";
+
+  const dbClientId = str(stored.clientId);
+  const dbClientSecret = decryptSecret(str(stored.googleClientSecret));
+
+  const clientId = dbClientId || envClientId;
+  const clientSecret = dbClientSecret || envClientSecret;
+  const source: GoogleAuthConfig["source"] = dbClientId || dbClientSecret
+    ? "database"
+    : envClientId || envClientSecret
+      ? "environment"
+      : "none";
+
+  const data: GoogleAuthConfig = { clientId, clientSecret, configured: Boolean(clientId && clientSecret), source };
+  googleConfigCache = { data, expiresAt: Date.now() + GOOGLE_CONFIG_CACHE_TTL_MS };
+  return data;
 }

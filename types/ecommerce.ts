@@ -172,6 +172,12 @@ export interface TelegramConfig {
   chatId?: string;
 }
 
+export interface GoogleAuthConfig {
+  clientId?: string;
+  googleClientSecret?: string;
+  googleClientSecretConfigured?: boolean;
+}
+
 export interface LanguageConfig {
   enabledLanguages?: string[];
   defaultLanguage?: string;
@@ -248,6 +254,7 @@ export interface StoreSettings {
   paymentConfig?: PaymentConfig | null;
   languageConfig?: LanguageConfig | null;
   telegramConfig?: TelegramConfig | null;
+  googleAuthConfig?: GoogleAuthConfig | null;
 
   deliveryCutoffHour?: number;
   deliveryStartDays?: number;

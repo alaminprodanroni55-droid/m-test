@@ -3,6 +3,34 @@
 All notable changes to MAISON are documented here. Per-version feature details
 also live in [`README.md`](./README.md#-version-history--changelog).
 
+## [1.3.28] — Admin-Managed Google OAuth (Social Login)
+
+### Feature
+- The Google login credentials (`GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET`) are
+  now configurable from the admin panel (Settings → Google OAuth Credentials),
+  closing the last integration that still required a code/env change. Database
+  values take precedence over the legacy environment variables, so existing
+  deployments keep working unchanged.
+- New `googleAuthConfig` JSONB column on `StoreSetting`
+  (migration `20260101030000_google_auth_config`); the client secret is stored
+  AES-256-GCM encrypted and only ever echoed back masked.
+- The auth route handler (`/api/auth/[...nextauth]`) now resolves the NextAuth
+  options per request through `getAuthOptions()`, so saved credentials go live
+  without a redeploy; a 30s TTL cache keeps session traffic off the database.
+  The Google provider is only registered when both credentials are present, so
+  unconfigured deployments never expose a broken "Continue with Google" flow.
+- New `POST /api/admin/settings/test-google` smoke test (admin-only): probes
+  Google's token endpoint and distinguishes a rejected client pair
+  (`invalid_client`) from accepted credentials.
+- Settings UI: new "Google OAuth Credentials" accordion section with the
+  authorised redirect URI (`{origin}/api/auth/callback/google`), masked secret
+  input and test button, wired through the per-section hook
+  `useGoogleAuthSettings` like every other settings block.
+
+### Documentation
+- `CLAUDE.md` route-handler counts updated to 44; `.env.example` notes that the
+  admin panel is the preferred configuration surface for Google sign-in.
+
 ## [1.3.27] — Audit Hardening (Database Rules, Authorisation, Build, Dependencies, Completeness, Secrets, Structure)
 
 ### Structure (component hygiene)

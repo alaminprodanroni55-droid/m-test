@@ -498,6 +498,7 @@ CREATE TABLE "StoreSetting" (
     "paymentConfig" JSONB,
     "languageConfig" JSONB,
     "telegramConfig" JSONB,
+    "googleAuthConfig" JSONB,
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updatedAt" TIMESTAMP(3) NOT NULL,
     "gaMeasurementId" TEXT DEFAULT '',

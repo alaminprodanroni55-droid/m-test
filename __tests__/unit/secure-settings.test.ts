@@ -160,3 +160,71 @@ describe("getPaymentGatewayConfig", () => {
     expect(config.stripeSecretKey).toBe("sk_test_envkey");
   });
 });
+
+describe("getGoogleAuthConfig", () => {
+  const freshModule = async () => {
+    jest.resetModules();
+    const mod = await import("@/lib/secure-settings");
+    const prismaModule = await import("@/lib/prisma");
+    const findUnique = (prismaModule as typeof import("@/lib/prisma")).prisma.storeSetting.findUnique as jest.Mock;
+    return { getGoogleAuthConfig: mod.getGoogleAuthConfig, findUnique };
+  };
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    delete process.env.GOOGLE_CLIENT_ID;
+    delete process.env.GOOGLE_CLIENT_SECRET;
+  });
+
+  it("prefers database values over environment variables", async () => {
+    process.env.GOOGLE_CLIENT_ID = "env-client-id.apps.googleusercontent.com";
+    const { getGoogleAuthConfig, findUnique } = await freshModule();
+    findUnique.mockResolvedValue({
+      googleAuthConfig: JSON.stringify({
+        clientId: "db-client-id.apps.googleusercontent.com",
+        googleClientSecret: encryptSecret("gocsp_fixture_secret"),
+      }),
+    });
+
+    const config = await getGoogleAuthConfig();
+    expect(config.configured).toBe(true);
+    expect(config.source).toBe("database");
+    expect(config.clientId).toBe("db-client-id.apps.googleusercontent.com");
+    expect(config.clientSecret).toBe("gocsp_fixture_secret");
+  });
+
+  it("falls back to environment variables when the database is empty", async () => {
+    process.env.GOOGLE_CLIENT_ID = "env-client-id.apps.googleusercontent.com";
+    process.env.GOOGLE_CLIENT_SECRET = "gocsp_env_secret";
+    const { getGoogleAuthConfig, findUnique } = await freshModule();
+    findUnique.mockResolvedValue(null);
+
+    const config = await getGoogleAuthConfig();
+    expect(config.configured).toBe(true);
+    expect(config.source).toBe("environment");
+    expect(config.clientId).toBe("env-client-id.apps.googleusercontent.com");
+    expect(config.clientSecret).toBe("gocsp_env_secret");
+  });
+
+  it("reports none when nothing is configured", async () => {
+    const { getGoogleAuthConfig, findUnique } = await freshModule();
+    findUnique.mockResolvedValue(null);
+
+    const config = await getGoogleAuthConfig();
+    expect(config.configured).toBe(false);
+    expect(config.source).toBe("none");
+    expect(config.clientId).toBe("");
+    expect(config.clientSecret).toBe("");
+  });
+
+  it("masks the client secret in API responses", () => {
+    const masked = maskConfigForResponse({
+      clientId: "db-client-id.apps.googleusercontent.com",
+      googleClientSecret: encryptSecret("gocsp_fixture_secret"),
+    });
+    expect(masked).not.toBeNull();
+    expect(masked!.clientId).toBe("db-client-id.apps.googleusercontent.com");
+    expect(masked!.googleClientSecret).toBe("••••cret");
+    expect(masked!.googleClientSecretConfigured).toBe(true);
+  });
+});

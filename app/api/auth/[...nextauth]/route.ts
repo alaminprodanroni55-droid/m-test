@@ -1,12 +1,17 @@
 // app/api/auth/[...nextauth]/route.ts
 // This route handler configures NextAuth.js authentication for the application.
-// It imports the shared authOptions from lib/auth and delegates all authentication
-// requests (GET and POST) to NextAuth. This file is the entry point for all
-// authentication-related API calls, including login, registration, and session
-// management via OAuth providers and credentials.
+// Unlike a static handler, it resolves the NextAuth options per request so the
+// Google OAuth provider picks up credentials saved from the admin panel
+// (database values first, environment variables as fallback) without a
+// redeploy. Session reads elsewhere keep using the static authOptions from
+// lib/auth, which is sufficient for JWT session decoding.
 
 import NextAuth from "next-auth";
-import { authOptions } from "@/lib/auth";
+import { getAuthOptions } from "@/lib/auth";
 
-const handler = NextAuth(authOptions);
+async function handler(request: Request, context: { params: Promise<{ nextauth: string[] }> }) {
+  const options = await getAuthOptions();
+  return NextAuth(options)(request, context);
+}
+
 export { handler as GET, handler as POST };

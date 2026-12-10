@@ -82,6 +82,7 @@ export async function GET() {
       emailConfig: maskConfigForResponse(settings.emailConfig),
       paymentConfig: maskConfigForResponse(settings.paymentConfig),
       telegramConfig: maskConfigForResponse(settings.telegramConfig),
+      googleAuthConfig: maskConfigForResponse(settings.googleAuthConfig),
     });
   } catch (error) {
     return handleApiError(error, "Fetch Admin Settings");
@@ -325,6 +326,11 @@ export async function PATCH(request: Request) {
             ...(body.telegramConfig !== undefined && {
         telegramConfig: encryptSecretSection(body.telegramConfig, SECRET_FIELDS.telegramConfig),
       }),
+
+      // Google OAuth (social login) credentials (client secret encrypted).
+      ...(body.googleAuthConfig !== undefined && {
+        googleAuthConfig: encryptSecretSection(body.googleAuthConfig, SECRET_FIELDS.googleAuthConfig),
+      }),
     };
 
     // Upsert so a fresh deployment (empty DB) still succeeds on first PATCH.
@@ -343,6 +349,7 @@ export async function PATCH(request: Request) {
       emailConfig: maskConfigForResponse(updatedSettings.emailConfig),
       paymentConfig: maskConfigForResponse(updatedSettings.paymentConfig),
       telegramConfig: maskConfigForResponse(updatedSettings.telegramConfig),
+      googleAuthConfig: maskConfigForResponse(updatedSettings.googleAuthConfig),
     });
   } catch (error) {
     return handleApiError(error, "Update Admin Settings");
