@@ -7,7 +7,7 @@
 // with a confirmation dialog. The component integrates with the cart and
 // feedback contexts to provide a seamless user experience.
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { Heart, ArrowLeft, ShoppingBag, Trash2, Sparkles, Share2 } from "lucide-react";
 import { useCart } from "@/context/CartContext";
@@ -21,11 +21,24 @@ import type { Product } from "@/types/ecommerce";
 export default function WishlistClient() {
   const { wishlist, toggleWishlist, clearWishlist, addToCart, setCartOpen } = useCart();
   const { showToast, showConfirm } = useFeedback();
-  const { storeSettings } = useProducts();
+  const { products, storeSettings } = useProducts();
   const { t } = useTranslation();
 
   const brandName = storeSettings?.storeName || "Maison";
   const [mounted, setMounted] = useState(false);
+
+  // Drop saved items that no longer exist in the live catalog — clicking one
+  // would land on a 404 page and "Add All To Bag" would cart a ghost. When
+  // the catalog has not loaded yet (empty list), the wishlist is shown as-is
+  // rather than vanishing behind an unknown filter.
+  const { availableWishlist, droppedCount } = useMemo(() => {
+    if (!products || products.length === 0) {
+      return { availableWishlist: wishlist, droppedCount: 0 };
+    }
+    const availableIds = new Set(products.map((p) => p.id));
+    const available = wishlist.filter((p) => availableIds.has(p.id));
+    return { availableWishlist: available, droppedCount: wishlist.length - available.length };
+  }, [wishlist, products]);
 
   // Provides subtle haptic feedback on supported mobile devices.
   const triggerHaptic = () => {
@@ -38,17 +51,17 @@ export default function WishlistClient() {
 
   // Bulk add all wishlist items to the shopping cart.
   const handleMoveAllToBag = () => {
-    if (wishlist.length === 0) return;
+    if (availableWishlist.length === 0) return;
     triggerHaptic();
 
-    wishlist.forEach((product) => {
+    availableWishlist.forEach((product) => {
       const variant = product.variants?.[0] || { color: "Default", image: product.image };
       const defaultSize = product.sizes && product.sizes.length > 0 ? product.sizes[0] : "Standard";
       addToCart(product, variant, defaultSize, false);
     });
 
     setCartOpen(true);
-    showToast(t("wishlist.movedToBag", "All {count} saved masterpieces moved to your shopping bag!").replace("{count}", String(wishlist.length)), "success");
+    showToast(t("wishlist.movedToBag", "All {count} saved masterpieces moved to your shopping bag!").replace("{count}", String(availableWishlist.length)), "success");
   };
 
   // Share the wishlist honestly: the collection lives in this browser's
@@ -56,20 +69,20 @@ export default function WishlistClient() {
   // saved pieces — the recipient is never promised a wishlist page that
   // does not exist.
   const handleShareWishlist = async () => {
-    if (wishlist.length === 0) return;
+    if (availableWishlist.length === 0) return;
     triggerHaptic();
 
     const shareUrl = `${window.location.origin}/shop`;
-    const savedTitles = wishlist
+    const savedTitles = availableWishlist
       .slice(0, 5)
       .map((p) => p.title)
       .join(", ");
-    const listedCount = Math.min(5, wishlist.length);
+    const listedCount = Math.min(5, availableWishlist.length);
     const shareText = t("wishlist.shareText", "Check out my curated luxury wishlist on {store}: {titles}{more} — {count} piece{plural} in total!")
       .replace("{store}", brandName)
       .replace("{titles}", savedTitles)
-      .replace("{more}", wishlist.length > 5 ? "…" : "")
-      .replace("{count}", String(wishlist.length))
+      .replace("{more}", availableWishlist.length > 5 ? "…" : "")
+      .replace("{count}", String(availableWishlist.length))
       .replace("{plural}", listedCount === 1 ? "" : "s");
 
     if (typeof window !== "undefined" && navigator.share) {
@@ -125,7 +138,7 @@ export default function WishlistClient() {
             <ArrowLeft size={12} /> {t("wishlist.returnToBoutique", "Return to Boutique")}
           </Link>
 
-          {wishlist.length > 0 && (
+          {availableWishlist.length > 0 && (
             <div className="flex items-center gap-2 sm:gap-2.5 flex-wrap">
               <button
                 type="button"
@@ -148,7 +161,7 @@ export default function WishlistClient() {
                 onClick={handleMoveAllToBag}
                 className="inline-flex items-center gap-1.5 px-4 py-2 text-[10px] uppercase tracking-wider font-bold bg-[var(--gold)] text-black hover:bg-white rounded-xl transition-all cursor-pointer shadow-md active:scale-95 border border-transparent hover:border-[var(--gold)]"
               >
-                <ShoppingBag size={12} /> {t("wishlist.addAllToBag", "Add All To Bag ({count})").replace("{count}", String(wishlist.length))}
+                <ShoppingBag size={12} /> {t("wishlist.addAllToBag", "Add All To Bag ({count})").replace("{count}", String(availableWishlist.length))}
               </button>
             </div>
           )}
@@ -157,7 +170,7 @@ export default function WishlistClient() {
         {/* Page header with wishlist item count */}
         <div className="text-center mb-12 select-none">
           <span className="font-sans text-[10px] tracking-[0.4em] text-[var(--gold)] uppercase block mb-3 font-bold">
-            {t("wishlist.countBadge", "Private Collection ({count})").replace("{count}", String(wishlist.length))}
+            {t("wishlist.countBadge", "Private Collection ({count})").replace("{count}", String(availableWishlist.length))}
           </span>
           <h1 className="text-3xl md:text-4xl font-normal font-serif text-[var(--text)] tracking-wide">
             {t("wishlist.title", "My Saved Wishlist")}
@@ -165,8 +178,17 @@ export default function WishlistClient() {
           <div className="w-10 h-0.5 bg-[var(--gold)] mt-4 mx-auto" />
         </div>
 
+        {/* Honest notice when the catalog no longer carries some saved items */}
+        {droppedCount > 0 && (
+          <p className="text-[10px] text-[var(--muted)] text-center -mt-6 mb-8 tracking-wide">
+            {t("wishlist.unavailableNotice", "{count} saved item{plural} no longer available and hidden from this view.")
+              .replace("{count}", String(droppedCount))
+              .replace("{plural}", droppedCount === 1 ? " is" : "s are")}
+          </p>
+        )}
+
         {/* Wishlist content */}
-        {wishlist.length === 0 ? (
+        {availableWishlist.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-20 text-center bg-[var(--card-bg)] border border-[var(--border)] rounded-3xl p-8 shadow-sm">
             <Heart size={48} className="text-[var(--gold)] opacity-40 mb-5 animate-pulse" />
             <h2 className="font-serif text-xl text-[var(--text)] font-normal tracking-wide">
@@ -185,7 +207,7 @@ export default function WishlistClient() {
           </div>
         ) : (
           <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 md:gap-6 w-full">
-            {wishlist.map((product: Product) => (
+            {availableWishlist.map((product: Product) => (
               <ProductCard key={product.id} product={product} />
             ))}
           </div>

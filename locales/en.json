@@ -1514,7 +1514,8 @@
       "title": "Your Wishlist is Empty",
       "subtitle": "Curate your private selection by adding luxury masterpieces you wish to save for later.",
       "cta": "Explore Collection"
-    }
+    },
+    "unavailableNotice": "{count} saved item{plural} no longer available and hidden from this view."
   },
   "contact": {
     "kicker": "Client Services & Support",
