@@ -4,6 +4,7 @@
 // coupon management, product creation/update, and blog posts.
 
 import { z } from "zod";
+import { fieldLengthLimit } from "@/lib/i18n-content";
 
 // Schema for order creation requests.
 export const OrderSchema = z.object({
@@ -92,7 +93,9 @@ export const BlogPostSchema = z.object({
   category: z.string().min(1, "Category is required"),
   excerpt: z.string().min(1, "Excerpt is required"),
   image: z.string().min(1, "Cover image is required"),
-  content: z.string().optional().nullable(),
+  // Same length cap the translations path enforces for `content`
+  // (100,000 characters) so both write paths stay consistent.
+  content: z.string().max(fieldLengthLimit("content")).optional().nullable(),
 });
 
 // Schema for blog post updates (all fields optional except id).

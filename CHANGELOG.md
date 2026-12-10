@@ -3,6 +3,25 @@
 All notable changes to MAISON are documented here. Per-version feature details
 also live in [`README.md`](./README.md#-version-history--changelog).
 
+## [1.3.65] — Blog Audit Pass 3: Honest JSON-LD Dates, Payload Cap, Journal Pagination
+
+### Fixed
+- **JSON-LD no longer fabricates a publication date.** On the article page,
+  static-fallback posts (DB outage) emitted `datePublished`/`dateModified`
+  as "right now" on every request. The date is now resolved from the raw
+  DB date or the fallback post's own date string, and omitted entirely
+  when neither parses.
+- **`POST/PATCH /api/blog` now caps `content` at 100,000 characters** —
+  the same limit the translations path already enforced via
+  `FIELD_LENGTH_LIMITS.content` — so both write paths are consistent.
+
+### Added
+- **Journal pagination on `/blog`.** The index previously capped at 24
+  posts with no way to reach older articles. Pages of 24 are now served
+  via `?page=N` with Previous/Next navigation (localized in en/bn/ar),
+  canonical URLs follow the page, out-of-range pages clamp to the last
+  real page, and a next link is only offered when one truly exists.
+
 ## [1.3.64] — Blog Quote Blocks & Correct Crawl URLs
 
 ### Fixed

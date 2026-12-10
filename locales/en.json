@@ -1455,7 +1455,10 @@
       "readArticle": "Read Article",
       "emptyTitle": "The Journal Awaits Its First Story",
       "emptyBody": "Editorial articles will appear here once published.",
-      "emptyCta": "Explore the Collection"
+      "emptyCta": "Explore the Collection",
+      "prevPage": "Previous",
+      "nextPage": "Next",
+      "pageIndicator": "Page {page}"
     },
     "detail": {
       "backToJournal": "Back to Journal",

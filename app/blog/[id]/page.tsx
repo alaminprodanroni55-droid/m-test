@@ -146,14 +146,21 @@ export default async function BlogPostPage(props: { params: Promise<{ id: string
 
   const baseUrl = await getSiteBaseUrl();
 
+  // Resolve an honest publication date: DB posts carry their raw date, while
+  // static fallback posts only have a formatted English string. When neither
+  // parses, the date fields are omitted entirely instead of fabricating
+  // "published today" on every request.
+  const rawPublished = post.rawDate ?? post.date;
+  const publishedTime = rawPublished ? new Date(rawPublished).getTime() : NaN;
+  const publishedIso = Number.isNaN(publishedTime) ? null : new Date(publishedTime).toISOString();
+
   // JSON-LD schema markup dynamically referencing the store brand.
   const blogJsonLd = {
     "@context": "https://schema.org",
     "@type": "BlogPosting",
     headline: post.title,
     image: [post.image],
-    datePublished: post.rawDate ? new Date(post.rawDate).toISOString() : new Date().toISOString(),
-    dateModified: post.rawDate ? new Date(post.rawDate).toISOString() : new Date().toISOString(),
+    ...(publishedIso ? { datePublished: publishedIso, dateModified: publishedIso } : {}),
     author: {
       "@type": "Organization",
       name: `${brandName} Ateliers`,
