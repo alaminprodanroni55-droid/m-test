@@ -3,6 +3,24 @@
 All notable changes to MAISON are documented here. Per-version feature details
 also live in [`README.md`](./README.md#-version-history--changelog).
 
+## [1.3.70] — Category Route: Crash-Safe Slugs, White-Label Metadata, Category Sitemap
+
+### Fixed
+- **Malformed category slugs no longer crash with a 500.** A URL like
+  `/category/%zz` made `decodeURIComponent()` throw `URIError` and served
+  an error page instead of the shop redirect. The slug decode now falls
+  back to the raw slug, so visitors always land on the shop gracefully.
+- **Category metadata resolves the white-label store brand** (from cached
+  store settings) instead of the hardcoded "Maison Luxury", and now emits
+  a canonical pointing at the filtered shop URL — consistent with the
+  rest of the storefront.
+
+### Added
+- **Category URLs are now listed in `sitemap.xml`** (weekly, priority 0.7).
+  Categories come from the live product catalog; the static demo catalog
+  is used only when the database is unreachable, so an intentionally
+  emptied catalog never resurrects demo categories.
+
 ## [1.3.69] — Account Audit Pass 4: Consistent Welcome Bonus on Google Sign-Ups
 
 ### Fixed

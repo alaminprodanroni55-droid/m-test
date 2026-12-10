@@ -7,21 +7,40 @@ export const dynamic = "force-dynamic";
 
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
+import { getCachedStoreSettings } from "@/lib/cachedData";
+import { getSiteBaseUrl } from "@/lib/siteUrl";
 
 interface CategoryPageProps {
   params: Promise<{ slug: string }>;
 }
 
-// Generates the page metadata based on the category slug.
-// The slug is decoded and formatted for the title and description.
+// decodeURIComponent throws URIError on malformed escapes (e.g. /category/%zz),
+// which bots and stray links probe regularly. Fall back to the raw slug so
+// the visitor still lands on the shop instead of a 500 error page.
+function decodeSlug(slug: string): string {
+  try {
+    return decodeURIComponent(slug);
+  } catch {
+    return slug;
+  }
+}
+
+// Generates the page metadata based on the category slug, resolving the
+// white-label store brand the same way the rest of the storefront does.
 export async function generateMetadata(props: CategoryPageProps): Promise<Metadata> {
   const params = await props.params;
-  const decodedCategory = decodeURIComponent(params.slug).replace(/-/g, " ");
+  const settings = await getCachedStoreSettings();
+  const brandName = settings?.storeName || "Atelier";
+  const baseUrl = await getSiteBaseUrl();
+  const decodedCategory = decodeSlug(params.slug).replace(/-/g, " ");
   const capitalized = decodedCategory.charAt(0).toUpperCase() + decodedCategory.slice(1);
 
   return {
-    title: `${capitalized} Collection | Maison Luxury`,
+    title: `${capitalized} Collection | ${brandName}`,
     description: `Explore our curated selection of ${capitalized} masterpieces — ethically crafted with premium materials.`,
+    alternates: {
+      canonical: `${baseUrl}/shop?category=${encodeURIComponent(decodedCategory)}`,
+    },
   };
 }
 
@@ -29,7 +48,7 @@ export async function generateMetadata(props: CategoryPageProps): Promise<Metada
 // category query parameter, preserving the decoded category name.
 export default async function CategoryPage(props: CategoryPageProps) {
   const params = await props.params;
-  const decodedCategory = decodeURIComponent(params.slug).replace(/-/g, " ");
+  const decodedCategory = decodeSlug(params.slug).replace(/-/g, " ");
 
   // Redirect the user to the shop page with the category filter applied.
   redirect(`/shop?category=${encodeURIComponent(decodedCategory)}`);
