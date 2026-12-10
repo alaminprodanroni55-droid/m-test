@@ -491,7 +491,10 @@ export default function ShopClient({
     const s = searchParams.get("sort");
     return s && allowed.includes(s) ? s : "featured";
   });
-  const [currentPage, setCurrentPage] = useState(1);
+  const [currentPage, setCurrentPage] = useState(() => {
+    const p = Number(searchParams.get("page"));
+    return Number.isFinite(p) && p >= 1 ? Math.floor(p) : 1;
+  });
   const [itemsPerPage, setItemsPerPage] = useState<number>(12);
 
   // Seed from server data so the first paint shows real products instead of

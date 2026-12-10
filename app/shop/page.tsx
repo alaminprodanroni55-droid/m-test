@@ -60,6 +60,9 @@ export default async function ShopPage(props: ShopPageProps) {
   const limit = Number(searchParams.limit || 12);
 
   // Compute fallback dataset from local static data to guarantee 100% uptime
+  const fallbackLimit = Number.isFinite(limit) && limit >= 1 ? Math.min(50, Math.floor(limit)) : 12;
+  const fallbackTotalPages = Math.max(1, Math.ceil(PRODUCTS_DATA.length / fallbackLimit));
+  const fallbackPage = Number.isFinite(page) && page >= 1 ? Math.min(Math.floor(page), fallbackTotalPages) : 1;
   const fallbackPrices = PRODUCTS_DATA.map((p) => p.price);
   let absoluteMin = fallbackPrices.length > 0 ? Math.min(...fallbackPrices) : 0;
   let absoluteMax = fallbackPrices.length > 0 ? Math.max(...fallbackPrices) : 1000;
@@ -79,13 +82,13 @@ export default async function ShopPage(props: ShopPageProps) {
 
   // Construct default search result for fallback mode
   let searchResult: SearchResult = {
-    products: PRODUCTS_DATA.slice((page - 1) * limit, page * limit),
+    products: PRODUCTS_DATA.slice((fallbackPage - 1) * fallbackLimit, fallbackPage * fallbackLimit),
     pagination: {
       totalItems: PRODUCTS_DATA.length,
-      totalPages: Math.ceil(PRODUCTS_DATA.length / limit),
-      currentPage: page,
-      limit,
-      hasMore: page * limit < PRODUCTS_DATA.length,
+      totalPages: fallbackTotalPages,
+      currentPage: fallbackPage,
+      limit: fallbackLimit,
+      hasMore: fallbackPage * fallbackLimit < PRODUCTS_DATA.length,
     },
   };
 

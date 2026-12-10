@@ -3,6 +3,16 @@
 All notable changes to MAISON are documented here. Per-version feature details
 also live in [`README.md`](./README.md#-version-history--changelog).
 
+## [1.3.50] — Shop Page Param Seeded From URL
+
+### Fixed
+- **Refreshing or deep-linking `/shop?page=N` no longer mismatches grid and
+  pagination state.** `currentPage` is now seeded from the validated `page`
+  URL param, so the highlighted page always matches the products shown.
+- **The no-DB fallback path on the shop page now clamps `page`/`limit`** like
+  the live search engine does, so `?page=99` shows the last real page even
+  when the database is unreachable.
+
 ## [1.3.49] — Shop Pagination Clamp & Windowing
 
 ### Fixed
