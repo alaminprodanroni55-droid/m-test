@@ -486,24 +486,26 @@ export default function ShopClient({
 
   // Push the current filter state back into the URL so it's shareable and
   // survives a refresh. Only non-default values are written to keep the URL
-  // short.
+  // short. Uses the debounced search query: router.replace is a full RSC
+  // navigation on this force-dynamic page, so syncing the raw query would
+  // fire a server roundtrip on every keystroke.
   const syncURL = useCallback(() => {
     const params = new URLSearchParams();
     if (selectedCategories.length > 0) params.set("category", selectedCategories.join(","));
     if (priceRange[0] !== absoluteMin) params.set("minPrice", String(priceRange[0]));
     if (priceRange[1] !== absoluteMax) params.set("maxPrice", String(priceRange[1]));
-    if (searchQuery) params.set("search", searchQuery);
+    if (debouncedSearchQuery) params.set("search", debouncedSearchQuery);
     if (sortBy !== "featured") params.set("sort", sortBy);
     if (selectedRating !== null) params.set("rating", String(selectedRating));
     router.replace(`/shop?${params.toString()}`, { scroll: false });
-  }, [selectedCategories, priceRange, searchQuery, sortBy, selectedRating, absoluteMin, absoluteMax, router]);
+  }, [selectedCategories, priceRange, debouncedSearchQuery, sortBy, selectedRating, absoluteMin, absoluteMax, router]);
 
-  useEffect(() => { 
+  useEffect(() => {
     if (!isInitialMount.current) {
-      syncURL(); 
+      syncURL();
       setCurrentPage(1); 
     }
-  }, [selectedCategories, priceRange, searchQuery, sortBy, selectedRating, syncURL]);
+  }, [selectedCategories, priceRange, debouncedSearchQuery, sortBy, selectedRating, syncURL]);
   
   // Keep state in sync when filters change externally — e.g. a category link
   // in the header or mobile menu navigates to /shop?category=... without a
