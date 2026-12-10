@@ -3,6 +3,16 @@
 All notable changes to MAISON are documented here. Per-version feature details
 also live in [`README.md`](./README.md#-version-history--changelog).
 
+## [1.3.36] — Spec Video Fallback Regression Fix
+
+### Fixed
+- **Spec-accordion videos with non-YouTube/Vimeo URLs no longer break.** The
+  v1.3.35 `VideoEmbed` refactor sent unrecognized video URLs (neither a
+  direct file, nor YouTube, nor Vimeo) to a malformed
+  `player.vimeo.com/video/null` iframe. Any such URL now falls back to the
+  native `<video>` player with the original URL, matching pre-refactor
+  behaviour; only recognized embeds use iframes.
+
 ## [1.3.35] — Local QR Generation & Video Embed Resilience
 
 ### Fixed

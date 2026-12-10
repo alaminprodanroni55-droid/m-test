@@ -138,15 +138,17 @@ export function SpecsAccordions({ product, expandedTabIndices, toggleTabIndex, q
                               const ytShortsMatch = cleanUrl.match(/youtube\.com\/shorts\/([^"&?\/ ]{11})/i);
                               const ytId = ytShortsMatch ? ytShortsMatch[1] : (ytMatch ? ytMatch[1] : null);
                               const vimeoMatch = cleanUrl.match(/vimeo\.com\/(?:.*\/)?([0-9]+)/i);
+                              const hasEmbed = Boolean(ytId || (vimeoMatch && vimeoMatch[1]));
+                              const isNativeVideo = isDirectFile || !hasEmbed;
 
                               return (
                                 <VideoEmbed
                                   key={bIdx}
-                                  src={isDirectFile ? cleanUrl : ytId ? `https://www.youtube.com/embed/${ytId}?rel=0&modestbranding=1` : `https://player.vimeo.com/video/${vimeoMatch?.[1]}`}
+                                  src={isNativeVideo ? cleanUrl : ytId ? `https://www.youtube.com/embed/${ytId}?rel=0&modestbranding=1` : `https://player.vimeo.com/video/${vimeoMatch?.[1]}`}
                                   title={t("pdp.videoTitle", "Product Video")}
-                                  direct={isDirectFile}
-                                  allow={isDirectFile ? undefined : ytId ? "accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" : "autoplay; fullscreen; picture-in-picture"}
-                                  fallbackHref={isDirectFile ? undefined : cleanUrl}
+                                  direct={isNativeVideo}
+                                  allow={isNativeVideo ? undefined : ytId ? "accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" : "autoplay; fullscreen; picture-in-picture"}
+                                  fallbackHref={isNativeVideo ? undefined : cleanUrl}
                                   className="w-full max-w-lg aspect-video rounded-2xl border border-[var(--border)] bg-black my-4 shadow-md"
                                 />
                               );
