@@ -142,10 +142,14 @@ const ListViewProductRow: React.FC<{
           <div className="flex justify-between items-baseline gap-2">
             <span className="text-[9.5px] tracking-widest text-[var(--gold)] uppercase font-bold">{product.category}</span>
             <div className="flex items-center gap-0.5 text-[var(--gold)]">
-              {Array.from({ length: 5 }, (_, i) => (
-                <Star key={i} size={11} fill={i < Math.round(product.rating) ? "currentColor" : "none"} />
-              ))}
-              <span className="text-[9px] text-[var(--muted)] font-mono ml-1">({product.reviewsCount})</span>
+              {(product.reviewsCount || 0) > 0 && (
+                <>
+                  {Array.from({ length: 5 }, (_, i) => (
+                    <Star key={i} size={11} fill={i < Math.round(product.rating) ? "currentColor" : "none"} />
+                  ))}
+                  <span className="text-[9px] text-[var(--muted)] font-mono ml-1">({product.reviewsCount})</span>
+                </>
+              )}
             </div>
           </div>
 

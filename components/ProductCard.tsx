@@ -267,21 +267,25 @@ export const ProductCard: FC<ProductCardProps> = ({ product, priority = false })
               {item.category}
             </span>
             <div className="flex items-center gap-0.5 shrink-0 select-none">
-              {Array.from({ length: 5 }, (_, i) => (
-                <span
-                  key={i}
-                  className={`text-[8px] md:text-[10px] leading-none ${
-                    i < Math.round(item.rating || 5)
-                      ? "text-[var(--gold)]"
-                      : "text-[var(--border)]"
-                  }`}
-                >
-                  ★
-                </span>
-              ))}
-              <span className="text-[7.5px] md:text-[8.5px] text-[var(--muted)] ml-0.5 font-mono font-medium">
-                ({item.reviewsCount || 0})
-              </span>
+              {(item.reviewsCount || 0) > 0 && (
+                <>
+                  {Array.from({ length: 5 }, (_, i) => (
+                    <span
+                      key={i}
+                      className={`text-[8px] md:text-[10px] leading-none ${
+                        i < Math.round(item.rating || 5)
+                          ? "text-[var(--gold)]"
+                          : "text-[var(--border)]"
+                      }`}
+                    >
+                      ★
+                    </span>
+                  ))}
+                  <span className="text-[7.5px] md:text-[8.5px] text-[var(--muted)] ml-0.5 font-mono font-medium">
+                    ({item.reviewsCount || 0})
+                  </span>
+                </>
+              )}
             </div>
           </div>
 

@@ -3,6 +3,16 @@
 All notable changes to MAISON are documented here. Per-version feature details
 also live in [`README.md`](./README.md#-version-history--changelog).
 
+## [1.3.43] — Shop Cards Honest Zero-Review Rating
+
+### Fixed
+- **Shop cards no longer show a fabricated 5-star rating on review-less
+  products.** The shared `ProductCard` (grid) and the shop list-view row
+  rendered a full five-star "5.0 (0)" widget for products with zero
+  reviews — the serializer defaults `rating` to 5.0 at the data layer.
+  Both now hide the star row entirely when `reviewsCount` is 0, matching
+  the honest PDP behavior introduced in 1.3.40.
+
 ## [1.3.42] — Curator Welcome Message Variant-Awareness
 
 ### Fixed
