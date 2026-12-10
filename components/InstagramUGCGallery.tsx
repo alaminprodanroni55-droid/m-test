@@ -204,7 +204,8 @@ export const InstagramUGCGallery: FC<InstagramUGCGalleryProps> = ({
   if (items.length === 0) return null;
 
   return (
-    <section className="py-16 md:py-20 px-4 md:px-8 max-w-7xl mx-auto w-full font-sans select-none text-left animate-fadein">
+    <section className="w-full bg-[var(--card-bg)]/40 border-y border-[var(--border)]/40 font-sans select-none text-left animate-fadein">
+      <div className={`max-w-7xl xl:max-w-[1440px] 2xl:max-w-[1520px] mx-auto px-4 md:px-8 xl:px-12 2xl:px-16 py-16 md:py-20`}>
       {/* Section header */}
       <div className="text-center mb-10">
         <span className="font-sans text-[10px] tracking-[0.4em] text-[var(--gold)] uppercase block mb-3 font-bold flex items-center justify-center gap-1.5">
@@ -478,6 +479,7 @@ export const InstagramUGCGallery: FC<InstagramUGCGalleryProps> = ({
           </div>,
           document.body
         )}
+      </div>
     </section>
   );
 };

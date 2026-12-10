@@ -226,7 +226,7 @@ export const StatsCounter: FC<StatsCounterProps> = ({
       aria-label={t("common.statsAria", "Atelier Provenance & Statistics Overview")}
       className={`py-12 md:py-16 bg-[var(--card-bg)]/30 border-y border-[var(--border)]/40 font-sans select-none animate-fadein ${className}`}
     >
-      <div className="max-w-7xl mx-auto px-6 md:px-12 lg:px-20">
+      <div className={`max-w-7xl xl:max-w-[1440px] 2xl:max-w-[1520px] mx-auto px-4 md:px-8 xl:px-12 2xl:px-16`}>
         <div className="grid grid-cols-2 md:grid-cols-4 gap-8 md:gap-12 text-center">
           {stats.map((stat, idx) => {
             const targetVal = Number(stat.value) || 0;

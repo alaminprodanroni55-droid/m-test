@@ -90,7 +90,7 @@ export const BestSellersSection: FC<BestSellersSectionProps> = ({
   // Show skeleton loaders while products are still loading.
   if (!allProducts || allProducts.length === 0) {
     return (
-      <section className="py-16 px-4 md:px-8 max-w-7xl mx-auto w-full font-sans select-none text-left">
+      <section className={`py-16 w-full max-w-7xl xl:max-w-[1440px] 2xl:max-w-[1520px] mx-auto px-4 md:px-8 xl:px-12 2xl:px-16 font-sans select-none text-left`}>
         <div className="flex justify-between items-end mb-10 pb-6 border-b border-[var(--border)]/50">
           <div className="space-y-2">
             <div className="h-3 w-32 bg-[var(--border)]/60 rounded-full animate-pulse" />
@@ -113,7 +113,7 @@ export const BestSellersSection: FC<BestSellersSectionProps> = ({
     title || t("home.bestSellers.title", "{brand} Bestsellers").replace("{brand}", brandName);
 
   return (
-    <section className="py-16 md:py-20 px-4 md:px-8 max-w-7xl mx-auto w-full select-none font-sans text-left animate-fadein">
+    <section className={`py-16 md:py-20 w-full max-w-7xl xl:max-w-[1440px] 2xl:max-w-[1520px] mx-auto px-4 md:px-8 xl:px-12 2xl:px-16 select-none font-sans text-left animate-fadein`}>
       {/* Section header with title and explore link */}
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-end mb-8 gap-4 border-b border-[var(--border)]/50 pb-6">
         <div>

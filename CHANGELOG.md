@@ -3,6 +3,27 @@
 All notable changes to MAISON are documented here. Per-version feature details
 also live in [`README.md`](./README.md#-version-history--changelog).
 
+## [1.3.30] — Premium Luxury Home & Shop (Site-Wide Container System)
+
+### UI
+- **New site-wide `PageContainer`** (`components/ui/PageContainer.tsx`): one
+  `PAGE_CONTAINER` constant (1440px on xl / 1520px on 2xl, luxury gutters on
+  every screen) plus a reusable `PageBand` full-bleed section component. The
+  PDP `PdpBand` now delegates to it — one edit retunes width across the site.
+- **Home page unified:** all section containers (Best Sellers, Categories,
+  Flash Sale, Trending Now, New Collection, Lookbook, Stats Counter, Press
+  Logos and the loading skeletons) previously used four different
+  max-width/padding recipes, so content edges jumped between sections. All now
+  resolve through `PAGE_CONTAINER`, aligning their edges with the shop and
+  product detail pages.
+- **Full-bleed editorial bands on home:** Testimonials, Journal and the UGC
+  gallery now render as viewport-wide muted bands (elevated card background +
+  hairline borders) with their content still aligned to the page grid — giving
+  the homepage the same contract — expand rhythm as the product page. The hero
+  slider was already full-bleed and is untouched.
+- **Shop page unified:** the main container and its loading skeleton use
+  `PAGE_CONTAINER`, so PDP ⇄ Shop ⇄ Home transitions no longer shift edges.
+
 ## [1.3.29] — Premium Luxury Product Detail Page (Desktop Layout)
 
 ### UI

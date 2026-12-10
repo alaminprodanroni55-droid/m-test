@@ -162,7 +162,8 @@ export const JournalSection: FC<JournalSectionProps> = ({
   if (displayList.length === 0) return null;
 
   return (
-    <section className="py-16 md:py-20 px-4 md:px-8 max-w-7xl mx-auto w-full select-none border-t border-[var(--border)]/40 font-sans text-left animate-fadein">
+    <section className="w-full bg-[var(--card-bg)]/40 border-y border-[var(--border)]/40 select-none font-sans text-left animate-fadein">
+      <div className={`max-w-7xl xl:max-w-[1440px] 2xl:max-w-[1520px] mx-auto px-4 md:px-8 xl:px-12 2xl:px-16 py-16 md:py-20`}>
       {/* Section header */}
       <div className="text-center mb-12">
         <span className="font-sans text-[10px] tracking-[0.4em] text-[var(--gold)] uppercase block mb-3 font-bold flex items-center justify-center gap-1.5">
@@ -248,6 +249,7 @@ export const JournalSection: FC<JournalSectionProps> = ({
           <span>{t("home.journal.exploreAll", "Explore All Journal Articles")}</span>
           <ArrowRight size={13} className="group-hover:translate-x-1 transition-transform" />
         </Link>
+      </div>
       </div>
     </section>
   );
