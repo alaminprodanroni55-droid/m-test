@@ -3,6 +3,15 @@
 All notable changes to MAISON are documented here. Per-version feature details
 also live in [`README.md`](./README.md#-version-history--changelog).
 
+## [1.3.42] — Curator Welcome Message Variant-Awareness
+
+### Fixed
+- **The Curator's welcome message now quotes the selected variant's price.**
+  The greeting hardcoded the base `product.price` while the answer logic
+  (fixed in 1.3.38) is variant-aware, so opening the chat with a different
+  variant selected showed a stale base price. It now uses
+  `activeVariant?.price || product.price`.
+
 ## [1.3.41] — Curator Shipping Answer Uses Real Free-Shipping Threshold
 
 ### Fixed
