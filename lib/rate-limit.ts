@@ -14,6 +14,7 @@ import { NextResponse } from "next/server";
 // Configuration thresholds for different rate-limited operations.
 const RATE_LIMIT_CONFIG = {
   login: { limit: 5, window: 60 },      // 5 login attempts per 60 seconds
+  loginEmail: { limit: 10, window: 900 }, // 10 attempts per account per 15 minutes
   checkout: { limit: 10, window: 60 },  // 10 order submissions per 60 seconds
   upload: { limit: 10, window: 60 },    // 10 public uploads per 60 seconds
   form: { limit: 5, window: 60 },       // 5 public form submissions per 60 seconds
@@ -177,4 +178,37 @@ export function rateLimitResponse(result: { success: boolean; limit: number; rem
       },
     }
   );
+}
+
+/**
+ * Rate-limits an arbitrary identifier (e.g. an account email) rather than a
+ * request IP. Used by the credentials login provider so a distributed attack
+ * that rotates IPs cannot brute-force a single account: the middleware caps
+ * per-IP attempts while this caps per-account attempts. Shares the same
+ * Redis-backed limiter with an in-memory fallback, and never throws.
+ */
+export async function rateLimitByIdentifier(
+  type: RateLimitType,
+  identifier: string
+): Promise<{ success: boolean; limit: number; remaining: number; reset: Date }> {
+  const config = RATE_LIMIT_CONFIG[type];
+  const key = `${type}:${identifier}`;
+
+  const limiter = getRateLimiter(type);
+  if (limiter) {
+    try {
+      const result = await limiter.limit(key);
+      return {
+        success: result.success,
+        limit: config.limit,
+        remaining: result.remaining,
+        reset: new Date(result.reset),
+      };
+    } catch (error) {
+      console.error("Upstash rate limiter error, falling back to in-memory limiter:", error);
+      return inMemoryRateLimit(key, config.limit, config.window);
+    }
+  }
+
+  return inMemoryRateLimit(key, config.limit, config.window);
 }
