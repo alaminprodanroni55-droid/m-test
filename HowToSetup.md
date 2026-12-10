@@ -42,9 +42,12 @@ Edit `.env` and set at minimum:
 - `ADMIN_EMAIL` / `ADMIN_PASSWORD` — the first administrator account
   (**required for seeding**; password must be 8+ characters)
 
-Everything else (Stripe, Google, email, Telegram, Supabase, Upstash) is
-optional and can also be configured later from **Admin → Settings** without a
-redeploy — database values take priority over environment variables.
+Buyer-facing integrations — **Stripe, Google OAuth, email (Resend/SMTP) and
+Telegram** — are optional and can also be configured later from
+**Admin → Settings** without a redeploy; database values take priority over
+environment variables. The remaining values (Supabase storage, Upstash Redis,
+`NEXTAUTH_*`, encryption keys) are deployment infrastructure and stay in
+`.env` only.
 
 > Never commit `.env`. The demo-mode variables stay unset on a real store.
 

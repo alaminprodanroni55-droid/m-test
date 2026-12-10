@@ -3,6 +3,19 @@
 All notable changes to MAISON are documented here. Per-version feature details
 also live in [`README.md`](./README.md#-version-history--changelog).
 
+## [1.3.32] — Final Audit Polish (Docs Accuracy + Container Sweep)
+
+### UI
+- Wishlist and Account containers unified to `PAGE_CONTAINER` — every
+  customer-facing page now shares one width source; edges no longer shift
+  between any two pages.
+
+### Documentation
+- `HowToSetup.md` corrected: only the buyer-facing integrations (Stripe,
+  Google OAuth, email, Telegram) are admin-configurable from
+  **Admin → Settings**; Supabase storage, Upstash Redis and the auth/encryption
+  keys are deployment infrastructure that stay in `.env` only.
+
 ## [1.3.31] — Editorial Pages & Focused Checkout Polish
 
 ### UI
