@@ -112,18 +112,28 @@ export default function ProfileTab({ profile, setProfile }: ProfileTabProps) {
   };
 
   // Saves the updated profile fields (name, phone, image) to the server.
+  // The edit panel only closes on success, so a failed save never throws
+  // the patron out of edit mode with half-applied state.
   const handleProfileSave = async (e: FormEvent) => {
     e.preventDefault();
-    setIsEditingProfile(false);
+
+    // A transient blob: preview (upload still in flight or just failed) must
+    // never reach the database — omit it so the API keeps the stored image.
+    const isStorableImage = Boolean(profile.image) && !profile.image.startsWith("blob:");
 
     try {
       const response = await fetch("/api/patron", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: profile.name, phone: profile.phone, image: profile.image }),
+        body: JSON.stringify({
+          name: profile.name,
+          phone: profile.phone,
+          ...(isStorableImage ? { image: profile.image } : {}),
+        }),
       });
 
       if (response.ok) {
+        setIsEditingProfile(false);
         if (updateSession) {
           await updateSession({ name: profile.name });
         }

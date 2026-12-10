@@ -1397,7 +1397,8 @@
         "checked": "Quality Checked",
         "transit": "In Transit",
         "handed": "Handed to Patron"
-      }
+      },
+      "empty": "No orders yet — your future purchases and their live tracking will appear here."
     },
     "addresses": {
       "heading": "Address Book",

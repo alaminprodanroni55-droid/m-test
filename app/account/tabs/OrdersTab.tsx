@@ -336,7 +336,7 @@ export default function OrdersTab({
 
                 <div className="flex items-center gap-3 shrink-0">
                   <span className="font-serif text-base font-bold text-[var(--text)]">
-                    {currency}{order.total}
+                    {currency}{order.total.toLocaleString()}
                   </span>
                   <button
                     type="button"
@@ -353,7 +353,9 @@ export default function OrdersTab({
           })
         ) : (
           <div className="text-center py-10 border border-dashed border-[var(--border)] rounded-2xl text-xs text-[var(--muted)] select-none">
-            {t("account.orders.noMatches", "No matching orders found.")}
+            {orders.length === 0
+              ? t("account.orders.empty", "No orders yet — your future purchases and their live tracking will appear here.")
+              : t("account.orders.noMatches", "No matching orders found.")}
           </div>
         )}
       </div>

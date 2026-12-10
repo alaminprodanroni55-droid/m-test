@@ -26,6 +26,7 @@ import { PAGE_CONTAINER } from "@/components/ui/PageContainer";
 import { useFeedback } from "@/context/FeedbackContext";
 import { useProducts } from "@/context/ProductsContext";
 import { useTranslation } from "@/context/LanguageContext";
+import { formatLocalizedDate } from "@/lib/i18n-content";
 import type { ProfileData } from "./tabs/ProfileTab";
 import type { Order } from "./tabs/OrdersTab";
 import type { Address } from "./tabs/AddressesTab";
@@ -99,7 +100,7 @@ export default function AccountClient({
   const { data: session, status } = useSession();
   const { showToast, showConfirm } = useFeedback();
   const { products, storeSettings } = useProducts();
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
 
   // Store name and currency come from global settings, with brand defaults
   // so the UI still renders if settings haven't loaded yet.
@@ -176,10 +177,7 @@ export default function AccountClient({
               name: data.name || "Patron",
               email: data.email || "",
               phone: data.phone || "",
-              joined: new Date(data.joinedDate || Date.now()).toLocaleDateString("en-US", {
-                month: "long",
-                year: "numeric",
-              }),
+              joined: formatLocalizedDate(data.joinedDate || Date.now(), language),
               image: data.image || "",
               demoProtected: data.demoProtected === true,
             });
@@ -189,11 +187,7 @@ export default function AccountClient({
               setOrders(
                 data.orders.map((o: RawPatronOrder) => ({
                   id: o.id,
-                  date: new Date(o.date).toLocaleDateString("en-US", {
-                    month: "long",
-                    day: "numeric",
-                    year: "numeric",
-                  }),
+                  date: formatLocalizedDate(o.date, language),
                   status: o.status || "Ordered",
                   total: o.total,
                   items: o.items,
@@ -209,7 +203,7 @@ export default function AccountClient({
         })
         .catch(() => {});
     }
-  }, [status, initialProfile, initialOrders.length]);
+  }, [status, initialProfile, initialOrders.length, language]);
 
   // Guard against SSR/CSR mismatch before we know the session state.
   if (!mounted) {

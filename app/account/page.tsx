@@ -11,6 +11,8 @@ import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import AccountClient from "./AccountClient";
 import { getCachedStoreSettings } from "@/lib/cachedData";
+import { formatLocalizedDate } from "@/lib/i18n-content";
+import { cookies } from "next/headers";
 import { isDemoAccountEmail } from "@/lib/demo-guard";
 import type { Address } from "./tabs/AddressesTab";
 import type { Order } from "./tabs/OrdersTab";
@@ -40,6 +42,7 @@ export default async function AccountPage() {
   // on the first paint (no loading flash).
   if (session?.user?.email) {
     const cleanEmail = session.user.email.trim().toLowerCase();
+    const cookieLang = (await cookies()).get("maison_language")?.value;
 
     try {
       const user = await prisma.user.findFirst({
@@ -59,10 +62,7 @@ export default async function AccountPage() {
           name: user.name || "Patron",
           email: user.email || cleanEmail,
           phone: user.phone || "",
-          joined: new Date(user.joinedDate || Date.now()).toLocaleDateString("en-US", {
-            month: "long",
-            year: "numeric",
-          }),
+          joined: formatLocalizedDate(user.joinedDate || Date.now(), cookieLang),
           image: user.image || "",
           demoProtected: isDemoAccountEmail(user.email),
         };
@@ -81,11 +81,7 @@ export default async function AccountPage() {
         }));
         initialOrders = rawOrders.map((o) => ({
           id: o.id,
-          date: new Date(o.date).toLocaleDateString("en-US", {
-            month: "long",
-            day: "numeric",
-            year: "numeric",
-          }),
+          date: formatLocalizedDate(o.date, cookieLang),
           status: o.status || "Ordered",
           total: o.total,
           items: o.items,
