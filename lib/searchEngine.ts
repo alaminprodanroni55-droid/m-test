@@ -31,9 +31,8 @@ export interface SearchResult {
 }
 
 export async function executeScalableSearch(params: SearchQueryParams): Promise<SearchResult> {
-  const page = Math.max(1, params.page || 1);
+  const requestedPage = Math.max(1, params.page || 1);
   const limit = Math.min(50, Math.max(1, params.limit || 12));
-  const skip = (page - 1) * limit;
 
   const whereConditions: Prisma.ProductWhereInput[] = [];
 
@@ -110,18 +109,18 @@ export async function executeScalableSearch(params: SearchQueryParams): Promise<
       orderBy = { id: "desc" };
   }
 
-  // Execute the search query and count the total matching items in parallel.
-  const [rawProducts, totalItems] = await Promise.all([
-    prisma.product.findMany({
-      where,
-      orderBy,
-      skip,
-      take: limit,
-    }),
-    prisma.product.count({ where }),
-  ]);
+  // Count first so an out-of-range page clamps to the last real page instead
+  // of returning an empty product list.
+  const totalItems = await prisma.product.count({ where });
+  const totalPages = Math.max(1, Math.ceil(totalItems / limit));
+  const page = Math.min(requestedPage, totalPages);
 
-  const totalPages = Math.ceil(totalItems / limit);
+  const rawProducts = await prisma.product.findMany({
+    where,
+    orderBy,
+    skip: (page - 1) * limit,
+    take: limit,
+  });
 
   return {
     products: parseProductsArray(rawProducts),
