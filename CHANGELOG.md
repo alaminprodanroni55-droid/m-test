@@ -3,6 +3,16 @@
 All notable changes to MAISON are documented here. Per-version feature details
 also live in [`README.md`](./README.md#-version-history--changelog).
 
+## [1.3.57] — Cart Tier Config Sanitized
+
+### Fixed
+- **Admin-entered cart progress-bar tiers are now clamped** (in both
+  `ProgressBar` and `cartCalculations`): tier values must be positive
+  numbers (fallback to defaults otherwise) and the tier-2 discount is
+  bounded to 0–100, so a misconfigured store setting can never unlock every
+  reward, inject a >100% discount, or break the bar geometry — the same
+  sanitization approach as the BNPL config.
+
 ## [1.3.56] — Catalog Price Is The Single Source
 
 ### Fixed
