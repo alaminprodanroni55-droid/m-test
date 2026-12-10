@@ -58,13 +58,11 @@ export const BLOG_POSTS: BlogPost[] = DEMO_BLOGS.map((b) => ({
 }));
 
 // Calculates the dynamic price for a product variant and size combination.
-// Adds a size premium for L and XL sizes.
+// Catalog data (variant price, then base product price) is the single
+// source of price — no hardcoded size premiums.
 export const getDynamicPrice = (product: Product, variantIndex: number, size: string): number => {
   const selectedVariant = product.variants?.[variantIndex];
-  let basePrice = (selectedVariant && selectedVariant.price) ? Number(selectedVariant.price) : product.price;
-
-  if (size === "L") basePrice += 10;
-  else if (size === "XL") basePrice += 20;
+  const basePrice = (selectedVariant && selectedVariant.price) ? Number(selectedVariant.price) : product.price;
   return basePrice;
 };
 

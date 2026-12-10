@@ -97,12 +97,7 @@ export function getCatalogBasePrice(
     }
   }
 
-  // 3. Fallback Size Surcharges for non-SKU items
-  const cleanSize = (item.size || "").split("(")[0].trim().toUpperCase();
-  if (cleanSize === "L") basePrice += 10;
-  else if (cleanSize === "XL") basePrice += 20;
-
-  // 4. Resolve Bespoke MTM & Monogram Addon Pricing dynamically from settings
+  // 3. Resolve Bespoke MTM & Monogram Addon Pricing dynamically from settings
   const rawSizeStr = (item.size || "").toLowerCase();
   if (rawSizeStr.includes("bespoke fit:") && product.mtmAllowed !== false) {
     basePrice += Math.round(basePrice * (mtmPercent / 100));

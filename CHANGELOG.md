@@ -3,6 +3,15 @@
 All notable changes to MAISON are documented here. Per-version feature details
 also live in [`README.md`](./README.md#-version-history--changelog).
 
+## [1.3.56] — Catalog Price Is The Single Source
+
+### Fixed
+- **The remaining hardcoded `L → +$10 / XL → +$20` size surcharges are
+  removed from `getCatalogBasePrice` and `getDynamicPrice`.** Catalog data
+  (SKU → variant → base price) is now the only source of price everywhere —
+  the PDP display price and the cart's recalculated price can no longer
+  diverge for non-SKU L/XL items.
+
 ## [1.3.55] — Cart Honest Stock Completed & Localized Toasts
 
 ### Fixed
