@@ -1317,7 +1317,9 @@
       "demoAdmin": "Login as Admin",
       "demoCustomer": "Login as Customer",
       "demoSigningIn": "Signing in...",
-      "demoUnavailable": "Demo access is unavailable right now. Please try the manual login below."
+      "demoUnavailable": "Demo access is unavailable right now. Please try the manual login below.",
+      "loginThrottled": "Too many login attempts for this account. Please try again in a few minutes.",
+      "accountSuspended": "Your account has been suspended by administration."
     },
     "dashboard": {
       "directory": "Private Member Directory",

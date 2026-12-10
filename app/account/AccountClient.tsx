@@ -271,7 +271,27 @@ export default function AccountClient({
       });
 
       if (result?.error) {
-        showToast(t("account.auth.invalidCredentials", "Invalid email or password."), "error");
+        // NextAuth surfaces the thrown authorize error message verbatim in
+        // result.error. The server throws stable codes (lib/auth.ts) so the
+        // honest reason — throttle, suspension — reaches the user instead of
+        // a blanket "invalid credentials" for every failure.
+        const error = result.error;
+        if (error.includes("LOGIN_THROTTLED")) {
+          showToast(
+            t(
+              "account.auth.loginThrottled",
+              "Too many login attempts for this account. Please try again in a few minutes."
+            ),
+            "error"
+          );
+        } else if (error.includes("ACCOUNT_SUSPENDED")) {
+          showToast(
+            t("account.auth.accountSuspended", "Your account has been suspended by administration."),
+            "error"
+          );
+        } else {
+          showToast(t("account.auth.invalidCredentials", "Invalid email or password."), "error");
+        }
         setIsLoggingIn(false);
         return;
       }
@@ -342,6 +362,7 @@ export default function AccountClient({
                   <input
                     type="text"
                     required={isSignUp}
+                    autoComplete="name"
                     value={loginName}
                     onChange={(e) => setLoginName(e.target.value)}
                     placeholder={t("account.auth.namePlaceholder", "John Doe")}
@@ -360,6 +381,7 @@ export default function AccountClient({
                 <input
                   type="email"
                   required
+                  autoComplete="email"
                   value={loginEmail}
                   onChange={(e) => setLoginEmail(e.target.value)}
                   placeholder="patron@example.com"
@@ -383,6 +405,7 @@ export default function AccountClient({
                   type={showPassword ? "text" : "password"}
                   required
                   minLength={isSignUp ? 8 : 1}
+                  autoComplete={isSignUp ? "new-password" : "current-password"}
                   value={loginPassword}
                   onChange={(e) => setLoginPassword(e.target.value)}
                   placeholder="••••••••"
@@ -410,6 +433,7 @@ export default function AccountClient({
                   <input
                     type={showPassword ? "text" : "password"}
                     required={isSignUp}
+                    autoComplete="new-password"
                     value={loginConfirmPassword}
                     onChange={(e) => setLoginConfirmPassword(e.target.value)}
                     placeholder="••••••••"

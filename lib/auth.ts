@@ -91,7 +91,7 @@ function buildProviders(google?: { clientId: string; clientSecret: string }) {
       },
       async authorize(credentials) {
         if (!credentials?.email || !credentials?.password) {
-          throw new Error("Email and password are required.");
+          throw new Error("MISSING_CREDENTIALS");
         }
 
         const cleanEmail = credentials.email.trim().toLowerCase();
@@ -101,9 +101,7 @@ function buildProviders(google?: { clientId: string; clientSecret: string }) {
         // Every authorize call consumes one token (10 per 15 minutes).
         const throttle = await rateLimitByIdentifier("loginEmail", cleanEmail);
         if (!throttle.success) {
-          throw new Error(
-            "Too many login attempts for this account. Please try again in a few minutes."
-          );
+          throw new Error("LOGIN_THROTTLED");
         }
 
         // Look up the user by email in the database.
@@ -112,18 +110,18 @@ function buildProviders(google?: { clientId: string; clientSecret: string }) {
         });
 
         if (!user || !user.passwordHash) {
-          throw new Error("Invalid email or password.");
+          throw new Error("INVALID_CREDENTIALS");
         }
 
         // Verify the provided password against the stored hash.
         const isValid = await verifyPassword(credentials.password, user.passwordHash);
         if (!isValid) {
-          throw new Error("Invalid email or password.");
+          throw new Error("INVALID_CREDENTIALS");
         }
 
         // Block login attempts for suspended accounts.
         if (user.status === "Suspended") {
-          throw new Error("Your account has been suspended by administration.");
+          throw new Error("ACCOUNT_SUSPENDED");
         }
 
         // Return the user object for session creation.
