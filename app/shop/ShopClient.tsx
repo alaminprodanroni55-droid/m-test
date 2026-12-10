@@ -519,6 +519,11 @@ export default function ShopClient({
   const [isLoading, setIsLoading] = useState(false);
   const isInitialMount = useRef(true);
 
+  // Paging state already reflected in the URL, and a flag marking the reset
+  // the filter sync performs itself, so the paging effect never double-writes.
+  const lastSyncedPaging = useRef({ page: currentPage, limit: itemsPerPage });
+  const pagingSyncSkipped = useRef(false);
+
   const debouncedSearchQuery = useDebounce(searchQuery, 300);
 
   // Push the current filter state back into the URL so it's shareable and
@@ -526,7 +531,7 @@ export default function ShopClient({
   // short. Uses the debounced search query: router.replace is a full RSC
   // navigation on this force-dynamic page, so syncing the raw query would
   // fire a server roundtrip on every keystroke.
-  const syncURL = useCallback(() => {
+  const syncURL = useCallback((opts?: { resetPage?: boolean }) => {
     const params = new URLSearchParams();
     if (selectedCategories.length > 0) params.set("category", selectedCategories.join(","));
     if (priceRange[0] !== absoluteMin) params.set("minPrice", String(priceRange[0]));
@@ -534,15 +539,33 @@ export default function ShopClient({
     if (debouncedSearchQuery) params.set("search", debouncedSearchQuery);
     if (sortBy !== "featured") params.set("sort", sortBy);
     if (selectedRating !== null) params.set("rating", String(selectedRating));
+    if (!opts?.resetPage && currentPage > 1) params.set("page", String(currentPage));
+    if (itemsPerPage !== 12) params.set("limit", String(itemsPerPage));
+    lastSyncedPaging.current = { page: opts?.resetPage ? 1 : currentPage, limit: itemsPerPage };
     router.replace(`/shop?${params.toString()}`, { scroll: false });
-  }, [selectedCategories, priceRange, debouncedSearchQuery, sortBy, selectedRating, absoluteMin, absoluteMax, router]);
+  }, [selectedCategories, priceRange, debouncedSearchQuery, sortBy, selectedRating, absoluteMin, absoluteMax, currentPage, itemsPerPage, router]);
 
   useEffect(() => {
     if (!isInitialMount.current) {
-      syncURL();
-      setCurrentPage(1); 
+      pagingSyncSkipped.current = true;
+      setCurrentPage(1);
+      syncURL({ resetPage: true });
     }
   }, [selectedCategories, priceRange, debouncedSearchQuery, sortBy, selectedRating, syncURL]);
+
+  // Reflect page/limit changes in the URL so a refresh or share keeps the
+  // browsing position. Skips the programmatic reset the filter sync above
+  // has already written, and skips when paging state already matches the
+  // last written URL, so no redundant navigation fires.
+  useEffect(() => {
+    if (isInitialMount.current) return;
+    if (pagingSyncSkipped.current) {
+      pagingSyncSkipped.current = false;
+      return;
+    }
+    if (lastSyncedPaging.current.page === currentPage && lastSyncedPaging.current.limit === itemsPerPage) return;
+    syncURL();
+  }, [currentPage, itemsPerPage, syncURL]);
   
   // Keep state in sync when filters change externally — e.g. a category link
   // in the header or mobile menu navigates to /shop?category=... without a
