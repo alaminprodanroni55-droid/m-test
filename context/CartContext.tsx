@@ -178,7 +178,10 @@ export function CartProvider({ children }: { children: ReactNode }) {
   ) => {
     triggerHaptic();
 
-    let availableStock = 35;
+    // Honest stock semantics: null means unknown (missing or non-numeric
+    // data) — it never grants an arbitrary allowance; only verified stock
+    // blocks the add.
+    let availableStock: number | null = null;
     let resolvedSize = size;
     const matchedSku = findMatchingSKU(product.skus, variant.color, size);
 
@@ -193,8 +196,9 @@ export function CartProvider({ children }: { children: ReactNode }) {
       const skusForColor = product.skus.filter(
         (s) => (s.color || "default").trim().toLowerCase() === (variant.color || "default").trim().toLowerCase()
       );
-      if (skusForColor.length > 0) {
-        availableStock = skusForColor.reduce((sum, s) => sum + (Number(s.stock) || 0), 0);
+      const numericStocks = skusForColor.map((s) => s.stock).filter((n): n is number => typeof n === "number");
+      if (numericStocks.length > 0) {
+        availableStock = numericStocks.reduce((sum, s) => sum + s, 0);
       }
     } else if (typeof variant.stock === "number" && variant.stock > 0) {
       availableStock = variant.stock;
@@ -208,11 +212,14 @@ export function CartProvider({ children }: { children: ReactNode }) {
       const existingIndex = prevCart.findIndex((item) => item.cartItemId === cartItemId);
       const currentQty = existingIndex > -1 ? prevCart[existingIndex].quantity : 0;
 
-      if (currentQty + 1 > availableStock) {
+      if (availableStock !== null && currentQty + 1 > availableStock) {
         showToast(
           availableStock <= 0
-            ? `"${product.title}" (${variant.color}) is currently out of stock.`
-            : `Only ${availableStock} units available in stock for this selection.`,
+            ? t("cart.addToCartOutOfStock", '"{title}" ({color}) is currently out of stock.')
+                .replace("{title}", product.title)
+                .replace("{color}", variant.color)
+            : t("cart.stockLimit", "Only {count} units available in stock for this selection.")
+                .replace("{count}", String(availableStock)),
           "error"
         );
         return prevCart;
@@ -266,7 +273,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
       price: customPrice !== null ? customPrice : product.price,
       quantity: 1,
     });
-  }, [products, dynamicMonogramFee, dynamicMtmPercent, showToast, triggerHaptic]);
+  }, [products, dynamicMonogramFee, dynamicMtmPercent, showToast, triggerHaptic, t]);
 
   // Adds an entire bundle atomically with multi-attribute SKU inventory evaluation
   const addBundleToCart = useCallback((
@@ -283,8 +290,8 @@ export function CartProvider({ children }: { children: ReactNode }) {
         const cartItemId = `${product.id}-${bItem.variant.color}-${bItem.size}-bundle`;
         const existingIndex = nextCart.findIndex((i) => i.cartItemId === cartItemId);
 
-        // Resolve accurate SKU inventory
-        let availableStock = 35;
+        // Resolve accurate SKU inventory — unknown stock never grants an allowance
+        let availableStock: number | null = null;
         const matchedSku = findMatchingSKU(product.skus, bItem.variant.color, bItem.size);
 
         if (matchedSku && typeof matchedSku.stock === "number") {
@@ -296,8 +303,14 @@ export function CartProvider({ children }: { children: ReactNode }) {
         }
 
         const currentQty = existingIndex > -1 ? nextCart[existingIndex].quantity : 0;
-        if (currentQty + 1 > availableStock) {
-          showToast(`Only ${availableStock} units available in stock for "${product.title}" (${bItem.variant.color}).`, "error");
+        if (availableStock !== null && currentQty + 1 > availableStock) {
+          showToast(
+            t("cart.bundleStockLimit", 'Only {count} units available in stock for "{title}" ({color}).')
+              .replace("{count}", String(availableStock))
+              .replace("{title}", product.title)
+              .replace("{color}", bItem.variant.color),
+            "error"
+          );
           continue;
         }
 
@@ -328,7 +341,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
     });
 
     setCartOpen(true);
-  }, [products, dynamicMonogramFee, dynamicMtmPercent, showToast, triggerHaptic]);
+  }, [products, dynamicMonogramFee, dynamicMtmPercent, showToast, triggerHaptic, t]);
 
   // Toggle item in wishlist
   const toggleWishlist = useCallback(
@@ -337,15 +350,21 @@ export function CartProvider({ children }: { children: ReactNode }) {
       setWishlist((prevWishlist) => {
         const exists = prevWishlist.some((item) => item.id === product.id);
         if (exists) {
-          showToast(`Removed "${product.title}" from saved wishlist.`, "info");
+          showToast(
+            t("wishlist.removed", 'Removed "{title}" from saved wishlist.').replace("{title}", product.title),
+            "info"
+          );
           return prevWishlist.filter((item) => item.id !== product.id);
         } else {
-          showToast(`Saved "${product.title}" to your private wishlist.`, "success");
+          showToast(
+            t("wishlist.saved", 'Saved "{title}" to your private wishlist.').replace("{title}", product.title),
+            "success"
+          );
           return [...prevWishlist, product];
         }
       });
     },
-    [showToast, triggerHaptic]
+    [showToast, triggerHaptic, t]
   );
 
   // Verify wishlist existence
@@ -452,7 +471,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
           targetItem.size.includes("Monogram") ||
           targetItem.size.includes("Gift Wrapped"))
       ) {
-        showToast("Personalized items cannot be modified directly from bag.", "info");
+        showToast(t("cart.personalizedLocked", "Personalized items cannot be modified directly from bag."), "info");
         return prevCart;
       }
 
@@ -465,7 +484,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
       const targetVariant =
         rawVariants.find(
           (v: Variant) => (v.color || "").trim().toLowerCase() === newColor.trim().toLowerCase()
-        ) || rawVariants[0] || { color: newColor, image: targetItem.image, price: prod.price, stock: 35 };
+        ) || rawVariants[0] || { color: newColor, image: targetItem.image, price: prod.price };
 
       let resolvedPrice = prod.price || targetItem.price || 0;
       if (targetVariant.price !== undefined && targetVariant.price !== null && targetVariant.price !== "") {
@@ -473,42 +492,46 @@ export function CartProvider({ children }: { children: ReactNode }) {
         if (numPrice > 0) resolvedPrice = numPrice;
       }
 
-      // Resolve accurate inventory stock (never fallback to 35 if actual stock is 0)
-      let availableStock = 0;
+      // Honest stock semantics: null means unknown (missing or non-numeric
+      // data) — it never grants an arbitrary allowance, and only verified
+      // stock blocks the switch or caps the carried-over quantity.
+      let availableStock: number | null = null;
       const matchedSku = findMatchingSKU(prod.skus, newColor, newSize);
 
       if (matchedSku && typeof matchedSku.stock === "number") {
         availableStock = matchedSku.stock;
         if (Number(matchedSku.price) > 0) resolvedPrice = Number(matchedSku.price);
-      } else if (typeof targetVariant.stock === "number") {
-        availableStock = targetVariant.stock;
-      } else if (targetVariant.stock && Number(targetVariant.stock) >= 0) {
-        availableStock = Number(targetVariant.stock);
-      } else {
-        availableStock = 35;
+      } else if (targetVariant.stock !== undefined && targetVariant.stock !== null && targetVariant.stock !== "") {
+        const parsedStock = Number(targetVariant.stock);
+        if (Number.isFinite(parsedStock)) availableStock = parsedStock;
       }
 
       // Block switching to an out-of-stock variant
-      if (availableStock <= 0) {
-        showToast(`"${prod.title}" (${newColor} · ${newSize}) is out of stock.`, "error");
+      if (availableStock !== null && availableStock <= 0) {
+        showToast(
+          t("cart.variantOutOfStock", '"{title}" ({color} · {size}) is out of stock.')
+            .replace("{title}", prod.title)
+            .replace("{color}", newColor)
+            .replace("{size}", newSize),
+          "error"
+        );
         return prevCart;
       }
 
       // Block if current cart quantity exceeds available stock of the new variant
       const currentQty = Math.max(1, targetItem.quantity || 1);
-      if (currentQty > availableStock) {
-        showToast(`Only ${availableStock} units available for ${newColor} · ${newSize}. Please reduce quantity.`, "error");
+      if (availableStock !== null && currentQty > availableStock) {
+        showToast(
+          t("cart.variantStockLimit", "Only {count} units available for {color} · {size}. Please reduce quantity.")
+            .replace("{count}", String(availableStock))
+            .replace("{color}", newColor)
+            .replace("{size}", newSize),
+          "error"
+        );
         return prevCart;
       }
 
-      // Surcharges for non-SKU size variants
-      if (!matchedSku) {
-        const cleanSize = (newSize || "").split("(")[0].trim().toUpperCase();
-        if (cleanSize === "L") resolvedPrice += 10;
-        else if (cleanSize === "XL") resolvedPrice += 20;
-      }
-
-      const guaranteedQuantity = Math.min(currentQty, availableStock > 0 ? availableStock : currentQty);
+      const guaranteedQuantity = Math.min(currentQty, availableStock !== null && availableStock > 0 ? availableStock : currentQty);
       const newCartItemId = `${targetItem.id}-${newColor}-${newSize}-${targetItem.promoType || "standard"}`;
 
       const existingCombinationIndex = prevCart.findIndex(
@@ -521,7 +544,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
         const existingItem = prevCart[existingCombinationIndex];
         const mergedQuantity = Math.min(
           existingItem.quantity + currentQty,
-          availableStock > 0 ? availableStock : existingItem.quantity + currentQty
+          availableStock !== null && availableStock > 0 ? availableStock : existingItem.quantity + currentQty
         );
 
         nextCart = prevCart
@@ -537,7 +560,12 @@ export function CartProvider({ children }: { children: ReactNode }) {
                 }
               : i
           );
-        showToast(`Merged into existing ${newColor} · ${newSize} in bag.`, "info");
+        showToast(
+          t("cart.variantMerged", "Merged into existing {color} · {size} in bag.")
+            .replace("{color}", newColor)
+            .replace("{size}", newSize),
+          "info"
+        );
       } else {
         nextCart = prevCart.map((i) =>
           i.cartItemId === cartItemId
@@ -553,12 +581,17 @@ export function CartProvider({ children }: { children: ReactNode }) {
               }
             : i
         );
-        showToast(`Selection updated to ${newColor} · ${newSize}.`, "success");
+        showToast(
+          t("cart.selectionUpdated", "Selection updated to {color} · {size}.")
+            .replace("{color}", newColor)
+            .replace("{size}", newSize),
+          "success"
+        );
       }
 
       return recalculateCartItems(nextCart, products, dynamicMonogramFee, dynamicMtmPercent);
     });
-  }, [products, dynamicMonogramFee, dynamicMtmPercent, showToast, triggerHaptic]);
+  }, [products, dynamicMonogramFee, dynamicMtmPercent, showToast, triggerHaptic, t]);
 
   const totalItems = useMemo(() => cart.reduce((sum, item) => sum + item.quantity, 0), [cart]);
   const subtotal = useMemo(() => cart.reduce((sum, item) => sum + item.price * item.quantity, 0), [cart]);

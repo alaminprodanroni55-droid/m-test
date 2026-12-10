@@ -1259,6 +1259,13 @@
     "subtotal": "SUBTOTAL",
     "outOfStockWarning": "⚠️ Some items are out of stock. Please remove or update them to proceed.",
     "stockLimit": "Only {count} units available in stock for this selection.",
+    "addToCartOutOfStock": "\"{title}\" ({color}) is currently out of stock.",
+    "bundleStockLimit": "Only {count} units available in stock for \"{title}\" ({color}).",
+    "variantOutOfStock": "\"{title}\" ({color} · {size}) is out of stock.",
+    "variantStockLimit": "Only {count} units available for {color} · {size}. Please reduce quantity.",
+    "variantMerged": "Merged into existing {color} · {size} in bag.",
+    "selectionUpdated": "Selection updated to {color} · {size}.",
+    "personalizedLocked": "Personalized items cannot be modified directly from bag.",
     "checkoutBlocked": "Checkout Blocked (Out of Stock)",
     "checkoutCta": "Proceed to Checkout",
     "sslNote": "256-Bit SSL Encrypted & Guaranteed Checkout",
@@ -1457,6 +1464,8 @@
     }
   },
   "wishlist": {
+    "removed": "Removed \"{title}\" from saved wishlist.",
+    "saved": "Saved \"{title}\" to your private wishlist.",
     "movedToBag": "All {count} saved masterpieces moved to your shopping bag!",
     "shareTitle": "My {store} Curated Wishlist",
     "shareText": "Check out my curated luxury wishlist collection on {store}!",
