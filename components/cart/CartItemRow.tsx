@@ -39,6 +39,20 @@ export const CartItemRow: FC<CartItemRowProps> = ({
   // Resolve matching product entity from catalog to inspect available variants and sizes
   const matchedProduct = products.find((p) => p.id === item.id);
 
+  // Honest stock resolution for a color+size pair: null means unknown, which
+  // must never be treated as a fabricated allowance or as zero.
+  const resolveStockFor = (color: string | undefined, size: string): number | null => {
+    if (!matchedProduct) return null;
+    if (matchedProduct.skus && Array.isArray(matchedProduct.skus) && matchedProduct.skus.length > 0) {
+      const matchedSku = findMatchingSKU(matchedProduct.skus, color || "default", size);
+      return matchedSku && typeof matchedSku.stock === "number" ? matchedSku.stock : null;
+    }
+    const v = matchedProduct.variants?.find(
+      (x) => (x.color || "").toLowerCase() === (color || "").toLowerCase()
+    );
+    return v && typeof v.stock === "number" ? v.stock : null;
+  };
+
   const hasDiscount = item.originalPrice && item.originalPrice > item.price;
   const isCustomized =
     item.size.includes("Bespoke") ||
@@ -116,24 +130,20 @@ export const CartItemRow: FC<CartItemRowProps> = ({
                 >
                   {matchedProduct.variants.map((v, vIdx) => {
                     // Resolve actual variant stock considering SKU matrix
-                    let variantStock = 35;
-                    if (matchedProduct.skus && Array.isArray(matchedProduct.skus) && matchedProduct.skus.length > 0) {
-                      const matchedSku = findMatchingSKU(matchedProduct.skus, v.color, item.size);
-                      if (matchedSku && typeof matchedSku.stock === "number") {
-                        variantStock = matchedSku.stock;
-                      } else {
-                        const skusForColor = matchedProduct.skus.filter(
-                          (s) => (s.color || "default").trim().toLowerCase() === (v.color || "").trim().toLowerCase()
-                        );
-                        if (skusForColor.length > 0) {
-                          variantStock = skusForColor.reduce((sum, s) => sum + (Number(s.stock) || 0), 0);
-                        }
+                    let variantStock = resolveStockFor(v.color, item.size);
+                    if (variantStock === null && matchedProduct.skus && Array.isArray(matchedProduct.skus) && matchedProduct.skus.length > 0) {
+                      const skusForColor = matchedProduct.skus.filter(
+                        (s) => (s.color || "default").trim().toLowerCase() === (v.color || "").trim().toLowerCase()
+                      );
+                      const numericStocks = skusForColor
+                        .map((s) => s.stock)
+                        .filter((n): n is number => typeof n === "number");
+                      if (numericStocks.length > 0) {
+                        variantStock = numericStocks.reduce((sum, s) => sum + s, 0);
                       }
-                    } else if (typeof v.stock === "number") {
-                      variantStock = v.stock;
                     }
 
-                    const isOutOfStock = variantStock <= 0;
+                    const isOutOfStock = variantStock !== null && variantStock <= 0;
 
                     return (
                       <option 
@@ -156,11 +166,21 @@ export const CartItemRow: FC<CartItemRowProps> = ({
                   onChange={(e) => updateCartItemVariant(item.cartItemId, item.color, e.target.value)}
                   className="bg-[var(--bg)] border border-[var(--border)] hover:border-[var(--gold)] rounded-lg px-2 py-0.5 text-[8.5px] font-mono font-bold uppercase text-[var(--text)] focus:outline-none focus:border-[var(--gold)] cursor-pointer"
                 >
-                  {matchedProduct.sizes.map((sz, szIdx) => (
-                    <option key={szIdx} value={sz} className="bg-[var(--card-bg)] text-[var(--text)]">
-                      Size: {sz}
-                    </option>
-                  ))}
+                  {matchedProduct.sizes.map((sz, szIdx) => {
+                    const sizeStock = resolveStockFor(item.color, sz);
+                    const isSizeOutOfStock = sizeStock !== null && sizeStock <= 0;
+
+                    return (
+                      <option
+                        key={szIdx}
+                        value={sz}
+                        disabled={isSizeOutOfStock}
+                        className={isSizeOutOfStock ? "text-red-500 bg-stone-900" : "bg-[var(--card-bg)] text-[var(--text)]"}
+                      >
+                        Size: {sz} {isSizeOutOfStock ? t("cart.soldOut", "(Sold Out)") : ""}
+                      </option>
+                    );
+                  })}
                 </select>
               )}
             </div>

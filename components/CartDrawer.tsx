@@ -27,7 +27,7 @@ import { CartFooter } from "@/components/cart/CartFooter";
 import { CrossSellSection } from "@/components/cart/CrossSellSection";
 
 export const CartDrawer: FC = () => {
-  const { cart, cartOpen, setCartOpen, totalItems, updateQuantity, removeItem, addToCart } = useCart();
+  const { cart, cartOpen, setCartOpen, totalItems, updateQuantity, removeItem, clearCart, addToCart } = useCart();
   const { products, storeSettings } = useProducts();
   const { showConfirm, showToast } = useFeedback();
   const currency = storeSettings?.currencySymbol || "$";
@@ -180,7 +180,7 @@ export const CartDrawer: FC = () => {
                     title: t("cart.clear.title", "Clear Shopping Bag"),
                     message: t("cart.clear.message", "Are you sure you want to remove all items from your shopping bag?"),
                     onConfirm: () => {
-                      cart.forEach((item) => removeItem(item.cartItemId));
+                      clearCart();
                       showToast(t("cart.clear.toast", "All items removed from shopping bag."), "info");
                     },
                   });

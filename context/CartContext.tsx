@@ -8,6 +8,7 @@ import { trackAddToCart } from "@/lib/analytics";
 import type { Product, Variant, CartItem } from "@/types/ecommerce";
 import { useProducts } from "./ProductsContext";
 import { useFeedback } from "./FeedbackContext";
+import { useTranslation } from "./LanguageContext";
 import { recalculateCartItems, findMatchingSKU } from "@/lib/cartCalculations";
 
 interface CartContextType {
@@ -36,6 +37,7 @@ interface CartContextType {
   ) => void;
   updateQuantity: (cartItemId: string, amount: number) => void;
   removeItem: (cartItemId: string) => void;
+  clearCart: () => void;
   updateCartItemVariant: (cartItemId: string, newColor: string, newSize: string) => void;
   hideBottomNav: boolean;
   setHideBottomNav: (hide: boolean) => void;
@@ -57,6 +59,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
 
   const { products, storeSettings } = useProducts();
   const { showToast } = useFeedback();
+  const { t } = useTranslation();
 
   // Dynamic fee configuration resolved from global store settings
   const dynamicMonogramFee = Number(storeSettings?.monogramFee ?? 15);
@@ -361,7 +364,10 @@ export function CartProvider({ children }: { children: ReactNode }) {
       if (!target) return prevCart;
 
       const prod = products.find((p) => p.id === target.id);
-      let maxStock = 35;
+      // Honest stock semantics: null means stock is unknown (missing or
+      // non-numeric data), which must never be treated as an arbitrary
+      // 35-unit allowance. Only a real numeric stock caps the quantity.
+      let maxStock: number | null = null;
 
       if (prod) {
         const matchedSKU = findMatchingSKU(prod.skus, target.color, target.size);
@@ -379,8 +385,12 @@ export function CartProvider({ children }: { children: ReactNode }) {
 
       const newQty = target.quantity + amount;
 
-      if (newQty > maxStock) {
-        showToast(`Only ${maxStock} units available in stock for this selection.`, "error");
+      if (maxStock !== null && amount > 0 && newQty > maxStock) {
+        showToast(
+          t("cart.stockLimit", "Only {count} units available in stock for this selection.")
+            .replace("{count}", String(maxStock)),
+          "error"
+        );
         return prevCart;
       }
 
@@ -395,7 +405,12 @@ export function CartProvider({ children }: { children: ReactNode }) {
 
       return recalculateCartItems(nextCart, products, dynamicMonogramFee, dynamicMtmPercent);
     });
-  }, [products, dynamicMonogramFee, dynamicMtmPercent, showToast, triggerHaptic]);
+  }, [products, dynamicMonogramFee, dynamicMtmPercent, showToast, triggerHaptic, t]);
+
+  // Empties the whole bag in one state update instead of one recalculate per item.
+  const clearCart = useCallback(() => {
+    setCart([]);
+  }, []);
 
   // Decrements unit or removes item, recalculating progressive tier discounts
   const removeItem = useCallback((cartItemId: string) => {
@@ -564,6 +579,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
       addBundleToCart,
       updateQuantity,
       removeItem,
+      clearCart,
       updateCartItemVariant,
       hideBottomNav,
       setHideBottomNav,
@@ -584,6 +600,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
       addBundleToCart,
       updateQuantity,
       removeItem,
+      clearCart,
       updateCartItemVariant,
       hideBottomNav,
       quickViewProduct,

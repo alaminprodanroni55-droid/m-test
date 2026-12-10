@@ -3,6 +3,23 @@
 All notable changes to MAISON are documented here. Per-version feature details
 also live in [`README.md`](./README.md#-version-history--changelog).
 
+## [1.3.54] — Cart Drawer Honest Stock & Clear Cart
+
+### Fixed
+- **The fabricated `35`-unit stock fallback is gone from the cart** (quantity
+  capping in `CartContext`, the checkout inventory guard in `CartFooter`,
+  and the variant dropdown in `CartItemRow`). Unknown stock (missing or
+  non-numeric data) is now treated as unknown — it never grants a fake
+  35-unit allowance, never falsely marks variants as Sold Out, and only a
+  real numeric stock caps quantities or blocks checkout.
+- **The stock-limit toast is now localized** (en/bn/ar) instead of hardcoded
+  English, and only fires on increments, so out-of-stock items can still be
+  decremented.
+- **Out-of-stock sizes are now disabled** in the in-cart size switcher,
+  matching the color switcher's behavior.
+- **"Clear Bag" uses a single `clearCart` state update** instead of looping
+  `removeItem` once per item (one recalculation instead of N).
+
 ## [1.3.53] — Shop Search Fetch Race Fixed
 
 ### Fixed
