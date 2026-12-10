@@ -137,10 +137,12 @@ export function BuyPanel({ product, currency, storeName, storeSettings, skuCopie
           title={t("pdp.reviewsLinkTitle", "Click to view verified patron reviews")}
         >
           <div className="flex gap-0.5 text-xs text-[var(--gold)]">
-            {renderStarRating(avgRating)}
+            {avgRating !== null && reviewsCount > 0 && renderStarRating(avgRating)}
           </div>
           <span className="font-sans text-xs text-[var(--text)] font-semibold mt-0.5 group-hover/rating:text-[var(--gold)] transition-colors">
-            {avgRating.toFixed(1)} <span className="text-[var(--muted)] font-normal group-hover/rating:underline">{t("pdp.verifiedReviews", "({count} verified reviews)").replace("{count}", String(reviewsCount))}</span>
+            {avgRating === null || reviewsCount === 0
+              ? t("pdp.noReviewsYet", "No reviews yet — be the first to review")
+              : <>{avgRating.toFixed(1)} <span className="text-[var(--muted)] font-normal group-hover/rating:underline">{t("pdp.verifiedReviews", "({count} verified reviews)").replace("{count}", String(reviewsCount))}</span></>}
           </span>
         </button>
       </div>

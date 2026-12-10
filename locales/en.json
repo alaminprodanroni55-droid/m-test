@@ -198,7 +198,8 @@
     "checkStoreStock": "Check Store Stock",
     "videoLoading": "Loading video...",
     "videoWatchDirect": "Video not playing? Open it directly",
-    "stockOnRequest": "confirmed with our concierge at checkout"
+    "stockOnRequest": "confirmed with our concierge at checkout",
+    "noReviewsYet": "No reviews yet — be the first to review"
   },
   "pdpMod": {
     "waitlist": {

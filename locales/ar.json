@@ -198,7 +198,8 @@
     "checkStoreStock": "تحقق من مخزون المتجر",
     "videoLoading": "جارٍ تحميل الفيديو...",
     "videoWatchDirect": "لا يتم تشغيل الفيديو؟ افتحه مباشرة",
-    "stockOnRequest": "يؤكدها الكونسيرج عند إتمام الطلب"
+    "stockOnRequest": "يؤكدها الكونسيرج عند إتمام الطلب",
+    "noReviewsYet": "لا توجد مراجعات بعد — كن أول من يراجع"
   },
   "pdpMod": {
     "waitlist": {
