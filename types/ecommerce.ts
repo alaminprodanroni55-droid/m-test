@@ -20,9 +20,11 @@ export interface Variant {
 }
 
 export interface RichDetailBlock {
-  type: "title" | "paragraph" | "bullet" | "warning" | "image" | "video";
-  content: string; 
-  bullets?: string[]; 
+  // `"quote"` is what the blog editor saves; `"warning"` is the legacy
+  // variant used by older seeded content — both render as a callout.
+  type: "title" | "paragraph" | "bullet" | "warning" | "quote" | "image" | "video";
+  content: string;
+  bullets?: string[];
 }
 
 export interface RichCareBlock {

@@ -9,17 +9,10 @@
 import type { MetadataRoute } from "next";
 import { prisma } from "@/lib/prisma";
 import { PRODUCTS_DATA, BLOG_POSTS } from "@/lib/data";
-
-// Resolves the canonical base URL from environment variables,
-// falling back to a development default if none are set.
-function getBaseUrl(): string {
-  if (process.env.NEXTAUTH_URL) return process.env.NEXTAUTH_URL.replace(/\/$/, "");
-  if (process.env.VERCEL_URL) return `https://${process.env.VERCEL_URL}`;
-  return "https://your-domain.vercel.app";
-}
+import { getSiteBaseUrl } from "@/lib/siteUrl";
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const baseUrl = getBaseUrl();
+  const baseUrl = await getSiteBaseUrl();
 
   // Statically defined routes with their priorities and change frequencies.
   const staticRoutes: MetadataRoute.Sitemap = [

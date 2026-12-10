@@ -3,6 +3,21 @@
 All notable changes to MAISON are documented here. Per-version feature details
 also live in [`README.md`](./README.md#-version-history--changelog).
 
+## [1.3.64] — Blog Quote Blocks & Correct Crawl URLs
+
+### Fixed
+- **Admin quote blocks now render in published articles.** The blog editor
+  saves quote blocks as `"quote"`, but the article renderer only handled
+  the legacy `"warning"` variant — quotes silently vanished from every
+  published article that used them. Both types now render as a callout,
+  and `RichDetailBlock` carries `"quote"` in its type contract.
+- The blog editor's body field no longer advertises HTML — it renders as
+  escaped plain text, so the placeholder now says exactly that.
+- **`robots.txt` and `sitemap.xml` resolve their base URL from the actual
+  request host** via the shared `getSiteBaseUrl()` helper — self-hosted
+  and custom domains no longer emit `your-domain.vercel.app` crawl URLs
+  when environment variables are absent.
+
 ## [1.3.63] — Blog Journal Integrity
 
 ### Fixed

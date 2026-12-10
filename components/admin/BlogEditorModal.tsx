@@ -367,7 +367,7 @@ export default function BlogEditorModal({
               rows={5}
               value={blogContent}
               onChange={(e) => setBlogContent(e.target.value)}
-              placeholder="Write plain text or HTML here if you are not using layout blocks above..."
+              placeholder="Write the article body as plain text here if you are not using layout blocks above..."
               className="w-full bg-[var(--bg)] border border-[var(--border)] rounded-xl p-3.5 text-xs text-[var(--text)] focus:outline-none focus:border-[var(--gold)] resize-none font-light"
             />
           </div>

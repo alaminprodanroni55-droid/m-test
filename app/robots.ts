@@ -1,22 +1,15 @@
 // app/robots.ts
 // This file generates the robots.txt configuration for the site.
 // It defines which user agents are allowed to crawl which paths,
-// and points search engines to the sitemap location. The configuration
-// is built dynamically using environment variables to ensure the base URL
-// is correctly resolved in different deployment environments.
+// and points search engines to the sitemap location. The base URL is
+// resolved from the actual request host so self-hosted and custom
+// domains produce correct absolute URLs.
 
 import type { MetadataRoute } from "next";
+import { getSiteBaseUrl } from "@/lib/siteUrl";
 
-// Resolves the canonical base URL from environment variables,
-// falling back to a development default if none are set.
-function getBaseUrl(): string {
-  if (process.env.NEXTAUTH_URL) return process.env.NEXTAUTH_URL.replace(/\/$/, "");
-  if (process.env.VERCEL_URL) return `https://${process.env.VERCEL_URL}`;
-  return "https://your-domain.vercel.app";
-}
-
-export default function robots(): MetadataRoute.Robots {
-  const baseUrl = getBaseUrl();
+export default async function robots(): Promise<MetadataRoute.Robots> {
+  const baseUrl = await getSiteBaseUrl();
 
   return {
     rules: {
