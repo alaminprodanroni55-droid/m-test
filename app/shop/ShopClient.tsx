@@ -37,11 +37,25 @@ interface DualRangeSliderProps {
 const DualRangeSlider: React.FC<DualRangeSliderProps> = ({ min, max, value, onChange }) => {
   const [minVal, setMinVal] = useState(value[0]);
   const [maxVal, setMaxVal] = useState(value[1]);
+  const commitTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     setMinVal(value[0]);
     setMaxVal(value[1]);
   }, [value]);
+
+  useEffect(() => () => {
+    if (commitTimer.current) clearTimeout(commitTimer.current);
+  }, []);
+
+  // Visual state updates immediately on every tick, but the parent commit is
+  // debounced: priceRange drives both the URL-sync (a full RSC navigation on
+  // this force-dynamic page) and the results fetch, so committing per tick
+  // would fire a server roundtrip for every pixel of a drag.
+  const queueCommit = (next: [number, number]) => {
+    if (commitTimer.current) clearTimeout(commitTimer.current);
+    commitTimer.current = setTimeout(() => onChange(next), 350);
+  };
 
   const minPercent = max > min ? ((minVal - min) / (max - min)) * 100 : 0;
   const maxPercent = max > min ? ((maxVal - min) / (max - min)) * 100 : 100;
@@ -73,10 +87,10 @@ const DualRangeSlider: React.FC<DualRangeSliderProps> = ({ min, max, value, onCh
         min={min} 
         max={max} 
         value={minVal}
-        onChange={(e) => { 
-          const v = Math.min(Number(e.target.value), maxVal - 10); 
-          setMinVal(v); 
-          onChange([v, maxVal]); 
+        onChange={(e) => {
+          const v = Math.min(Number(e.target.value), maxVal - 10);
+          setMinVal(v);
+          queueCommit([v, maxVal]);
         }}
         className="absolute w-full h-1.5 pointer-events-none appearance-none bg-transparent"
         style={{ zIndex: minVal > max - 100 ? 30 : undefined }}
@@ -86,10 +100,10 @@ const DualRangeSlider: React.FC<DualRangeSliderProps> = ({ min, max, value, onCh
         min={min} 
         max={max} 
         value={maxVal}
-        onChange={(e) => { 
-          const v = Math.max(Number(e.target.value), minVal + 10); 
-          setMaxVal(v); 
-          onChange([minVal, v]); 
+        onChange={(e) => {
+          const v = Math.max(Number(e.target.value), minVal + 10);
+          setMaxVal(v);
+          queueCommit([minVal, v]);
         }}
         className="absolute w-full h-1.5 pointer-events-none appearance-none bg-transparent"
       />
@@ -300,12 +314,12 @@ const SidebarContent: React.FC<{
     <div>
       <div className="flex justify-between items-center mb-1">
         <h3 className="text-xs uppercase tracking-wider text-[var(--gold)] font-bold">{t("shop.priceRangeTitle", "Price Range")}</h3>
-        <span className="text-[10px] text-[var(--gold)] font-mono font-bold">{currency}{priceRange[0]} – {currency}{priceRange[1]}</span>
+        <span className="text-[10px] text-[var(--gold)] font-mono font-bold">{currency}{priceRange[0].toLocaleString()} – {currency}{priceRange[1].toLocaleString()}</span>
       </div>
       <DualRangeSlider min={absoluteMin} max={absoluteMax} value={priceRange} onChange={setPriceRange} />
       <div className="flex justify-between text-[8.5px] text-[var(--muted)] font-mono font-semibold">
-        <span>{t("shop.minLabel", "Min: {amount}").replace("{amount}", currency + absoluteMin)}</span>
-        <span>{t("shop.maxLabel", "Max: {amount}").replace("{amount}", currency + absoluteMax)}</span>
+        <span>{t("shop.minLabel", "Min: {amount}").replace("{amount}", currency + absoluteMin.toLocaleString())}</span>
+        <span>{t("shop.maxLabel", "Max: {amount}").replace("{amount}", currency + absoluteMax.toLocaleString())}</span>
       </div>
     </div>
 
