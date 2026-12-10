@@ -3,6 +3,26 @@
 All notable changes to MAISON are documented here. Per-version feature details
 also live in [`README.md`](./README.md#-version-history--changelog).
 
+## [1.3.66] — Account Audit: Localized Dates, Honest Empty States, Profile Save Hardening
+
+### Fixed
+- **Order and "Member Since" dates now follow the active language.** The
+  account dashboard hardcoded `toLocaleDateString("en-US")` in four places
+  (server hydration + client refetch, profile + orders); Bengali and Arabic
+  patrons now see localized dates via the shared `formatLocalizedDate()`,
+  consistent with the blog and checkout.
+- **A first-time patron no longer sees "No matching orders found."** An
+  empty order history now shows a dedicated "No orders yet" state
+  (localized in en/bn/ar); the search-miss message only appears when a
+  search actually filters everything out.
+- Order totals in the list now use the same `toLocaleString()` grouping
+  as the fulfillment tracker (`$1,250` instead of `$1250`).
+- **A failed profile save no longer kicks the patron out of edit mode** —
+  the edit panel closes only after the API confirms the change.
+- **Transient `blob:` avatar previews can no longer reach the database** —
+  profile saves omit the image field while it is still a local preview
+  URL, so the previously stored avatar is kept.
+
 ## [1.3.65] — Blog Audit Pass 3: Honest JSON-LD Dates, Payload Cap, Journal Pagination
 
 ### Fixed
