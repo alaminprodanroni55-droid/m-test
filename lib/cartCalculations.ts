@@ -308,9 +308,13 @@ export function calculateCartPricing({
       const parsed = typeof cartProgressBarConfig === "string"
         ? JSON.parse(cartProgressBarConfig)
         : cartProgressBarConfig;
-      tier1Target = Number(parsed.tier1) || 150;
-      const tier2Target = Number(parsed.tier2) || 300;
-      tier2DiscountPct = Number(parsed.tier2Discount) || 10;
+      const clampTier = (raw: unknown, fallback: number) => {
+        const n = Number(raw);
+        return Number.isFinite(n) && n > 0 ? n : fallback;
+      };
+      tier1Target = clampTier(parsed.tier1, 150);
+      const tier2Target = clampTier(parsed.tier2, 300);
+      tier2DiscountPct = Math.min(100, Math.max(0, Number(parsed.tier2Discount) || 0));
 
       const subtotalBeforeMilestone = originalGrossTotal - bundleSavings - stylingSavings;
       if (subtotalBeforeMilestone >= tier2Target && tier2DiscountPct > 0) {

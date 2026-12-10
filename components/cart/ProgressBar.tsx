@@ -32,11 +32,18 @@ export const CartProgressBar: FC<CartProgressBarProps> = ({ grossTotal }) => {
           ? JSON.parse(storeSettings.cartProgressBarConfig)
           : storeSettings.cartProgressBarConfig;
 
+        // Clamp admin-entered values to sane positives so a misconfigured
+        // tier can never unlock every reward or break the bar geometry.
+        const clampTier = (raw: unknown, fallback: number) => {
+          const n = Number(raw);
+          return Number.isFinite(n) && n > 0 ? n : fallback;
+        };
+
         return {
-          tier1: Number(parsed.tier1 || 150),
-          tier2: Number(parsed.tier2 || 300),
-          tier2Discount: Number(parsed.tier2Discount || 10),
-          tier3: Number(parsed.tier3 || 500),
+          tier1: clampTier(parsed.tier1, 150),
+          tier2: clampTier(parsed.tier2, 300),
+          tier2Discount: Math.min(100, Math.max(0, Number(parsed.tier2Discount) || 0)),
+          tier3: clampTier(parsed.tier3, 500),
           giftProductId: parsed.giftProductId ? Number(parsed.giftProductId) : null,
         };
       } catch (error) {
