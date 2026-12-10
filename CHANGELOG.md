@@ -3,6 +3,17 @@
 All notable changes to MAISON are documented here. Per-version feature details
 also live in [`README.md`](./README.md#-version-history--changelog).
 
+## [1.3.48] — Shop URL Sync Debounced
+
+### Fixed
+- **Typing in the shop search no longer fires a server navigation per
+  keystroke.** The URL-sync effect depended on the raw `searchQuery` and
+  called `router.replace` — a full RSC roundtrip on this force-dynamic
+  page (Prisma search + aggregates) on every keystroke, all wasted since
+  the client keeps its own state. URL syncing now uses the 300ms-debounced
+  search query, aligning it with the result fetch; shareable URLs are
+  unchanged.
+
 ## [1.3.47] — Shop URL Parameter Hardening
 
 ### Fixed
