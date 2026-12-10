@@ -258,12 +258,12 @@ export function AtelierAICurator({ product, allProducts, showStickyBar, activeVa
         id: "msg-welcome",
         sender: "curator",
         text: t("ai.welcome", 'Greetings. I am your Atelier Curator. How may I assist you with the styling, price ({amount}), or care of "{title}" today?')
-          .replace("{amount}", `${currency}${product.price}`)
+          .replace("{amount}", `${currency}${activeVariant?.price || product.price}`)
           .replace("{title}", product.title),
         timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
       }
     ]);
-  }, [product.id, currency, storageKey, product.price, product.title, t]);
+  }, [product.id, currency, storageKey, product.price, product.title, activeVariant, t]);
 
   // Persist conversation messages to sessionStorage on update
   useEffect(() => {
