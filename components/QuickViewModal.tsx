@@ -58,13 +58,14 @@ export function QuickViewModal() {
     if (!product) return [];
     const parsed = safeParseArray<Variant>(product.variants, []);
     if (parsed.length > 0) return parsed;
+    // No stock field: unknown stock flows to the honest "Availability
+    // confirmed at checkout" branch instead of a fabricated count.
     return [
       {
         color: "Default",
         image: product.image || "https://images.unsplash.com/photo-1542291026-7eec264c27ff?w=600",
         price: product.price,
         oldPrice: product.oldPrice,
-        stock: 35,
       },
     ];
   }, [product]);
@@ -89,7 +90,6 @@ export function QuickViewModal() {
         image: product?.image || "https://images.unsplash.com/photo-1542291026-7eec264c27ff?w=600",
         price: product?.price || 0,
         oldPrice: product?.oldPrice,
-        stock: 35,
       };
     }
     return safeVariants[selectedVariantIndex] || safeVariants[0];
