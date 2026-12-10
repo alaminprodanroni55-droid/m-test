@@ -3,6 +3,19 @@
 All notable changes to MAISON are documented here. Per-version feature details
 also live in [`README.md`](./README.md#-version-history--changelog).
 
+## [1.3.78] — Wishlist Audit Pass 2: Ghost Items Filtered From the Live Catalog
+
+### Fixed
+- **Wishlist cards for products that no longer exist are hidden with an
+  honest notice.** The wishlist persists in browser storage, so items whose
+  products were removed from the catalog kept rendering — clicking one hit a
+  404 page and "Add All To Bag" carted a ghost. The page now filters the
+  saved list against the live catalog and shows a notice ("N saved items no
+  longer available…") when something was dropped. While the catalog is not
+  loaded yet, the wishlist renders unfiltered rather than vanishing behind
+  an unknown filter — the demo-fallback policy stays intact. New i18n key
+  `wishlist.unavailableNotice` (en/bn/ar).
+
 ## [1.3.77] — QuickView: No Fabricated Stock in the Default-Variant Fallback
 
 ### Fixed
