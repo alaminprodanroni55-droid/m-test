@@ -73,7 +73,8 @@
     "remove_from_wishlist": "Remove from Wishlist",
     "toggle_wishlist_aria": "Toggle Wishlist",
     "select_variant_aria": "Select {color}",
-    "added": "Added"
+    "added": "Added",
+    "stockOnRequest": "Availability confirmed at checkout"
   },
   "pdp": {
     "skuCopyTitle": "Click to copy SKU ID",

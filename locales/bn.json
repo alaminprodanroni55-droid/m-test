@@ -73,7 +73,8 @@
     "remove_from_wishlist": "উইশলিস্ট থেকে সরান",
     "toggle_wishlist_aria": "উইশলিস্ট টগল করুন",
     "select_variant_aria": "{color} নির্বাচন করুন",
-    "added": "যোগ হয়েছে"
+    "added": "যোগ হয়েছে",
+    "stockOnRequest": "চেকআউটে প্রাপ্যতা নিশ্চিত করা হবে"
   },
   "pdp": {
     "skuCopyTitle": "SKU আইডি কপি করতে ক্লিক করুন",
