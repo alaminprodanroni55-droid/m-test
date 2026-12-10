@@ -7,7 +7,7 @@ import type {
 } from "@/types/ecommerce";
 
 export function useProductDelivery({ storeSettings, language }: { storeSettings: StoreSettings | null; language: string }) {
-
+  const dateLocale = language === "bn" ? "bn-BD" : language === "ar" ? "ar-EG" : "en-US";
 
   // Delivery estimate, live demand, and client detection.
   const [deliveryCountdown, setDeliveryCountdown] = useState({ hours: 0, minutes: 0, seconds: 0 });
@@ -52,9 +52,8 @@ export function useProductDelivery({ storeSettings, language }: { storeSettings:
       if (isToday) setDispatchText("today");
       else if (isTomorrow) setDispatchText("tomorrow");
       else {
-        const dayLocale = language === "bn" ? "bn-BD" : language === "ar" ? "ar-EG" : "en-US";
         const dayNames = Array.from({ length: 7 }, (_, d) =>
-          new Date(2024, 0, 7 + d).toLocaleDateString(dayLocale, { weekday: "long" })
+          new Date(2024, 0, 7 + d).toLocaleDateString(dateLocale, { weekday: "long" })
         );
         setDispatchText(dayNames[dispatchDate.getDay()]);
       }
@@ -87,7 +86,7 @@ export function useProductDelivery({ storeSettings, language }: { storeSettings:
       const deliveryEnd = addBusinessDays(dispatchDate, maxDays);
 
       const formatDate = (d: Date) =>
-        d.toLocaleDateString("en-US", {
+        d.toLocaleDateString(dateLocale, {
           weekday: "short",
           month: "short",
           day: "numeric",
@@ -104,6 +103,7 @@ export function useProductDelivery({ storeSettings, language }: { storeSettings:
     storeSettings?.deliveryStartDays,
     storeSettings?.deliveryEndDays,
     language,
+    dateLocale,
   ]);
 
   return {

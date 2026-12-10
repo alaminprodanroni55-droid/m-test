@@ -12,6 +12,7 @@ import { useState, useEffect, useMemo } from "react";
 import { createPortal } from "react-dom";
 import { X, Sparkles, ShieldCheck } from "lucide-react";
 import type { Product, BnplConfig } from "@/types/ecommerce";
+import { sanitizeBnplConfig } from "@/lib/bnplConfig";
 import { useTranslation } from "@/context/LanguageContext";
 
 interface ProductBnplModalProps {
@@ -40,20 +41,12 @@ export function ProductBnplModal({
   const { t, language } = useTranslation();
 
   // Parse the BNPL configuration from the product, falling back to defaults.
-  const bnplConfig: BnplConfig = useMemo(() => {
-    if (product.bnplConfig && typeof product.bnplConfig === "object") {
-      return product.bnplConfig;
-    }
-    return {
-      enabled: true,
-      enableKlarna: true,
-      klarnaInstallments: 4,
-      enableAfterpay: true,
-      afterpayInstallments: 3,
-      enableEmi: true,
-      emiTenures: [3, 6, 12, 24],
-    };
-  }, [product.bnplConfig]);
+  // Malformed counts (zero/negative/NaN) are clamped so schedule math and
+  // installment divisions never receive an invalid value.
+  const bnplConfig: BnplConfig = useMemo(
+    () => sanitizeBnplConfig(product.bnplConfig),
+    [product.bnplConfig]
+  );
 
   // Extract the allowed EMI tenures from the configuration.
   const allowedEmiTenures = useMemo<number[]>(() => {

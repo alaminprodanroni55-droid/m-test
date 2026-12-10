@@ -14,7 +14,9 @@ export function useProductZipCheck({ storeSettings, currency }: { storeSettings:
 
   const { shippingZones } = useProducts();
   const { showToast } = useFeedback();
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
+
+  const dateLocale = language === "bn" ? "bn-BD" : language === "ar" ? "ar-EG" : "en-US";
 
   const [zipCodeInput, setZipCodeInput] = useState("");
   const [zipCheckResult, setZipCheckResult] = useState<string | null>(null);
@@ -58,7 +60,7 @@ export function useProductZipCheck({ storeSettings, currency }: { storeSettings:
     };
 
     const formatDate = (d: Date) =>
-      d.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
+      d.toLocaleDateString(dateLocale, { weekday: "short", month: "short", day: "numeric" });
 
     if (matchedZone) {
       const minD = Number(matchedZone.deliveryDaysMin ?? 2);

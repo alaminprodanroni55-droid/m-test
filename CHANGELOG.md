@@ -3,6 +3,25 @@
 All notable changes to MAISON are documented here. Per-version feature details
 also live in [`README.md`](./README.md#-version-history--changelog).
 
+## [1.3.39] — Locale Dates, BNPL Input Clamps & Honest Stock Fallback
+
+### Fixed
+- **bn/ar delivery dates are no longer hardcoded to en-US.** The delivery
+  estimate (`useProductDelivery`) and the zip/city check result
+  (`useProductZipCheck`) now format dates in the active language
+  (bn-BD / ar-EG / en-US), matching the weekday names already localized.
+- **BNPL installment math can no longer receive invalid counts.** A new
+  `sanitizeBnplConfig` helper (used by both `useProductPricing` and
+  `ProductBnplModal`) clamps Klarna/Afterpay counts and EMI/cardless
+  tenures to positive integers, so configs saved with zero, negative,
+  fractional or NaN values via API or imported JSON fall back to defaults
+  instead of producing negative installments or empty schedules.
+- **No fabricated "35 units" for variant-less malformed products.** When a
+  product has no variants and no usable stock data, the PDP now shows an
+  honest "confirmed with our concierge at checkout" (new
+  `pdp.stockOnRequest` key in en/bn/ar) instead of inventing a stock count.
+  The simulated-urgency path (`soldLast24h`) is unchanged by design.
+
 ## [1.3.38] — AI Curator Variant-Awareness & Sizing Converter Polish
 
 ### Fixed

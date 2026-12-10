@@ -292,7 +292,7 @@ export function BuyPanel({ product, currency, storeName, storeSettings, skuCopie
 
         <div className="flex items-center gap-2 text-[var(--gold)] font-semibold border-t border-[var(--border)]/40 pt-2 mt-1">
           <span>
-            {t("pdp.availableStockLabel", "Available Stock:")} {currentStock > 0 ? t("pdp.unitsLeft", "{count} units left").replace("{count}", String(currentStock)) : t("product.out_of_stock", "Out of Stock")}
+            {t("pdp.availableStockLabel", "Available Stock:")} {currentStock === null ? t("pdp.stockOnRequest", "confirmed with our concierge at checkout") : currentStock > 0 ? t("pdp.unitsLeft", "{count} units left").replace("{count}", String(currentStock)) : t("product.out_of_stock", "Out of Stock")}
           </span>
         </div>
       </div>
@@ -391,7 +391,7 @@ export function BuyPanel({ product, currency, storeName, storeSettings, skuCopie
       )}
 
       {/* Low-stock alert. Colour escalates to red when only 1-2 units remain. */}
-      {currentStock > 0 && currentStock <= 5 && (
+      {currentStock !== null && currentStock > 0 && currentStock <= 5 && (
         <div
           className={`p-3.5 border rounded-2xl text-left flex flex-col gap-2.5 transition-all duration-300 font-sans my-1 shadow-sm select-none ${
             currentStock <= 2
