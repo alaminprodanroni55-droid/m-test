@@ -49,10 +49,12 @@ export async function executeScalableSearch(params: SearchQueryParams): Promise<
     });
   }
 
-  // Category filter (supports multiple categories).
+  // Category filter (supports multiple categories). Case-insensitive so
+  // slug-derived links (/category/sneakers → ?category=sneakers) still match
+  // a catalog category stored as "Sneakers".
   if (params.categories && params.categories.length > 0) {
     whereConditions.push({
-      category: { in: params.categories },
+      category: { in: params.categories, mode: "insensitive" },
     });
   }
 
