@@ -57,6 +57,19 @@ export function useAdminProductWorkspace({ productForm, outletsList }: { product
       return;
     }
 
+    // An enabled passport without provenance details would render an empty
+    // certificate — block the save the same way.
+    const hasPassportDetails = Boolean(
+      state.passportMfgDate.trim() ||
+      state.passportFactory.trim() ||
+      state.passportArtisan.trim() ||
+      state.passportCertCode.trim()
+    );
+    if (state.passportEnabled && !hasPassportDetails) {
+      showToast("Digital Passport is enabled but needs at least one provenance detail (date, atelier, artisan or certification code). Add details or disable the toggle.", "error");
+      return;
+    }
+
     const finalAttributes = state.formAttributes
       .map((attr) => ({
         name: attr.name,

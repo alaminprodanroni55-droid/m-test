@@ -8,6 +8,16 @@ import { useProductFormStore } from "@/stores/useProductFormStore";
 export default function DigitalPassportSection() {
   const form = useProductFormStore();
 
+  // A passport with no provenance details has nothing to certify — warn live
+  // and the save is blocked in useAdminProductWorkspace.
+  const hasPassportDetails = Boolean(
+    form.passportMfgDate.trim() ||
+    form.passportFactory.trim() ||
+    form.passportArtisan.trim() ||
+    form.passportCertCode.trim()
+  );
+  const passportIncomplete = form.passportEnabled && !hasPassportDetails;
+
   return (
             <div className="p-3 bg-[var(--bg)]/30 rounded-xl border border-[var(--border)]/40 space-y-2">
               <div className="flex items-center justify-between">
@@ -21,11 +31,17 @@ export default function DigitalPassportSection() {
                   Enable Digital Passport &amp; Blockchain Provenance
                 </label>
                 <span className={`text-[7px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full ${
-                  form.passportEnabled ? "bg-green-500/10 text-green-500" : "bg-red-500/10 text-red-500"
+                  passportIncomplete ? "bg-red-500/10 text-red-500" : form.passportEnabled ? "bg-green-500/10 text-green-500" : "bg-red-500/10 text-red-500"
                 }`}>
-                  {form.passportEnabled ? "Shown" : "Hidden"}
+                  {passportIncomplete ? "Needs details" : form.passportEnabled ? "Shown" : "Hidden"}
                 </span>
               </div>
+
+              {passportIncomplete && (
+                <p className="text-[8px] font-bold uppercase tracking-wider text-red-500 bg-red-500/10 border border-red-500/20 rounded-lg px-2 py-1.5">
+                  At least one provenance detail (date, atelier, artisan or certification code) is required to save with the passport enabled.
+                </p>
+              )}
 
               {form.passportEnabled && (
                 <div className="grid grid-cols-2 gap-2 animate-fadein pt-1">
