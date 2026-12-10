@@ -3,6 +3,21 @@
 All notable changes to MAISON are documented here. Per-version feature details
 also live in [`README.md`](./README.md#-version-history--changelog).
 
+## [1.3.38] — AI Curator Variant-Awareness & Sizing Converter Polish
+
+### Fixed
+- **AI Curator is now variant-aware.** Price/old-price answers use the
+  currently selected variant's pricing (`activeVariant` passed from
+  `PdpModals`) instead of always quoting the base product price; stock
+  answers read the active variant's stock first, then the first variant,
+  instead of hardcoding `variants[0]`.
+- **No fabricated stock counts from the Curator.** When stock data is
+  missing or malformed, the Curator now answers honestly with a new
+  `ai.resp.inStockGeneric` message (en/bn/ar) — no invented "12 pieces".
+- **Sizing converter converts every measurement.** The cm toggle in
+  `ProductSizingModal` previously skipped values ≥ 80; it now converts all
+  numeric cells and skips mixed imperial notation (5'9"-style) instead.
+
 ## [1.3.37] — Digital Passport Fabricated-Data Fix
 
 ### Fixed

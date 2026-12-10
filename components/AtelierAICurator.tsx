@@ -9,7 +9,7 @@
 
 import { useState, useEffect, useRef } from "react";
 import { Sparkles, Send, X, ShoppingBag, Check, RotateCcw } from "lucide-react";
-import type { Product } from "@/types/ecommerce";
+import type { Product, Variant } from "@/types/ecommerce";
 import { useProducts } from "@/context/ProductsContext";
 import { useCart } from "@/context/CartContext";
 import { useFeedback } from "@/context/FeedbackContext";
@@ -20,6 +20,7 @@ interface AtelierAICuratorProps {
   product: Product;
   allProducts: Product[];
   showStickyBar?: boolean;
+  activeVariant?: Variant | null;
 }
 
 interface RecommendedProductItem {
@@ -46,26 +47,29 @@ const generateCuratorResponse = (
   allProducts: Product[],
   currency: string,
   brandName: string = "Atelier",
-  t: (path: string, fallback?: string) => string
+  t: (path: string, fallback?: string) => string,
+  activeVariant?: Variant | null
 ): { text: string; recommendations?: RecommendedProductItem[] } => {
   const q = query.toLowerCase();
 
   // Pricing and installment plans
   if (q.includes("price") || q.includes("cost") || q.includes("how much") || q.includes("installment") || q.includes("দাম") || q.includes("মূল্য") || q.includes("কিস্তি") || q.includes("السعر") || q.includes("الأقساط")) {
-    const hasDiscount = product.oldPrice && product.oldPrice > product.price;
+    const displayPrice = activeVariant?.price || product.price;
+    const displayOldPrice = activeVariant?.oldPrice || product.oldPrice;
+    const hasDiscount = displayOldPrice && displayOldPrice > displayPrice;
     return {
       text: t("ai.resp.price", 'The current reserve price for "{title}" is {price}.')
         .replace("{title}", product.title)
-        .replace("{price}", `${currency}${product.price.toLocaleString()}`) +
+        .replace("{price}", `${currency}${displayPrice.toLocaleString()}`) +
         (hasDiscount
-          ? ` ${t("ai.resp.discounted", "(Discounted from {price})").replace("{price}", `${currency}${product.oldPrice?.toLocaleString()}`)}`
+          ? ` ${t("ai.resp.discounted", "(Discounted from {price})").replace("{price}", `${currency}${displayOldPrice?.toLocaleString()}`)}`
           : "") +
         ` ${t("ai.resp.splitPayments", "You can also opt for split payments at checkout.")}`,
       recommendations: [
         {
           id: product.id,
           title: product.title,
-          price: product.price,
+          price: displayPrice,
           image: product.image,
           category: product.category,
         }
@@ -75,10 +79,28 @@ const generateCuratorResponse = (
 
   // Stock availability
   if (q.includes("stock") || q.includes("available") || q.includes("left") || q.includes("in stock") || q.includes("স্টক") || q.includes("متوفر") || q.includes("متاح")) {
-    const rawStock = product.variants?.[0]?.stock;
+    const rawStock = activeVariant?.stock ?? product.variants?.[0]?.stock;
     const stock = typeof rawStock === "number"
       ? rawStock
-      : (typeof rawStock === "string" && rawStock !== "" ? Number(rawStock) || 0 : 12);
+      : (typeof rawStock === "string" && rawStock !== "" && !Number.isNaN(Number(rawStock)) ? Number(rawStock) : null);
+
+    if (stock === null) {
+      // Stock data is missing or malformed — answer honestly instead of
+      // inventing a piece count.
+      return {
+        text: t("ai.resp.inStockGeneric", '"{title}" is currently available. Our concierge will confirm exact availability for your preferred configuration.')
+          .replace("{title}", product.title),
+        recommendations: [
+          {
+            id: product.id,
+            title: product.title,
+            price: activeVariant?.price || product.price,
+            image: product.image,
+            category: product.category,
+          }
+        ]
+      };
+    }
 
     return {
       text: stock > 0
@@ -178,7 +200,7 @@ const generateCuratorResponse = (
   };
 };
 
-export function AtelierAICurator({ product, allProducts, showStickyBar }: AtelierAICuratorProps) {
+export function AtelierAICurator({ product, allProducts, showStickyBar, activeVariant }: AtelierAICuratorProps) {
   const { storeSettings } = useProducts();
   const { addToCart } = useCart();
   const { showToast } = useFeedback();
@@ -259,7 +281,7 @@ export function AtelierAICurator({ product, allProducts, showStickyBar }: Atelie
 
     // Natural conversation delay simulation
     setTimeout(() => {
-      const response = generateCuratorResponse(textToSend, product, allProducts, currency, brandName, t);
+      const response = generateCuratorResponse(textToSend, product, allProducts, currency, brandName, t, activeVariant);
       const curatorMessage: Message = {
         id: `msg-curator-${Date.now()}`,
         sender: "curator",

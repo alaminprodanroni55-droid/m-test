@@ -224,12 +224,13 @@ export function ProductSizingModal({
                         const rawVal = row[key] || "-";
                         let formattedVal = rawVal;
                         
-                        // Smart inch ↔ centimeter auto-converter for numeric values.
-                        if (chartUnit === "cm" && key.toLowerCase() !== "size" && typeof rawVal === "string") {
-                          formattedVal = rawVal.replace(/([\d.]+)/g, (match) => {
-                            const num = parseFloat(match);
-                            return num < 80 ? (num * 2.54).toFixed(1) : match;
-                          }).replace(/in/g, "cm");
+                        // Smart inch → centimeter conversion for numeric
+                        // measurement cells. Charts are authored in inches;
+                        // every number converts, and cells using mixed
+                        // imperial notation (e.g. 5'9") are left untouched
+                        // since they cannot be safely converted.
+                        if (chartUnit === "cm" && key.toLowerCase() !== "size" && typeof rawVal === "string" && !/['′”]/.test(rawVal)) {
+                          formattedVal = rawVal.replace(/([\d.]+)/g, (match) => (parseFloat(match) * 2.54).toFixed(1)).replace(/in/g, "cm");
                           if (!formattedVal.includes("cm") && /\d/.test(formattedVal)) {
                             formattedVal += " cm";
                           }

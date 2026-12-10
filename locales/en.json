@@ -1633,7 +1633,8 @@
       "shipping": "{brand} provides complimentary worldwide insured express shipping on all orders exceeding {amount}. Dispatched within 24 to 48 business hours.",
       "sizing": "You can click 'Sizing Guide' next to the size buttons to try our interactive 'AI Fit Finder' for an automated sizing calibration based on your height and weight.",
       "greeting": "Welcome to our private directory. I am your personal Atelier Curator. How may I assist you with \"{title}\" today?",
-      "fallback": "Thank you for inquiring about \"{title}\". Feel free to ask about stock, styling, care guidelines or pricing!"
+      "fallback": "Thank you for inquiring about \"{title}\". Feel free to ask about stock, styling, care guidelines or pricing!",
+      "inStockGeneric": "\"{title}\" is currently available. Our concierge will confirm exact availability for your preferred configuration."
     }
   },
   "megaMenu": {
