@@ -3,6 +3,18 @@
 All notable changes to MAISON are documented here. Per-version feature details
 also live in [`README.md`](./README.md#-version-history--changelog).
 
+## [1.3.49] — Shop Pagination Clamp & Windowing
+
+### Fixed
+- **Out-of-range pages no longer show an empty grid.** The search engine now
+  counts first and clamps `page` to `totalPages` before fetching
+  (`lib/searchEngine.ts`), and the shop client clamps `currentPage` whenever a
+  response reports fewer pages than the current page
+  (`app/shop/ShopClient.tsx`).
+- **Pagination row no longer overflows on large catalogs.** Page numbers are
+  windowed (first … current ± 1 … last with gap markers) instead of rendering
+  a button for every page.
+
 ## [1.3.48] — Shop URL Sync Debounced
 
 ### Fixed

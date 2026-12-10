@@ -348,6 +348,26 @@ const SidebarContent: React.FC<{
 };
 
 // Shown when the search API returns zero matches for the current filters.
+type PageItem = number | "gap";
+
+// Windowed pagination: keeps at most 5 numbered buttons plus the first and
+// last page, with gap markers in between, so the row never overflows.
+const getPaginationPages = (current: number, total: number): PageItem[] => {
+  if (total <= 7) return Array.from({ length: total }, (_, i) => i + 1);
+  const wanted = new Set<number>([1, total, current - 1, current, current + 1]);
+  if (current <= 3) [2, 3, 4].forEach((p) => wanted.add(p));
+  if (current >= total - 2) [total - 3, total - 2, total - 1].forEach((p) => wanted.add(p));
+  const sorted = [...wanted].filter((p) => p >= 1 && p <= total).sort((a, b) => a - b);
+  const items: PageItem[] = [];
+  let prev = 0;
+  for (const p of sorted) {
+    if (p - prev > 1) items.push("gap");
+    items.push(p);
+    prev = p;
+  }
+  return items;
+};
+
 const EmptyState: React.FC<{ handleReset: () => void }> = ({ handleReset }) => {
   const { t } = useTranslation();
   return (
@@ -561,8 +581,10 @@ export default function ShopClient({
         if (res.ok && isMounted) {
           const data = await res.json();
           setProductsList(data.products || []);
-          setTotalPages(data.pagination?.totalPages || 1);
+          const nextTotalPages = data.pagination?.totalPages || 1;
+          setTotalPages(nextTotalPages);
           setTotalItemsCount(data.pagination?.totalItems || 0);
+          setCurrentPage((p) => Math.min(p, nextTotalPages));
         }
       } catch (e) {
         console.error("Search fetch failed:", e);
@@ -810,23 +832,27 @@ export default function ShopClient({
                   <ChevronLeft size={16} />
                 </button>
 
-                {Array.from({ length: totalPages }, (_, i) => i + 1).map((page) => (
-                  <button 
-                    key={page} 
-                    type="button"
-                    onClick={() => {
-                      setCurrentPage(page);
-                      window.scrollTo({ top: 120, behavior: "smooth" });
-                    }} 
-                    className={`w-10 h-10 text-xs font-semibold rounded-xl border transition-all cursor-pointer shadow-sm ${
-                      page === currentPage 
-                        ? "bg-[var(--gold)] text-black border-[var(--gold)] font-bold shadow-md" 
-                        : "border-[var(--border)] text-[var(--text)] hover:border-[var(--gold)] bg-[var(--card-bg)]"
-                    }`}
-                  >
-                    {page}
-                  </button>
-                ))}
+                {getPaginationPages(currentPage, totalPages).map((item, idx) =>
+                  item === "gap" ? (
+                    <span key={`gap-${idx}`} className="w-10 text-xs text-[var(--muted)] select-none flex items-center justify-center">…</span>
+                  ) : (
+                    <button
+                      key={item}
+                      type="button"
+                      onClick={() => {
+                        setCurrentPage(item);
+                        window.scrollTo({ top: 120, behavior: "smooth" });
+                      }}
+                      className={`w-10 h-10 text-xs font-semibold rounded-xl border transition-all cursor-pointer shadow-sm ${
+                        item === currentPage
+                          ? "bg-[var(--gold)] text-black border-[var(--gold)] font-bold shadow-md"
+                          : "border-[var(--border)] text-[var(--text)] hover:border-[var(--gold)] bg-[var(--card-bg)]"
+                      }`}
+                    >
+                      {item}
+                    </button>
+                  )
+                )}
 
                 <button 
                   type="button"
