@@ -603,6 +603,9 @@ export default function ShopClient({
 
     isInitialMount.current = false;
     let isMounted = true;
+    // Aborts the previous request when a newer one starts, so a slow stale
+    // response can never overwrite the latest results (race condition).
+    const controller = new AbortController();
 
     const fetchSearchResults = async () => {
       setIsLoading(true);
@@ -617,9 +620,10 @@ export default function ShopClient({
       params.set("limit", String(itemsPerPage));
 
       try {
-        const res = await fetch(`/api/search?${params.toString()}`);
-        if (res.ok && isMounted) {
+        const res = await fetch(`/api/search?${params.toString()}`, { signal: controller.signal });
+        if (res.ok && isMounted && !controller.signal.aborted) {
           const data = await res.json();
+          if (controller.signal.aborted) return;
           setProductsList(data.products || []);
           const nextTotalPages = data.pagination?.totalPages || 1;
           setTotalPages(nextTotalPages);
@@ -627,14 +631,14 @@ export default function ShopClient({
           setCurrentPage((p) => Math.min(p, nextTotalPages));
         }
       } catch (e) {
-        console.error("Search fetch failed:", e);
+        if ((e as Error)?.name !== "AbortError") console.error("Search fetch failed:", e);
       } finally {
-        if (isMounted) setIsLoading(false);
+        if (isMounted && !controller.signal.aborted) setIsLoading(false);
       }
     };
 
     void fetchSearchResults();
-    return () => { isMounted = false; };
+    return () => { isMounted = false; controller.abort(); };
   }, [debouncedSearchQuery, selectedCategories, priceRange, selectedRating, sortBy, currentPage, itemsPerPage, absoluteMin, absoluteMax, initialData]);
 
   const toggleCategory = (cat: string) => {
