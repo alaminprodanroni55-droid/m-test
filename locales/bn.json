@@ -197,7 +197,8 @@
     "bookConsultation": "কনসালটেশন বুক করুন",
     "checkStoreStock": "স্টোরের স্টক দেখুন",
     "videoLoading": "ভিডিও লোড হচ্ছে...",
-    "videoWatchDirect": "ভিডিও চলছে না? সরাসরি খুলুন"
+    "videoWatchDirect": "ভিডিও চলছে না? সরাসরি খুলুন",
+    "stockOnRequest": "চেকআউটে আমাদের কনসিয়ার্জ নিশ্চিত করবেন"
   },
   "pdpMod": {
     "waitlist": {

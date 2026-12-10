@@ -197,7 +197,8 @@
     "bookConsultation": "Book Consultation",
     "checkStoreStock": "Check Store Stock",
     "videoLoading": "Loading video...",
-    "videoWatchDirect": "Video not playing? Open it directly"
+    "videoWatchDirect": "Video not playing? Open it directly",
+    "stockOnRequest": "confirmed with our concierge at checkout"
   },
   "pdpMod": {
     "waitlist": {

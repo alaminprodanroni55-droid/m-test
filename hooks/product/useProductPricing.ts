@@ -2,6 +2,7 @@
 
 import { useMemo } from "react";
 import { getDynamicPrice } from "@/lib/data";
+import { sanitizeBnplConfig } from "@/lib/bnplConfig";
 import { useCart } from "@/context/CartContext";
 import { useProducts } from "@/context/ProductsContext";
 
@@ -18,7 +19,7 @@ export function useProductPricing({ product, currency, selectedVariantIndex, sel
   const safeVariants = product
     ? Array.isArray(product.variants) && product.variants.length > 0
       ? product.variants
-      : [{ color: "Default", image: product.image, price: product.price, oldPrice: product.oldPrice ?? undefined, stock: 35 }]
+      : [{ color: "Default", image: product.image, price: product.price, oldPrice: product.oldPrice ?? undefined }]
     : [];
 
   const activeVariant = safeVariants[selectedVariantIndex] || safeVariants[0];
@@ -60,7 +61,12 @@ export function useProductPricing({ product, currency, selectedVariantIndex, sel
     : (baseVariantOldPrice ? baseVariantOldPrice + priceSurcharge : null);
 
   const rawStock = activeSKU ? activeSKU.stock : (activeVariant?.stock ?? 0);
-  const currentStock = typeof rawStock === "number" ? rawStock : (rawStock ? Number(rawStock) || 0 : (product?.soldLast24h ? 12 : 35));
+  const currentStock: number | null =
+    typeof rawStock === "number" && Number.isFinite(rawStock)
+      ? rawStock
+      : rawStock
+        ? (Number(rawStock) || null)
+        : (product?.soldLast24h ? 12 : null);
   
   const dynamicMonogramFee = Number(storeSettings?.monogramFee ?? 15);
   const finalPriceWithAddons = currentPrice + (monogramEnabled ? dynamicMonogramFee : 0) + (mtmActive ? mtmPremium : 0);
@@ -98,20 +104,9 @@ export function useProductPricing({ product, currency, selectedVariantIndex, sel
   }, [product, allProducts, initialRelatedProducts]);
 
   // Falls back to a fully-enabled config when the product has no explicit
-  // bnplConfig set.
-  const bnplConfig = useMemo(() => {
-    const raw = product?.bnplConfig;
-    if (raw && typeof raw === "object") return raw;
-    return {
-      enabled: true,
-      enableKlarna: true,
-      klarnaInstallments: 4,
-      enableAfterpay: true,
-      afterpayInstallments: 3,
-      enableEmi: true,
-      emiTenures: [3, 6, 12, 24],
-    };
-  }, [product?.bnplConfig]);
+  // bnplConfig set. Malformed counts (zero/negative/NaN via API or imported
+  // JSON) are clamped so installment math never divides by an invalid value.
+  const bnplConfig = useMemo(() => sanitizeBnplConfig(product?.bnplConfig), [product?.bnplConfig]);
 
   const hasKlarna = bnplConfig.enableKlarna !== false;
   const hasAfterpay = bnplConfig.enableAfterpay !== false;
