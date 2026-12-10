@@ -1,16 +1,14 @@
 // app/category/[slug]/page.tsx
 // This server component handles SEO-friendly category routes by redirecting
-// /category/sneakers to /shop?category=Sneakers. It also generates metadata
-// for the category page to improve search engine visibility and social sharing.
+// /category/sneakers to /shop?category=Sneakers. The route always redirects,
+// so it emits no metadata of its own: canonical and social tags belong to the
+// /shop destination that visitors and bots actually land on.
 
 export const dynamic = "force-dynamic";
 
-import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { PRODUCTS_DATA } from "@/lib/data";
-import { getCachedStoreSettings } from "@/lib/cachedData";
-import { getSiteBaseUrl } from "@/lib/siteUrl";
 
 interface CategoryPageProps {
   params: Promise<{ slug: string }>;
@@ -34,10 +32,11 @@ function normalizeCategoryKey(value: string): string {
   return value.trim().toLowerCase().replace(/[-\s]+/g, " ");
 }
 
-// Resolves a decoded slug to the canonical catalog category name. The static
-// demo catalog is only consulted when the database is unreachable — an
-// intentionally emptied catalog must not resurrect demo categories.
-async function resolveCanonicalCategory(decodedSlug: string): Promise<string> {
+// Resolves a decoded slug to the canonical catalog category name, or null
+// when nothing matches. The static demo catalog is only consulted when the
+// database is unreachable — an intentionally emptied catalog must not
+// resurrect demo categories.
+async function resolveCanonicalCategory(decodedSlug: string): Promise<string | null> {
   const requestedKey = normalizeCategoryKey(decodedSlug);
   let catalogCategories: string[] = [];
 
@@ -53,39 +52,25 @@ async function resolveCanonicalCategory(decodedSlug: string): Promise<string> {
     );
   }
 
-  const canonical = catalogCategories.find(
-    (category) => normalizeCategoryKey(category) === requestedKey
+  return (
+    catalogCategories.find(
+      (category) => normalizeCategoryKey(category) === requestedKey
+    ) ?? null
   );
-  return canonical ?? decodedSlug;
-}
-
-// Generates the page metadata based on the category slug, resolving the
-// white-label store brand the same way the rest of the storefront does.
-export async function generateMetadata(props: CategoryPageProps): Promise<Metadata> {
-  const params = await props.params;
-  const settings = await getCachedStoreSettings();
-  const brandName = settings?.storeName || "Atelier";
-  const baseUrl = await getSiteBaseUrl();
-  const decodedCategory = decodeSlug(params.slug).replace(/-/g, " ");
-  const capitalized = decodedCategory.charAt(0).toUpperCase() + decodedCategory.slice(1);
-
-  return {
-    title: `${capitalized} Collection | ${brandName}`,
-    description: `Explore our curated selection of ${capitalized} masterpieces — ethically crafted with premium materials.`,
-    alternates: {
-      canonical: `${baseUrl}/shop?category=${encodeURIComponent(decodedCategory)}`,
-    },
-  };
 }
 
 // The page component redirects the category slug to the shop page with the
-// canonical catalog category (original casing) as the filter, preserving
-// the decoded category name.
+// canonical catalog category (original casing) as the filter. When the slug
+// matches no live category — a typo or a retired collection — it redirects to
+// the unfiltered shop instead of a dead-end "0 products" page.
 export default async function CategoryPage(props: CategoryPageProps) {
   const params = await props.params;
   const decodedCategory = decodeSlug(params.slug).replace(/-/g, " ");
   const canonicalCategory = await resolveCanonicalCategory(decodedCategory);
 
-  // Redirect the user to the shop page with the category filter applied.
+  if (!canonicalCategory) {
+    redirect("/shop");
+  }
+
   redirect(`/shop?category=${encodeURIComponent(canonicalCategory)}`);
 }

@@ -51,7 +51,12 @@ export default async function ShopPage(props: ShopPageProps) {
   const searchParams = await props.searchParams;
   // Normalize search parameters with sensible defaults
   const query = searchParams.search || searchParams.q || undefined;
-  const categories = searchParams.category ? searchParams.category.split(",") : undefined;
+  const categories = searchParams.category
+    ? searchParams.category
+        .split(",")
+        .map((c) => c.trim())
+        .filter((c) => c.length > 0)
+    : undefined;
   const minPrice = searchParams.minPrice ? Number(searchParams.minPrice) : undefined;
   const maxPrice = searchParams.maxPrice ? Number(searchParams.maxPrice) : undefined;
   const minRating = searchParams.rating ? Number(searchParams.rating) : undefined;
