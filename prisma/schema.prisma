@@ -289,6 +289,7 @@ model User {
   phone         String?
   balance       Float     @default(150.0)
   status        String    @default("Active")
+  sessionVersion Int      @default(0)
   joinedDate    DateTime  @default(now())
   addresses     Address[]
   createdAt     DateTime  @default(now())

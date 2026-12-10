@@ -58,7 +58,9 @@ export default withAuth(
       authorized: ({ token, req }) => {
         const path = req.nextUrl.pathname;
         if (path.startsWith("/admin") || path.startsWith("/api/admin")) {
-          return !!token;
+          // A password change revokes the session: the jwt callback marks the
+          // token and the persisted claim reaches the middleware here.
+          return !!token && !token.sessionRevoked;
         }
         return true;
       },

@@ -48,10 +48,14 @@ export async function POST(req: NextRequest) {
 
     const passwordHash = await hashPassword(validData.password);
 
-    // Mark the token used and swap the hash in one transaction, so a replayed
-    // token can never overwrite a password set by a concurrent request.
+    // Mark the token used, swap the hash, and bump the session version — the
+    // version bump invalidates every session issued before this password was
+    // set (a replayed token can also never overwrite a concurrent change).
     await prisma.$transaction([
-      prisma.user.update({ where: { id: user.id }, data: { passwordHash } }),
+      prisma.user.update({
+        where: { id: user.id },
+        data: { passwordHash, sessionVersion: { increment: 1 } },
+      }),
       prisma.passwordResetToken.update({ where: { id: record.id }, data: { usedAt: new Date() } }),
     ]);
 

@@ -3,6 +3,24 @@
 All notable changes to MAISON are documented here. Per-version feature details
 also live in [`README.md`](./README.md#-version-history--changelog).
 
+## [1.3.75] — Auth Pass 3: Session Revocation on Password Change, Reset Link While Logged In
+
+### Added
+- **Password changes now revoke all existing sessions.** The `User` table
+  gained a `sessionVersion` counter (schema + migration + `database/schema.sql`
+  shipped together); every password change — reset link or profile change —
+  increments it. JWT sessions carry the version they were issued with; on the
+  next session read the jwt callback detects the mismatch, marks the token
+  revoked, the session callback returns an empty session, the middleware
+  refuses revoked tokens on `/admin` routes, and the storefront client forces
+  a clean sign-out. Until now a stolen session survived a password change.
+
+### Fixed
+- **The reset-password card now renders even when a session cookie exists**
+  — a logged-in user opening a reset link previously saw the dashboard with
+  the token silently ignored. After the reset, the version bump logs all
+  sessions (including the current one) out, as it should.
+
 ## [1.3.74] — Auth Pass 2: Password Recovery, Provider-Aware Google Button, Branded OAuth Errors
 
 ### Added
