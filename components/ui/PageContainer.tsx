@@ -10,6 +10,11 @@
 export const PAGE_CONTAINER =
   "max-w-7xl xl:max-w-[1440px] 2xl:max-w-[1520px] mx-auto px-4 md:px-8 xl:px-12 2xl:px-16";
 
+// Deliberately narrow container for conversion-focused pages (checkout):
+// fewer distractions and shorter line lengths measurably lift completion.
+// Uses the same gutter scale so the page still feels like the same store.
+export const FOCUSED_CONTAINER = "max-w-6xl mx-auto px-4 md:px-8";
+
 import type { ReactNode } from "react";
 
 interface PageBandProps {
