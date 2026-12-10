@@ -1319,7 +1319,19 @@
       "demoSigningIn": "Signing in...",
       "demoUnavailable": "Demo access is unavailable right now. Please try the manual login below.",
       "loginThrottled": "Too many login attempts for this account. Please try again in a few minutes.",
-      "accountSuspended": "Your account has been suspended by administration."
+      "accountSuspended": "Your account has been suspended by administration.",
+      "forgotLink": "Forgot password?",
+      "forgotTitle": "Reset Your Password",
+      "forgotIntro": "Enter the email linked to your private account and we will send you a reset link.",
+      "forgotSubmit": "Send Reset Link",
+      "forgotSent": "If an account exists for this email, a reset link has been sent. Please check your inbox — the link is valid for 30 minutes.",
+      "forgotFailed": "Could not send the reset email. Please try again.",
+      "resetTitle": "Choose a New Password",
+      "newPassword": "New Password",
+      "resetSubmit": "Update Password",
+      "resetSuccess": "Password updated successfully. You can now log in.",
+      "resetFailed": "Could not update the password. Please request a new link.",
+      "backToLogin": "Back to Login"
     },
     "dashboard": {
       "directory": "Private Member Directory",

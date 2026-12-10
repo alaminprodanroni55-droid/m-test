@@ -110,6 +110,12 @@ export const RegisterResponseSchema = z.object({
 });
 export type RegisterResponse = z.infer<typeof RegisterResponseSchema>;
 
+export const PasswordResetResponseSchema = z.object({
+  success: z.literal(true),
+  message: z.string(),
+});
+export type PasswordResetResponse = z.infer<typeof PasswordResetResponseSchema>;
+
 export const ReviewCreatedResponseSchema = z.object({
   id: z.string(),
   author: z.string(),
