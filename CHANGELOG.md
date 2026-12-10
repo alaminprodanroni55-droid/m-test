@@ -3,6 +3,25 @@
 All notable changes to MAISON are documented here. Per-version feature details
 also live in [`README.md`](./README.md#-version-history--changelog).
 
+## [1.3.72] — Category Audit Pass 3: Dead Metadata Removal, Unknown-Slug Recovery, Param Trimming
+
+### Fixed
+- **Removed dead metadata from the category route.** The route always
+  redirects, so its `generateMetadata` (title, description, canonical)
+  never reached any user or bot — and its canonical pointed at the decoded
+  slug (`t shirts`) instead of the actual redirect target (`T-Shirts`).
+  Canonical and social tags remain the responsibility of the `/shop`
+  destination the route redirects to.
+- **Unknown category slugs no longer dead-end on an empty shop page.** A
+  typo or retired slug (`/category/sneakerz`) previously redirected to
+  `/shop?category=sneakerz` and rendered "0 products". When the slug
+  matches no live category, the route now redirects to the unfiltered
+  shop, showing the full collection instead.
+- **Trimmed shop category filter parameters.** Hand-typed URLs with spaces
+  after commas (`/shop?category=Sneakers,%20Bags`) missed matches because
+  entries kept their whitespace; parameters are now trimmed and empties
+  dropped before filtering.
+
 ## [1.3.71] — Category Audit Pass 2: Canonical Category Resolution, Case-Insensitive Filters
 
 ### Fixed
