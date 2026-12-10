@@ -1,0 +1,71 @@
+// components/admin/translations/editorConfig.ts
+// Entity registry, editable languages, and field/banner label maps shared by
+// the translations editors.
+
+import type { TranslatableModel, LocalizedTranslations } from "@/lib/i18n-content";
+import {
+  CONTENT_LANGUAGES,
+  TRANSLATABLE_FIELDS
+} from "@/lib/i18n-content";
+import type { RichDetailBlock } from "@/types/ecommerce";
+const MODEL_ENTITIES: Array<{ model: TranslatableModel; key: string; label: string; fields: string[] }> = [
+  { model: "heroSlide", key: "heroSlide", label: "Hero Slides", fields: TRANSLATABLE_FIELDS.heroSlide },
+  { model: "blogPost", key: "blogPost", label: "Journal Posts", fields: TRANSLATABLE_FIELDS.blogPost },
+  { model: "product", key: "product", label: "Products", fields: TRANSLATABLE_FIELDS.product },
+  { model: "lookbook", key: "lookbook", label: "Maison Lookbook", fields: TRANSLATABLE_FIELDS.lookbook },
+  { model: "faq", key: "faq", label: "FAQ", fields: TRANSLATABLE_FIELDS.faq },
+  { model: "storeSetting", key: "storeSetting", label: "Store Sections", fields: TRANSLATABLE_FIELDS.storeSetting },
+];
+
+const EDITABLE_LANGUAGES = CONTENT_LANGUAGES.filter((l) => l !== "en");
+
+const FIELD_LABELS: Record<string, string> = {
+  title: "Title",
+  subtitle: "Subtitle",
+  ctaText: "Button Label",
+  excerpt: "Excerpt",
+  content: "Article Body",
+  details: "Details",
+  care: "Care Instructions",
+  richDetails: "Premium Specs Layout (Blocks)",
+  tabs: "Custom & Dynamic Tabs",
+  mamTitle: "Look Title (Complete the Look)",
+  mamQuote: "Designer Note / Quote",
+  customTrustBadges: "Product-Specific Trust Badges",
+  passport: "Digital Passport & Blockchain Provenance",
+  footerBrandDesc: "Footer Brand Bio Description",
+  footerCopyrightText: "Bottom Copyright Tagline Text",
+  footerNavConfig: "Navigation Link Columns",
+  headerNavConfig: "Header & Mobile Navigation",
+  trustBadgesConfig: "Universal Store Trust Badges",
+  craftsmanshipTitle: "Video Banner Title",
+  craftsmanshipSubtitle: "Video Banner Subtitle",
+  craftsmanshipCtaText: "Video Banner Button Text",
+  designerNote: "Designer Note / Quote",
+  description: "Description",
+  question: "Question",
+  answer: "Answer",
+};
+
+const BLOCK_TYPE_LABELS: Record<RichDetailBlock["type"], string> = {
+  title: "Section Title",
+  paragraph: "Paragraph",
+  bullet: "Bullet List",
+  warning: "Quote",
+  image: "Image (shared media)",
+  video: "Video (shared media)",
+};
+
+function toEntries(raw: LocalizedTranslations | string | null | undefined) {
+  if (!raw) return null;
+  if (typeof raw === "string") {
+    try {
+      return JSON.parse(raw) as LocalizedTranslations;
+    } catch {
+      return null;
+    }
+  }
+  return raw;
+}
+
+export { EDITABLE_LANGUAGES, MODEL_ENTITIES, FIELD_LABELS, BLOCK_TYPE_LABELS, toEntries };

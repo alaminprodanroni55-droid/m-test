@@ -1,0 +1,107 @@
+// app/page.tsx
+// Server component serving as the primary controller for the storefront homepage.
+// Fetches cached catalog data, branding settings, hero banners, and press partners in parallel.
+// Implements resilient fallback handling to prevent 500 crashes during database latency or unconfigured environments.
+
+export const dynamic = "force-dynamic";
+
+import type { Metadata } from "next";
+import HomeClient from "./HomeClient";
+import { getCachedProducts, getCachedStoreSettings, getCachedLookbooks } from "@/lib/cachedData";
+import { prisma } from "@/lib/prisma";
+import { DEFAULT_HOMEPAGE_SECTIONS } from "@/lib/constants";
+import { PRODUCTS_DATA } from "@/lib/data";
+import { DEMO_HERO_SLIDES, DEMO_PRESS_LOGOS, DEMO_LOOKBOOK } from "@/lib/demoData";
+import type { LookbookItem } from "@/components/Lookbook";
+import type { AdminHeroSlide, AdminHomeSection } from "@/types/admin";
+import type { Product, StoreSettings } from "@/types/ecommerce";
+import type { PressLogoItem } from "@/components/PressLogosSection";
+
+// Dynamic metadata generator with safe database fallback handling.
+export async function generateMetadata(): Promise<Metadata> {
+  let brandName = "Atelier";
+
+  try {
+    const settings = await getCachedStoreSettings();
+    if (settings?.storeName) {
+      brandName = settings.storeName;
+    }
+  } catch (_error) {
+    // Fail gracefully to the default brand identity if the database query encounters an issue.
+  }
+
+  return {
+    title: `Curated Selection | ${brandName} Premium`,
+    description: `Discover ${brandName}'s curated luxury collection — exclusive drops, premium materials, worldwide delivery.`,
+  };
+}
+
+export default async function HomePage() {
+  // Pre-seed state with static fallback data to guarantee 100% uptime on fresh deployments.
+  let products: Product[] = PRODUCTS_DATA;
+  let dbSetting: StoreSettings | null = null;
+  let dbSlides: AdminHeroSlide[] = DEMO_HERO_SLIDES as unknown as AdminHeroSlide[];
+  let dbPress: PressLogoItem[] = DEMO_PRESS_LOGOS as unknown as PressLogoItem[];
+  let dbLooks: LookbookItem[] = DEMO_LOOKBOOK as unknown as LookbookItem[];
+
+  try {
+    // Execute all asynchronous data queries concurrently for optimal Time-To-First-Byte (TTFB).
+    const [fetchedProducts, setting, slides, press, lookbooks] = await Promise.all([
+      getCachedProducts(),
+      getCachedStoreSettings(),
+      prisma.heroSlide.findMany({ orderBy: { order: "asc" } }),
+      prisma.pressLogo.findMany({ orderBy: { order: "asc" } }),
+      getCachedLookbooks(),
+    ]);
+
+    if (fetchedProducts && fetchedProducts.length > 0) {
+      products = fetchedProducts;
+    }
+    if (setting) {
+      dbSetting = setting as unknown as StoreSettings;
+    }
+    if (slides && slides.length > 0) {
+      dbSlides = slides as unknown as AdminHeroSlide[];
+    }
+    if (press && press.length > 0) {
+      dbPress = press as unknown as PressLogoItem[];
+    }
+    if (lookbooks && lookbooks.length > 0) {
+      dbLooks = lookbooks;
+    }
+  } catch (_error) {
+    // Log a non-blocking diagnostic message in the console without crashing the client interface.
+    console.warn(
+      "[Maison Production Notice] Database unreachable or environment credentials unconfigured. Serving demo fallback assets."
+    );
+  }
+
+  // Resolve section layout hierarchy from database preferences or fall back to the default sequence.
+  let layoutOrder: AdminHomeSection[] = DEFAULT_HOMEPAGE_SECTIONS;
+  if (dbSetting && dbSetting.homepageLayout) {
+    try {
+      layoutOrder =
+        typeof dbSetting.homepageLayout === "string"
+          ? JSON.parse(dbSetting.homepageLayout)
+          : (dbSetting.homepageLayout as unknown as AdminHomeSection[]);
+    } catch (_parseError) {
+      layoutOrder = DEFAULT_HOMEPAGE_SECTIONS;
+    }
+  }
+
+  // Cleanly serialize store settings to prevent Next.js client-side hydration discrepancies.
+  const initialStoreSettings = dbSetting
+    ? (JSON.parse(JSON.stringify(dbSetting)) as StoreSettings)
+    : null;
+
+  return (
+    <HomeClient
+      initialLayout={layoutOrder}
+      initialHeroSlides={dbSlides}
+      initialProducts={products}
+      initialStoreSettings={initialStoreSettings}
+      initialPressLogos={dbPress}
+      initialLooks={dbLooks}
+    />
+  );
+}

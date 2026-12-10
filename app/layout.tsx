@@ -1,0 +1,223 @@
+import type { ThemeSettings } from "@/types/theme";
+// app/layout.tsx
+//
+// Root layout. Sets up the HTML shell, loads the brand fonts, and injects
+// server-rendered CSS variables so the theme is applied on the first paint
+// (avoids a flash of unstyled content before client hydration). Store
+// branding is resolved from the DB so the same build can run under any
+// white-label domain.
+
+export const dynamic = "force-dynamic";
+export const revalidate = 0;
+
+import type { Metadata, Viewport } from "next";
+import { Inter, Playfair_Display } from "next/font/google";
+import "@/styles/globals.css";
+import { Providers } from "./providers";
+import { ClientLayoutWrapper } from "./ClientLayoutWrapper";
+import { prisma } from "@/lib/prisma";
+import { maskConfigForResponse } from "@/lib/secure-settings";
+import { cookies } from "next/headers";
+
+const inter = Inter({
+  subsets: ["latin"],
+  variable: "--font-sans",
+  display: "swap",
+});
+
+const playfair = Playfair_Display({
+  subsets: ["latin"],
+  variable: "--font-serif",
+  display: "swap",
+});
+
+const siteUrl = process.env.NEXTAUTH_URL
+  ? process.env.NEXTAUTH_URL.replace(/\/$/, "")
+  : "https://your-domain.vercel.app";
+
+// Store name and description come from the DB so custom deployments
+// aren't stuck with a hardcoded brand.
+export async function generateMetadata(): Promise<Metadata> {
+  let storeName = "Atelier";
+  let storeDescription = "Curated luxury collection, bespoke tailoring, and worldwide delivery.";
+
+  try {
+    const dbSettings = await prisma.storeSetting.findUnique({
+      where: { id: "store-config-default" },
+    });
+    if (dbSettings?.storeName) {
+      storeName = dbSettings.storeName;
+    }
+    if (dbSettings?.footerBrandDesc) {
+      storeDescription = dbSettings.footerBrandDesc;
+    }
+  } catch (error) {
+    console.warn("Failed to load store metadata from database:", error);
+  }
+
+  return {
+    metadataBase: new URL(siteUrl),
+    title: {
+      default: `${storeName} — Curated Luxury & Heritage`,
+      template: `%s | ${storeName}`,
+    },
+    description: storeDescription,
+  };
+}
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  maximumScale: 1,
+  themeColor: "#C5A880",
+};
+
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  // Read the persisted language cookie so the correct locale (and RTL
+  // direction) is set on the very first server render.
+  const cookieStore = await cookies();
+  const rawLang = cookieStore.get("maison_language")?.value;
+
+  // Fall back to the admin-configured default language when the visitor has
+  // not chosen one yet. The DB read happens inside the settings fetch below,
+  // so this pre-pass only resolves the cookie-independent default.
+  let configuredDefaultLanguage: "en" | "bn" | "ar" | null = null;
+  try {
+    const langSettings = await prisma.storeSetting.findUnique({
+      where: { id: "store-config-default" },
+      select: { languageConfig: true },
+    });
+    const langConfig = langSettings?.languageConfig as { defaultLanguage?: string } | null;
+    if (langConfig?.defaultLanguage === "bn" || langConfig?.defaultLanguage === "ar" || langConfig?.defaultLanguage === "en") {
+      configuredDefaultLanguage = langConfig.defaultLanguage;
+    }
+  } catch {
+    // Non-fatal: keep the hardcoded default.
+  }
+
+  const initialLanguage = (
+    rawLang === "bn" || rawLang === "ar"
+      ? rawLang
+      : rawLang === "en"
+        ? "en"
+        : configuredDefaultLanguage || "en"
+  ) as "en" | "bn" | "ar";
+  const initialDir = initialLanguage === "ar" ? "rtl" : "ltr";
+
+  let initialStoreSettings = null;
+  let initialTheme: ThemeSettings | null = null;
+
+  try {
+    const dbSettings = await prisma.storeSetting.findUnique({
+      where: { id: "store-config-default" },
+    });
+    if (dbSettings) {
+      // Round-trip through JSON to strip Prisma Date/Decimal wrappers —
+      // they don't serialize cleanly through Server Components.
+      initialStoreSettings = JSON.parse(JSON.stringify(dbSettings));
+      // Mask admin-managed secrets before anything reaches the client tree.
+      initialStoreSettings.emailConfig = maskConfigForResponse(initialStoreSettings.emailConfig);
+      initialStoreSettings.paymentConfig = maskConfigForResponse(initialStoreSettings.paymentConfig);
+      initialStoreSettings.telegramConfig = maskConfigForResponse(initialStoreSettings.telegramConfig);
+      if (dbSettings.themeSettings) {
+        initialTheme =
+          typeof dbSettings.themeSettings === "string"
+            ? JSON.parse(dbSettings.themeSettings)
+            : dbSettings.themeSettings;
+      }
+    }
+  } catch (e) {
+    console.error("Failed to pre-fetch store settings on server:", e);
+  }
+
+  // Fall back to the default brand palette when the DB has no theme set.
+  const primaryColor = initialTheme?.primaryColor || "#C5A880";
+  const secondaryColor = initialTheme?.secondaryColor || "#1F2937";
+  const accentColor = initialTheme?.accentColor || "#111111";
+
+  // Expose Supabase creds to the browser at runtime. Fall back to empty
+  // strings so a missing env var doesn't throw during the layout render.
+  const runtimeSupabaseUrl =
+    process.env.SUPABASE_URL ||
+    process.env.NEXT_PUBLIC_SUPABASE_URL ||
+    "";
+
+  const runtimeSupabaseAnonKey =
+    process.env.SUPABASE_ANON_KEY ||
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
+    "";
+
+  return (
+    <html
+      lang={initialLanguage}
+      dir={initialDir}
+      suppressHydrationWarning
+      className={`${inter.variable} ${playfair.variable}`}
+    >
+      <head>
+        <script
+          id="runtime-env-guard"
+
+          dangerouslySetInnerHTML={{
+            __html: `
+              window.__ENV = {
+                SUPABASE_URL: ${JSON.stringify(runtimeSupabaseUrl)},
+                SUPABASE_ANON_KEY: ${JSON.stringify(runtimeSupabaseAnonKey)}
+              };
+            `,
+          }}
+        />
+
+        {/* Server-rendered theme so the correct palette paints before the
+            client bundle loads. */}
+        <style
+          id="server-theme-variables"
+
+          dangerouslySetInnerHTML={{
+            __html: `
+              :root {
+                --primary-color: ${primaryColor} !important;
+                --gold: ${primaryColor} !important;
+                --secondary-color: ${secondaryColor} !important;
+                --accent-color: ${accentColor} !important;
+              }
+              .dark {
+                --primary-color: ${primaryColor} !important;
+                --gold: ${primaryColor} !important;
+              }
+            `,
+          }}
+        />
+
+        {/* Re-applies any locally saved theme before hydration. Kept inline
+            and synchronous so it runs before the body paints. */}
+        <script
+
+          dangerouslySetInnerHTML={{
+            __html: `
+              try {
+                var saved = localStorage.getItem("store_theme_settings") || localStorage.getItem("maison_theme_settings");
+                if (saved) {
+                  var parsed = JSON.parse(saved);
+                  if (parsed && parsed.primaryColor) {
+                    document.documentElement.style.setProperty("--primary-color", parsed.primaryColor, "important");
+                    document.documentElement.style.setProperty("--gold", parsed.primaryColor, "important");
+                  }
+                }
+              } catch(e) {}
+            `,
+          }}
+        />
+      </head>
+      <body className="font-sans antialiased">
+        <Providers 
+          initialStoreSettings={initialStoreSettings} 
+          initialTheme={initialTheme}
+          initialLanguage={initialLanguage}
+        >
+          <ClientLayoutWrapper>{children}</ClientLayoutWrapper>
+        </Providers>
+      </body>
+    </html>
+  );
+}

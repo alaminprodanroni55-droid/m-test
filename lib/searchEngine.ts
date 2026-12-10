@@ -1,0 +1,124 @@
+// lib/searchEngine.ts
+// Provides a scalable product search engine with filtering, sorting,
+// and pagination capabilities. Supports searching by title, category,
+// SKU, and details, with price range, rating, and category filters.
+
+import { prisma } from "@/lib/prisma";
+import { parseProductsArray } from "@/lib/productSerializer";
+import type { Product } from "@/types/ecommerce";
+import type { Prisma } from "@prisma/client";
+
+export interface SearchQueryParams {
+  query?: string;
+  categories?: string[];
+  minPrice?: number;
+  maxPrice?: number;
+  minRating?: number;
+  sortBy?: "featured" | "price-asc" | "price-desc" | "rating" | "alphabetical" | "newest";
+  page?: number;
+  limit?: number;
+}
+
+export interface SearchResult {
+  products: Product[];
+  pagination: {
+    totalItems: number;
+    totalPages: number;
+    currentPage: number;
+    limit: number;
+    hasMore: boolean;
+  };
+}
+
+export async function executeScalableSearch(params: SearchQueryParams): Promise<SearchResult> {
+  const page = Math.max(1, params.page || 1);
+  const limit = Math.min(50, Math.max(1, params.limit || 12));
+  const skip = (page - 1) * limit;
+
+  const whereConditions: Prisma.ProductWhereInput[] = [];
+
+  // Text search across multiple product fields.
+  if (params.query && params.query.trim()) {
+    const cleanQuery = params.query.trim();
+    whereConditions.push({
+      OR: [
+        { title: { contains: cleanQuery, mode: "insensitive" } },
+        { category: { contains: cleanQuery, mode: "insensitive" } },
+        { sku: { contains: cleanQuery, mode: "insensitive" } },
+        { details: { contains: cleanQuery, mode: "insensitive" } },
+      ],
+    });
+  }
+
+  // Category filter (supports multiple categories).
+  if (params.categories && params.categories.length > 0) {
+    whereConditions.push({
+      category: { in: params.categories },
+    });
+  }
+
+  // Price range filter.
+  if (params.minPrice !== undefined || params.maxPrice !== undefined) {
+    whereConditions.push({
+      price: {
+        gte: params.minPrice ?? 0,
+        lte: params.maxPrice ?? 999999,
+      },
+    });
+  }
+
+  // Minimum rating filter.
+  if (params.minRating) {
+    whereConditions.push({
+      rating: { gte: params.minRating },
+    });
+  }
+
+  const where: Prisma.ProductWhereInput = whereConditions.length > 0 ? { AND: whereConditions } : {};
+
+  // Determines the sort order based on the provided sort parameter.
+  let orderBy: Prisma.ProductOrderByWithRelationInput = { id: "desc" };
+  switch (params.sortBy) {
+    case "price-asc":
+      orderBy = { price: "asc" };
+      break;
+    case "price-desc":
+      orderBy = { price: "desc" };
+      break;
+    case "rating":
+      orderBy = { rating: "desc" };
+      break;
+    case "alphabetical":
+      orderBy = { title: "asc" };
+      break;
+    case "newest":
+      orderBy = { createdAt: "desc" };
+      break;
+    default:
+      orderBy = { id: "desc" };
+  }
+
+  // Execute the search query and count the total matching items in parallel.
+  const [rawProducts, totalItems] = await Promise.all([
+    prisma.product.findMany({
+      where,
+      orderBy,
+      skip,
+      take: limit,
+    }),
+    prisma.product.count({ where }),
+  ]);
+
+  const totalPages = Math.ceil(totalItems / limit);
+
+  return {
+    products: parseProductsArray(rawProducts),
+    pagination: {
+      totalItems,
+      totalPages,
+      currentPage: page,
+      limit,
+      hasMore: page < totalPages,
+    },
+  };
+}

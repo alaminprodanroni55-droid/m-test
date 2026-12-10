@@ -1,0 +1,445 @@
+// context/ProductsContext.tsx
+// Provides a centralized data store for products, size charts, shipping zones,
+// coupons, and store settings. It initializes from server props when available,
+// falls back to localStorage cache, and syncs with live API endpoints.
+// All CRUD operations are optimistically updated locally and then persisted.
+
+"use client";
+
+import type { ReactNode } from "react";
+import { createContext, useContext, useState, useEffect, useCallback, useMemo } from "react";
+import type { Product, SizeChartTemplate, StoreSettings, ShippingZone } from "@/types/ecommerce";
+import { PRODUCTS_DATA } from "@/lib/data";
+import { DEMO_SHIPPING_ZONES, DEMO_CRAFTSMANSHIP } from "@/lib/demoData";
+
+export type { ShippingZone, StoreSettings } from "@/types/ecommerce";
+
+export interface Coupon {
+  id: string;
+  code: string;
+  discountType: "percentage" | "flat";
+  value: number;
+  minSubtotal: number;
+}
+
+interface ProductsContextType {
+  products: Product[];
+  addProduct: (newProduct: Omit<Product, "id" | "rating" | "reviewsCount">) => Promise<{ success: boolean; error?: string }>;
+  updateProduct: (id: number, updatedProduct: Partial<Product>) => void;
+  updateProductPrice: (id: number, adjustment: number) => void;
+  deleteProduct: (id: number) => void;
+
+  sizeCharts: SizeChartTemplate[];
+  addSizeChart: (newChart: Omit<SizeChartTemplate, "id">) => void;
+  updateSizeChart: (id: string, updatedChart: Partial<SizeChartTemplate>) => void;
+  deleteSizeChart: (id: string) => void;
+
+  shippingZones: ShippingZone[];
+  addShippingZone: (zone: Omit<ShippingZone, "id">) => void;
+  updateShippingZone: (id: string, updatedZone: Partial<ShippingZone>) => void;
+  deleteShippingZone: (id: string) => void;
+
+  coupons: Coupon[];
+  addCoupon: (coupon: Omit<Coupon, "id">) => Promise<boolean>;
+  updateCoupon: (id: string, updatedCoupon: Partial<Coupon>) => Promise<boolean>;
+  deleteCoupon: (id: string) => void;
+
+  storeSettings: StoreSettings;
+}
+
+const ProductsContext = createContext<ProductsContextType | undefined>(undefined);
+
+// Default store settings with an initial navigation configuration.
+const DEFAULT_STORE_SETTINGS: StoreSettings = {
+  storeName: "Maison",
+  storeLogoUrl: "",
+  storeLogoDarkUrl: "",
+  headerNavConfig: JSON.stringify([
+    { label: "Our Story", href: "/about", openInNewTab: false },
+    { label: "Journal", href: "/blog", openInNewTab: false },
+    { label: "Contact Us", href: "/contact", openInNewTab: false },
+    { label: "FAQs & Care", href: "/faq", openInNewTab: false },
+  ]),
+  supportEmail: "hello@maison.com",
+  contactPhone: "+1 (555) 019-2834",
+  storeAddress: "123 Luxury Ave, New York, NY 10001",
+  currencySymbol: "$",
+  facebookUrl: "https://facebook.com",
+  instagramUrl: "https://instagram.com",
+  twitterUrl: "https://twitter.com",
+  footerBrandDesc: "Established on the philosophy of patience and precision. Crafting timeless heritage goods intended to last generations.",
+  footerCopyrightText: "reserves. All rights protected.",
+  bankName: "Maison Commercial Bank PLC",
+  bankAccName: "Maison Luxury Holdings Ltd",
+  bankAccNumber: "XXXX-XXXX-XXXX-0000",
+  bankRoutingSwift: "SWIFTXXXX (Routing: 000000000)",
+  bankInstructions: "Please initiate wire transfer to the account above and upload the deposit slip below.",
+  craftsmanshipVideoSrc: DEMO_CRAFTSMANSHIP.videoSrc,
+  craftsmanshipPosterSrc: DEMO_CRAFTSMANSHIP.posterSrc,
+  craftsmanshipTitle: DEMO_CRAFTSMANSHIP.title,
+  craftsmanshipSubtitle: DEMO_CRAFTSMANSHIP.subtitle,
+  craftsmanshipCtaText: DEMO_CRAFTSMANSHIP.ctaText,
+  craftsmanshipCtaLink: DEMO_CRAFTSMANSHIP.ctaLink,
+};
+
+interface ProductsProviderProps {
+  children: ReactNode;
+  initialStoreSettings?: StoreSettings | null;
+}
+
+export function ProductsProvider({ children, initialStoreSettings }: ProductsProviderProps) {
+  const [products, setProducts] = useState<Product[]>([]);
+  const [sizeCharts, setSizeCharts] = useState<SizeChartTemplate[]>([]);
+  const [shippingZones, setShippingZones] = useState<ShippingZone[]>(DEMO_SHIPPING_ZONES);
+  const [coupons, setCoupons] = useState<Coupon[]>([]);
+
+  // Instantly initializes store settings from props, cache, or defaults.
+  const [storeSettings, setStoreSettings] = useState<StoreSettings>(() => {
+    if (initialStoreSettings && initialStoreSettings.storeName) {
+      return initialStoreSettings;
+    }
+    if (typeof window !== "undefined") {
+      const cached = localStorage.getItem("maison_cached_settings");
+      if (cached) {
+        try {
+          const parsed = JSON.parse(cached);
+          if (parsed && parsed.storeName) return parsed;
+        } catch (_e) {}
+      }
+    }
+    return DEFAULT_STORE_SETTINGS;
+  });
+
+  // Syncs store settings when initial props change and caches them.
+  useEffect(() => {
+    if (initialStoreSettings && initialStoreSettings.storeName) {
+      setStoreSettings(initialStoreSettings);
+      if (typeof window !== "undefined") {
+        localStorage.setItem("maison_cached_settings", JSON.stringify(initialStoreSettings));
+      }
+    }
+  }, [initialStoreSettings]);
+
+  // Fetches live data from the API on mount (products, settings, zones, coupons, charts).
+  useEffect(() => {
+    const fetchLiveProducts = async () => {
+      try {
+        const response = await fetch("/api/products");
+        if (response.ok) {
+          const data = await response.json();
+          setProducts(data);
+        } else {
+          setProducts(PRODUCTS_DATA);
+        }
+      } catch (_e) {
+        setProducts(PRODUCTS_DATA);
+      }
+    };
+
+    const fetchLiveSettings = async () => {
+      try {
+        const response = await fetch("/api/settings");
+        if (response.ok) {
+          const data = await response.json();
+          if (data && data.storeName) {
+            setStoreSettings(data);
+            if (typeof window !== "undefined") {
+              localStorage.setItem("maison_cached_settings", JSON.stringify(data));
+            }
+          }
+        }
+      } catch (e) {
+        console.error(e);
+      }
+    };
+
+    const fetchLiveShippingZones = async () => {
+     try {
+      const response = await fetch("/api/shipping-zones");
+      if (response.ok) {
+        const data = await response.json();
+      if (Array.isArray(data) && data.length > 0) {
+        setShippingZones(data);
+      } else {
+        setShippingZones(DEMO_SHIPPING_ZONES);
+        }
+      } else {
+      setShippingZones(DEMO_SHIPPING_ZONES);
+        }
+      } catch (_e) {
+    setShippingZones(DEMO_SHIPPING_ZONES);
+      }
+    };
+
+    const fetchLiveCoupons = async () => {
+      try {
+        const response = await fetch("/api/coupons");
+        if (response.ok) {
+          const data = await response.json();
+          setCoupons(data);
+        }
+      } catch (e) {
+        console.error(e);
+      }
+    };
+
+    const fetchLiveSizeCharts = async () => {
+      try {
+        const response = await fetch("/api/size-charts");
+        if (response.ok) {
+          const data = await response.json();
+          setSizeCharts(data);
+        }
+      } catch (e) {
+        console.error(e);
+      }
+    };
+
+    void fetchLiveSettings();
+    void fetchLiveProducts();
+    void fetchLiveShippingZones();
+    void fetchLiveCoupons();
+    void fetchLiveSizeCharts();
+  }, []);
+
+  // Product CRUD operations with optimistic local updates and API calls.
+  const addProduct = useCallback(async (newProduct: Omit<Product, "id" | "rating" | "reviewsCount">): Promise<{ success: boolean; error?: string }> => {
+    try {
+      const response = await fetch("/api/products", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(newProduct),
+      });
+
+      const data = await response.json();
+
+      if (response.ok) {
+        setProducts((prev) => [data, ...prev]);
+        return { success: true };
+      } else {
+        return { success: false, error: data.error || "Failed to create product." };
+      }
+    } catch (e) {
+      console.error("Add product network error:", e);
+      return { success: false, error: (e instanceof Error ? e.message : "") || "Connection error." };
+    }
+  }, []);
+
+  const updateProductPrice = useCallback(async (id: number, adjustment: number) => {
+    const target = products.find((p) => p.id === id);
+    if (!target) return;
+    const newPrice = Math.max(10, target.price + adjustment);
+
+    setProducts((prev) => prev.map((p) => (p.id === id ? { ...p, price: newPrice } : p)));
+
+    try {
+      await fetch("/api/products", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id, price: newPrice }),
+      });
+    } catch (e) {
+      console.error("Failed to update product price in DB:", e);
+    }
+  }, [products]);
+
+  const updateProduct = useCallback(async (id: number, updatedProduct: Partial<Product>) => {
+    setProducts((prev) => prev.map((p) => (p.id === id ? { ...p, ...updatedProduct } : p)));
+
+    try {
+      const res = await fetch("/api/products", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id, ...updatedProduct }),
+      });
+
+      if (res.ok) {
+        const data = await res.json();
+        setProducts((prev) => prev.map((p) => (p.id === id ? { ...p, ...data } : p)));
+      }
+    } catch (e) {
+      console.error("Failed to update product in DB:", e);
+    }
+  }, []);
+
+  const deleteProduct = useCallback(async (id: number) => {
+    setProducts((prev) => prev.filter((p) => p.id !== id));
+
+    try {
+      await fetch(`/api/products?id=${id}`, { method: "DELETE" });
+    } catch (e) {
+      console.error("Failed to delete product from DB:", e);
+    }
+  }, []);
+
+  // Size chart CRUD operations.
+  const addSizeChart = useCallback(async (newChart: Omit<SizeChartTemplate, "id">) => {
+    try {
+      const response = await fetch("/api/size-charts", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(newChart),
+      });
+      if (response.ok) {
+        const data = await response.json();
+        setSizeCharts((prev) => [...prev, data]);
+      }
+    } catch (e) {
+      console.error(e);
+    }
+  }, []);
+
+  const updateSizeChart = useCallback(async (id: string, updatedChart: Partial<SizeChartTemplate>) => {
+    try {
+      const response = await fetch("/api/size-charts", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id, ...updatedChart }),
+      });
+      if (response.ok) {
+        const data = await response.json();
+        setSizeCharts((prev) => prev.map((c) => (c.id === id ? data : c)));
+      }
+    } catch (e) {
+      console.error("Failed to update size chart:", e);
+    }
+  }, []);
+
+  const deleteSizeChart = useCallback(async (id: string) => {
+    try {
+      const response = await fetch(`/api/size-charts?id=${id}`, { method: "DELETE" });
+      if (response.ok) {
+        setSizeCharts((prev) => prev.filter((chart) => chart.id !== id));
+      }
+    } catch (e) {
+      console.error(e);
+    }
+  }, []);
+
+  // Shipping zone CRUD operations.
+  const addShippingZone = useCallback(async (zone: Omit<ShippingZone, "id">) => {
+    try {
+      const response = await fetch("/api/shipping-zones", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(zone),
+      });
+      if (response.ok) {
+        const data = await response.json();
+        setShippingZones((prev) => [...prev, data]);
+      }
+    } catch (e) {
+      console.error(e);
+    }
+  }, []);
+
+  const updateShippingZone = useCallback(async (id: string, updatedZone: Partial<ShippingZone>) => {
+    try {
+      const response = await fetch("/api/shipping-zones", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id, ...updatedZone }),
+      });
+      if (response.ok) {
+        const data = await response.json();
+        setShippingZones((prev) => prev.map((z) => (z.id === id ? data : z)));
+      }
+    } catch (e) {
+      console.error(e);
+    }
+  }, []);
+
+  const deleteShippingZone = useCallback(async (id: string) => {
+    if (id === "zone-default") return;
+    try {
+      const response = await fetch(`/api/shipping-zones?id=${id}`, { method: "DELETE" });
+      if (response.ok) {
+        setShippingZones((prev) => prev.filter((z) => z.id !== id));
+      }
+    } catch (e) {
+      console.error(e);
+    }
+  }, []);
+
+  // Coupon CRUD operations.
+  const addCoupon = useCallback(async (coupon: Omit<Coupon, "id">): Promise<boolean> => {
+    try {
+      const response = await fetch("/api/coupons", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(coupon),
+      });
+      if (response.ok) {
+        const data = await response.json();
+        setCoupons((prev) => [data, ...prev]);
+        return true;
+      }
+      return false;
+    } catch (e) {
+      console.error(e);
+      return false;
+    }
+  }, []);
+
+  const updateCoupon = useCallback(async (id: string, updatedCoupon: Partial<Coupon>): Promise<boolean> => {
+    try {
+      const response = await fetch("/api/coupons", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id, ...updatedCoupon }),
+      });
+      if (response.ok) {
+        const data = await response.json();
+        setCoupons((prev) => prev.map((c) => (c.id === id ? data : c)));
+        return true;
+      }
+      return false;
+    } catch (e) {
+      console.error(e);
+      return false;
+    }
+  }, []);
+
+  const deleteCoupon = useCallback(async (id: string) => {
+    try {
+      const response = await fetch(`/api/coupons?id=${id}`, { method: "DELETE" });
+      if (response.ok) {
+        setCoupons((prev) => prev.filter((c) => c.id !== id));
+      }
+    } catch (e) {
+      console.error(e);
+    }
+  }, []);
+
+  const productsValue = useMemo(
+    () => ({
+      products, addProduct, updateProduct, updateProductPrice, deleteProduct,
+      sizeCharts, addSizeChart, updateSizeChart, deleteSizeChart,
+      shippingZones, addShippingZone, updateShippingZone, deleteShippingZone,
+      coupons, addCoupon, updateCoupon, deleteCoupon,
+      storeSettings
+    }),
+    [products, sizeCharts, shippingZones, coupons, storeSettings, addProduct, updateProduct, updateProductPrice, deleteProduct, addSizeChart, updateSizeChart, deleteSizeChart, addShippingZone, updateShippingZone, deleteShippingZone, addCoupon, updateCoupon, deleteCoupon]
+  );
+
+  return (
+    <ProductsContext.Provider value={productsValue}>
+      {children}
+    </ProductsContext.Provider>
+  );
+}
+
+export function useProducts() {
+  const context = useContext(ProductsContext);
+  if (!context) {
+    throw new Error("useProducts must be used within a ProductsProvider");
+  }
+  return context;
+}
+
+// Non-throwing variant for providers that must work both inside and outside
+// a ProductsProvider (e.g. LanguageProvider in isolated test mounts).
+// Returns null when no provider is mounted.
+export function useOptionalStoreSettings() {
+  return useContext(ProductsContext)?.storeSettings ?? null;
+}

@@ -1,0 +1,71 @@
+name: DB integrity check
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "prisma/**"
+      - "database/**"
+      - ".github/workflows/db-check.yml"
+  pull_request:
+    paths:
+      - "prisma/**"
+      - "database/**"
+      - ".github/workflows/db-check.yml"
+
+jobs:
+  migrations-and-schema:
+    runs-on: ubuntu-latest
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/maison_migrate?schema=public
+      DIRECT_URL: postgresql://postgres:postgres@localhost:5432/maison_migrate?schema=public
+      SCHEMA_CHECK_URL: postgresql://postgres:postgres@localhost:5432/maison_schema_check?schema=public
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: maison_migrate
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Validate Prisma schema
+        run: npx prisma validate
+
+      - name: Apply migrations to an empty database
+        run: npx prisma migrate deploy
+
+      - name: Apply database/schema.sql to a second empty database
+        run: |
+          PGPASSWORD=postgres psql -h localhost -U postgres -c "CREATE DATABASE maison_schema_check;"
+          PGPASSWORD=postgres psql -h localhost -U postgres -c "CREATE DATABASE maison_shadow;"
+          PGPASSWORD=postgres psql -v ON_ERROR_STOP=1 -h localhost -U postgres -d maison_schema_check -f database/schema.sql
+
+      - name: Check schema.sql matches prisma migrations (no drift)
+        run: |
+          npx prisma migrate diff \
+            --from-url "$SCHEMA_CHECK_URL" \
+            --to-migrations prisma/migrations \
+            --shadow-database-url postgresql://postgres:postgres@localhost:5432/maison_shadow?schema=public \
+            --exit-code > /tmp/diff.sql || true
+          if grep -qE '^\s*(ALTER|CREATE|DROP)' /tmp/diff.sql; then
+            echo "::error::database/schema.sql has drifted from prisma/migrations"
+            cat /tmp/diff.sql
+            exit 1
+          fi

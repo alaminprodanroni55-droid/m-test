@@ -1,0 +1,180 @@
+"use client";
+
+// app/wishlist/WishlistClient.tsx
+// This client component renders the user's saved wishlist page. It provides
+// bulk operations such as moving all items to the shopping cart, sharing the
+// wishlist via social share or link copying, and clearing the entire wishlist
+// with a confirmation dialog. The component integrates with the cart and
+// feedback contexts to provide a seamless user experience.
+
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import { Heart, ArrowLeft, ShoppingBag, Trash2, Sparkles, Share2 } from "lucide-react";
+import { useCart } from "@/context/CartContext";
+import { useFeedback } from "@/context/FeedbackContext";
+import { useProducts } from "@/context/ProductsContext";
+import { useTranslation } from "@/context/LanguageContext";
+import { ProductCard } from "@/components/ProductCard";
+import type { Product } from "@/types/ecommerce";
+
+export default function WishlistClient() {
+  const { wishlist, toggleWishlist, addToCart, setCartOpen } = useCart();
+  const { showToast, showConfirm } = useFeedback();
+  const { storeSettings } = useProducts();
+  const { t } = useTranslation();
+
+  const brandName = storeSettings?.storeName || "Maison";
+  const [mounted, setMounted] = useState(false);
+
+  // Provides subtle haptic feedback on supported mobile devices.
+  const triggerHaptic = () => {
+    if (typeof window !== "undefined" && "vibrate" in navigator) {
+      try { navigator.vibrate(15); } catch (_e) {}
+    }
+  };
+
+  useEffect(() => setMounted(true), []);
+
+  // Bulk add all wishlist items to the shopping cart.
+  const handleMoveAllToBag = () => {
+    if (wishlist.length === 0) return;
+    triggerHaptic();
+
+    wishlist.forEach((product) => {
+      const variant = product.variants?.[0] || { color: "Default", image: product.image };
+      const defaultSize = product.sizes && product.sizes.length > 0 ? product.sizes[0] : "Standard";
+      addToCart(product, variant, defaultSize, false);
+    });
+
+    setCartOpen(true);
+    showToast(t("wishlist.movedToBag", "All {count} saved masterpieces moved to your shopping bag!").replace("{count}", String(wishlist.length)), "success");
+  };
+
+  // Share the wishlist via native share API or copy a curated link to clipboard.
+  const handleShareWishlist = async () => {
+    if (wishlist.length === 0) return;
+    triggerHaptic();
+
+    const _wishProductIds = wishlist.map((p) => p.id).join(",");
+    const shareUrl = `${window.location.origin}/shop?search=${encodeURIComponent(wishlist[0].title)}`;
+
+    if (typeof window !== "undefined" && navigator.share) {
+      navigator
+        .share({
+          title: t("wishlist.shareTitle", "My {store} Curated Wishlist").replace("{store}", brandName),
+          text: t("wishlist.shareText", "Check out my curated luxury wishlist collection on {store}!").replace("{store}", brandName),
+          url: shareUrl,
+        })
+        .catch(() => {});
+    } else if (typeof window !== "undefined") {
+      await navigator.clipboard.writeText(shareUrl);
+      showToast(t("wishlist.linkCopied", "Wishlist collection link copied to clipboard!"), "success");
+    }
+  };
+
+  // Clear the entire wishlist after user confirmation.
+  const handleClearWishlist = () => {
+    triggerHaptic();
+    showConfirm({
+      title: t("wishlist.clearTitle", "Clear Saved Wishlist"),
+      message: t("wishlist.clearMessage", "Are you sure you want to remove all saved items from your private wishlist?"),
+      onConfirm: () => {
+        wishlist.forEach((product) => toggleWishlist(product));
+        showToast(t("wishlist.cleared", "Wishlist cleared."), "info");
+      },
+    });
+  };
+
+  if (!mounted) {
+    return (
+      <div className="min-h-screen bg-[var(--bg)] flex items-center justify-center font-sans select-none">
+        <div className="animate-pulse font-serif text-[var(--gold)] text-sm tracking-widest uppercase flex items-center gap-2">
+          <Sparkles size={16} /> {t("wishlist.loading", "Loading Private Collection...")}
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-[var(--bg)] pt-24 pb-16 font-sans text-left select-none">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 md:px-12 lg:px-20">
+
+        {/* Navigation and action controls */}
+        <div className="mb-8 flex flex-wrap justify-between items-center gap-4">
+          <Link
+            href="/shop"
+            onClick={triggerHaptic}
+            className="inline-flex items-center gap-2 text-xs uppercase tracking-[0.18em] text-[var(--gold)] hover:opacity-80 transition-opacity font-bold"
+          >
+            <ArrowLeft size={12} /> {t("wishlist.returnToBoutique", "Return to Boutique")}
+          </Link>
+
+          {wishlist.length > 0 && (
+            <div className="flex items-center gap-2 sm:gap-2.5 flex-wrap">
+              <button
+                type="button"
+                onClick={handleShareWishlist}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-[9.5px] uppercase tracking-wider font-bold text-[var(--gold)] border border-[var(--gold)]/40 hover:bg-[var(--gold)]/10 rounded-xl transition-all cursor-pointer shadow-sm active:scale-95"
+              >
+                <Share2 size={12} /> {t("wishlist.shareButton", "Share Wishlist")}
+              </button>
+
+              <button
+                type="button"
+                onClick={handleClearWishlist}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-[9.5px] uppercase tracking-wider font-bold text-red-500 hover:bg-red-500/10 border border-red-500/20 rounded-xl transition-all cursor-pointer active:scale-95"
+              >
+                <Trash2 size={12} /> {t("wishlist.clearAll", "Clear All")}
+              </button>
+
+              <button
+                type="button"
+                onClick={handleMoveAllToBag}
+                className="inline-flex items-center gap-1.5 px-4 py-2 text-[10px] uppercase tracking-wider font-bold bg-[var(--gold)] text-black hover:bg-white rounded-xl transition-all cursor-pointer shadow-md active:scale-95 border border-transparent hover:border-[var(--gold)]"
+              >
+                <ShoppingBag size={12} /> {t("wishlist.addAllToBag", "Add All To Bag ({count})").replace("{count}", String(wishlist.length))}
+              </button>
+            </div>
+          )}
+        </div>
+
+        {/* Page header with wishlist item count */}
+        <div className="text-center mb-12 select-none">
+          <span className="font-sans text-[10px] tracking-[0.4em] text-[var(--gold)] uppercase block mb-3 font-bold">
+            {t("wishlist.countBadge", "Private Collection ({count})").replace("{count}", String(wishlist.length))}
+          </span>
+          <h1 className="text-3xl md:text-4xl font-normal font-serif text-[var(--text)] tracking-wide">
+            {t("wishlist.title", "My Saved Wishlist")}
+          </h1>
+          <div className="w-10 h-0.5 bg-[var(--gold)] mt-4 mx-auto" />
+        </div>
+
+        {/* Wishlist content */}
+        {wishlist.length === 0 ? (
+          <div className="flex flex-col items-center justify-center py-20 text-center bg-[var(--card-bg)] border border-[var(--border)] rounded-3xl p-8 shadow-sm">
+            <Heart size={48} className="text-[var(--gold)] opacity-40 mb-5 animate-pulse" />
+            <h2 className="font-serif text-xl text-[var(--text)] font-normal tracking-wide">
+              {t("wishlist.empty.title", "Your Wishlist is Empty")}
+            </h2>
+            <p className="text-xs text-[var(--muted)] mt-2 max-w-sm leading-relaxed font-light">
+              {t("wishlist.empty.subtitle", "Curate your private selection by adding luxury masterpieces you wish to save for later.")}
+            </p>
+            <Link
+              href="/shop"
+              onClick={triggerHaptic}
+              className="mt-8 px-8 py-3.5 bg-[var(--gold)] text-black hover:bg-black hover:text-[var(--gold)] text-xs font-bold tracking-widest uppercase transition-all duration-300 rounded-xl shadow-md active:scale-95"
+            >
+              {t("wishlist.empty.cta", "Explore Collection")}
+            </Link>
+          </div>
+        ) : (
+          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 md:gap-6 w-full">
+            {wishlist.map((product: Product) => (
+              <ProductCard key={product.id} product={product} />
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

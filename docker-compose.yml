@@ -1,0 +1,48 @@
+# docker-compose.yml — runs the MAISON app and PostgreSQL together.
+# Reads configuration from .env (see .env.example); point DATABASE_URL and
+# DIRECT_URL at the "db" service for Docker use, e.g.:
+#   DATABASE_URL="postgresql://maison:<POSTGRES_PASSWORD>@db:5432/maison"
+#   DIRECT_URL="postgresql://maison:<POSTGRES_PASSWORD>@db:5432/maison"
+# The database port is published on the host bound to 127.0.0.1 only (host
+# port 5433). POSTGRES_PASSWORD must be set in .env — there is no default.
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-maison}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: ${POSTGRES_DB:-maison}
+    volumes:
+      - maison-pgdata:/var/lib/postgresql/data
+      # Lets you load the SQL files from the db container:
+      #   docker compose exec db psql -U maison -d maison -f /maison-sql/schema.sql
+      #   docker compose exec db psql -U maison -d maison -f /maison-sql/seed.sql
+      - ./database:/maison-sql:ro
+    ports:
+      # Bound to localhost only — never expose the database publicly.
+      - "127.0.0.1:5433:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-maison} -d ${POSTGRES_DB:-maison}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      NODE_ENV: production
+    ports:
+      - "3000:3000"
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  maison-pgdata:

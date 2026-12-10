@@ -1,0 +1,136 @@
+// lib/validations.ts
+// Provides Zod validation schemas for request input validation across
+// the application. Includes schemas for order creation, contact forms,
+// coupon management, product creation/update, and blog posts.
+
+import { z } from "zod";
+
+// Schema for order creation requests.
+export const OrderSchema = z.object({
+  patronName: z.string().min(2, "Name must be at least 2 characters"),
+  email: z.string().email("Invalid email address"),
+  phone: z.string().min(6, "Phone number is too short"),
+  address: z.string().min(5, "Address must be at least 5 characters"),
+  city: z.string().min(2, "City is required"),
+  postcode: z.string().min(2, "Postcode is required"),
+  total: z.number().min(0, "Total amount cannot be negative"),
+  items: z.string().min(1, "Items description is required"),
+});
+
+// Schema for customer contact form submissions.
+export const ContactSchema = z.object({
+  name: z.string().min(2, "Name is required"),
+  email: z.string().email("Invalid email address"),
+  subject: z.string().min(3, "Subject is required"),
+  message: z.string().min(10, "Message must be at least 10 characters"),
+});
+
+// Schema for creating a discount coupon.
+export const CouponSchema = z.object({
+  code: z.string().min(3, "Coupon code is required").toUpperCase(),
+  discountType: z.enum(["percentage", "flat"]),
+  value: z.number().positive("Discount value must be positive"),
+  minSubtotal: z.number().nonnegative("Minimum subtotal must be non-negative"),
+});
+
+// Schema for product creation with safe numeric coercion for string-based inputs.
+export const ProductSchema = z.object({
+  title: z.string().min(2, "Product title must be at least 2 characters"),
+  category: z.string().min(2, "Category is required"),
+  price: z.coerce.number().positive("Price must be a positive number"),
+  oldPrice: z.coerce.number().optional().nullable(),
+  sku: z.string().optional().nullable(),
+  image: z.string().min(1, "Image URL is required"),
+  soldLast24h: z.coerce.number().optional().nullable(),
+  details: z.string().optional().nullable(),
+  care: z.string().optional().nullable(),
+  isFlashSale: z.boolean().optional().default(false),
+  isTrending: z.boolean().optional().default(false),
+  isDealOfTheDay: z.boolean().optional().default(false),
+  privateServicesEnabled: z.boolean().optional().default(false),
+  badgeText: z.string().optional().nullable(),
+  giftWrapAllowed: z.boolean().optional().default(false),
+  monogramAllowed: z.boolean().optional().default(false),
+  monogramX: z.number().optional().nullable(),
+  monogramY: z.number().optional().nullable(),
+  monogramWidth: z.number().optional().nullable(),
+  monogramRotation: z.number().optional().nullable(),
+  mtmAllowed: z.boolean().optional().default(false),
+  arEnabled: z.boolean().optional(),
+  threeSixtyEnabled: z.boolean().optional().default(false),
+  arGltfUrl: z.string().optional().nullable(),
+  arUsdzUrl: z.string().optional().nullable(),
+  sizeChartTemplateId: z.string().optional().nullable(),
+
+  // Complex JSON fields that can be provided as arrays, objects, or JSON strings.
+  variants: z.union([z.array(z.record(z.string(), z.unknown())), z.string()]).optional().default([]),
+  sizes: z.union([z.array(z.string()), z.string()]).optional().nullable(),
+  attributes: z.union([z.array(z.record(z.string(), z.unknown())), z.string()]).optional().nullable(),
+  skus: z.union([z.array(z.record(z.string(), z.unknown())), z.string()]).optional().nullable(),
+  richDetails: z.union([z.array(z.record(z.string(), z.unknown())), z.string()]).optional().nullable(),
+  tabs: z.union([z.array(z.record(z.string(), z.unknown())), z.string()]).optional().nullable(),
+  bundleConfig: z.union([z.record(z.string(), z.unknown()), z.string()]).optional().nullable(),
+  mixAndMatchConfig: z.union([z.record(z.string(), z.unknown()), z.string()]).optional().nullable(),
+  bnplConfig: z.union([z.record(z.string(), z.unknown()), z.string()]).optional().nullable(),
+  passportConfig: z.union([z.record(z.string(), z.unknown()), z.string()]).optional().nullable(),
+  sourcingConfig: z.union([z.array(z.record(z.string(), z.unknown())), z.record(z.string(), z.unknown()), z.string()]).optional().nullable(),
+  outletStock: z.union([z.array(z.record(z.string(), z.unknown())), z.record(z.string(), z.unknown()), z.string()]).optional().nullable(),
+  fbtConfig: z.union([z.array(z.record(z.string(), z.unknown())), z.record(z.string(), z.unknown()), z.string()]).optional().nullable(),
+  customTrustBadges: z.union([z.array(z.record(z.string(), z.unknown())), z.string()]).optional().nullable(),
+  threeSixtyFrames: z.union([z.array(z.string()), z.string()]).optional().nullable(),
+});
+
+// Schema for product updates (all fields optional except id).
+export const ProductUpdateSchema = ProductSchema.partial().extend({
+  id: z.coerce.number().positive("Product ID is required for updates"),
+});
+
+// Schema for blog post creation.
+export const BlogPostSchema = z.object({
+  id: z.string().optional(),
+  title: z.string().min(1, "Article title is required"),
+  category: z.string().min(1, "Category is required"),
+  excerpt: z.string().min(1, "Excerpt is required"),
+  image: z.string().min(1, "Cover image is required"),
+  content: z.string().optional().nullable(),
+});
+
+// Schema for blog post updates (all fields optional except id).
+export const BlogPostUpdateSchema = BlogPostSchema.partial().extend({
+  id: z.string().min(1, "Blog Post ID is required for updates"),
+});
+
+// Envelope for the Stripe checkout request. Prices are always recalculated
+// server-side; this schema only gates the shape and length of cart inputs.
+export const StripeCheckoutSchema = z.object({
+  orderItems: z
+    .array(
+      z.object({
+        id: z.coerce.number().int().nonnegative(),
+        quantity: z.coerce.number().int().positive(),
+        color: z.string().max(100).default("Default"),
+        size: z.string().max(100).default("Standard"),
+        customPrice: z.number().nonnegative().optional(),
+        promoType: z.enum(["bundle", "lookbook", "standard"]).default("standard"),
+        isFreeGift: z.boolean().default(false),
+      })
+    )
+    .max(100)
+    .default([]),
+  email: z
+    .union([z.string().max(200).email("Invalid email address."), z.literal(""), z.null()])
+    .optional(),
+  name: z.union([z.string().max(200), z.null()]).optional(),
+  phone: z.union([z.string().max(50), z.null()]).optional(),
+  address: z.union([z.string().max(500), z.null()]).optional(),
+  city: z.union([z.string().max(120), z.null()]).optional(),
+  postcode: z.union([z.string().max(40), z.null()]).optional(),
+  currencySymbol: z.union([z.string().max(10), z.null()]).optional(),
+  isEmi: z.boolean().optional(),
+  emiBank: z.union([z.string().max(100), z.null()]).optional(),
+  emiTenure: z.coerce.number().int().positive().optional(),
+  monthlyAmount: z.union([z.string().max(20), z.number(), z.null()]).optional(),
+  couponCode: z.union([z.string().max(60), z.null()]).optional(),
+  regionId: z.union([z.string().max(100), z.null()]).optional(),
+  walletCreditsUsed: z.coerce.number().nonnegative().optional(),
+});

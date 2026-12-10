@@ -1,0 +1,252 @@
+"use client";
+
+import type React from "react";
+import { useMemo, useState } from "react";
+
+import { useProductFormStore } from "@/stores/useProductFormStore";
+import { useProducts } from "@/context/ProductsContext";
+import { useFeedback } from "@/context/FeedbackContext";
+
+import type {
+  Product,
+  StoreOutlet
+} from "@/types/ecommerce";
+import type { ProductFormState } from "@/stores/useProductFormStore";
+
+export function useAdminProductWorkspace({ productForm, outletsList }: { productForm: ProductFormState; outletsList: StoreOutlet[] }) {
+
+  const { products, addProduct, updateProduct, deleteProduct, updateProductPrice } = useProducts();
+  const { showToast } = useFeedback();
+
+  const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+
+  // Distinct categories pulled from the catalog for the product form dropdown.
+  const existingCategories = useMemo(() => {
+    return Array.from(new Set(products.map(p => p.category)));
+  }, [products]);
+
+  const handleEditClick = (p: Product) => {
+    productForm.loadProductForEdit(p);
+    setIsAddModalOpen(true);
+  };
+
+  const handleAddNewProductClick = () => {
+    productForm.resetForm();
+    setIsAddModalOpen(true);
+  };
+
+  // Validates the product form store, then either updates an existing product
+  // or creates a new one. All fields mirror the Prisma Product shape.
+  const handleCreateProduct = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+
+    const state = useProductFormStore.getState();
+
+    if (!state.newTitle || !state.variants[0]?.image) {
+      showToast("Please provide product title and first variant image URL.", "error");
+      return;
+    }
+
+    const finalAttributes = state.formAttributes
+      .map((attr) => ({
+        name: attr.name,
+        values: attr.valuesString.split(",").map((s) => s.trim()).filter(Boolean),
+      }))
+      .filter((attr) => attr.name && attr.values.length > 0);
+
+    // Legacy `sizes` column kept for backwards compatibility with older rows.
+    const legacySizes = finalAttributes[0] ? finalAttributes[0].values : undefined;
+
+    const combinedTabs = [
+      { title: "Masterpiece Specs", content: "rich_blocks_placeholder" },
+      ...state.productTabs.filter((t) => t.title && t.content),
+    ];
+
+    const productPayload = {
+      // Sourcing config is stored as a JSON string to match the Prisma column type.
+      sourcingConfig: JSON.stringify({
+        enabled: state.sourcingEnabled,
+        stages: state.sourcingStagesInput,
+      }),
+      title: state.newTitle,
+      sku: state.newSku || `MS-${Math.random().toString(36).substring(2, 6).toUpperCase()}`,
+      details: state.newDetails.trim() || null,
+      category: state.newCategory,
+      price: Number(state.newPrice) || 0,
+      oldPrice: state.newOldPrice,
+      soldLast24h: state.soldLast24h,
+      image: state.variants[0]?.image || "",
+      variants: state.variants.map((v) => ({
+        color: v.color,
+        image: v.image,
+        images: v.images && Array.isArray(v.images) && v.images.length > 0 ? v.images : (v.image ? [v.image] : []),
+        zoomImage: v.zoomImage ? String(v.zoomImage) : undefined,
+        zoomMap: v.zoomMap || undefined,
+        price: v.price !== "" && v.price !== undefined && v.price !== null ? Number(v.price) : (Number(state.newPrice) || 0),
+        oldPrice: v.oldPrice ? Number(v.oldPrice) : undefined,
+        stock: v.stock !== "" && v.stock !== undefined && v.stock !== null ? Number(v.stock) : 0,
+      })),
+      sizes: legacySizes,
+      attributes: finalAttributes,
+      skus: state.skuMatrix.length > 0 ? state.skuMatrix : undefined,
+      sizeChartTemplateId: state.selectedSizeChartId || undefined,
+      richDetails: state.richDetails.filter((b) => b.content || (b.bullets && b.bullets.length > 0)),
+      tabs: combinedTabs,
+      bundleConfig: state.bundleEnabled ? { duoDiscount: state.duoDiscount, trioDiscount: state.trioDiscount } : { duoDiscount: 0, trioDiscount: 0 },
+      privateServicesEnabled: state.privateServicesEnabled,
+      isFlashSale: state.isFlashSale,
+      isTrending: state.isTrending,
+      isDealOfTheDay: state.isDealOfTheDay,
+      badgeText: state.badgeText.trim() || null,
+      bnplConfig: {
+        enabled: state.bnplEnabled,
+        enableKlarna: state.enableKlarna,
+        klarnaInstallments: Number(state.klarnaInstallments),
+        enableAfterpay: state.enableAfterpay,
+        afterpayInstallments: Number(state.afterpayInstallments),
+        enableEmi: state.enableEmi,
+        emiTenures: state.emiTenures,
+        enableCardlessEmi: state.enableCardlessEmi,
+        installments: Number(state.klarnaInstallments || 4),
+      },
+      mixAndMatchConfig: {
+        enabled: state.mamEnabled,
+        lookTitle: state.mamTitle,
+        lookQuote: state.mamQuote,
+        modelImage: state.mamImage,
+        itemIds: state.mamSelectedIds,
+        discountPercent: Number(state.mamDiscount),
+      },
+      giftWrapAllowed: state.giftWrapAllowed,
+      monogramAllowed: state.monogramAllowed,
+      mtmAllowed: state.mtmAllowed,
+      monogramX: state.monogramAllowed ? state.monogramX : undefined,
+      monogramY: state.monogramAllowed ? state.monogramY : undefined,
+      monogramWidth: state.monogramAllowed ? state.monogramWidth : undefined,
+      monogramRotation: state.monogramRotation ? state.monogramRotation : undefined,
+      arEnabled: state.arEnabled,
+      arGltfUrl: state.arGltfUrlInput || undefined,
+      arUsdzUrl: state.arUsdzUrlInput || undefined,
+      threeSixtyEnabled: state.threeSixtyEnabled,
+      passportConfig: {
+        enabled: state.passportEnabled,
+        manufacturingDate: state.passportMfgDate || undefined,
+        factoryLocation: state.passportFactory || undefined,
+        masterArtisan: state.passportArtisan || undefined,
+        certificationCode: state.passportCertCode || undefined,
+      },
+      fbtConfig: state.fbtSelectedIds.length > 0 ? JSON.stringify({ productIds: state.fbtSelectedIds }) : undefined,
+      threeSixtyFrames: state.threeSixtyInput ? state.threeSixtyInput.split(",").map((s) => s.trim()).filter(Boolean) : undefined,
+      customTrustBadges: state.customTrustBadgesInput.length > 0 ? state.customTrustBadgesInput : undefined,
+      // Denormalise outlet name alongside id so display never has to re-lookup.
+      outletStock: JSON.stringify(
+        Object.entries(state.productOutletStock).map(([outletId, stock]) => {
+          const matched = outletsList.find((o) => o.id === outletId);
+          return {
+            outletId,
+            outletName: matched ? `${matched.name} (${matched.city})` : "Flagship Outlet",
+            stock: Number(stock || 0),
+          };
+        })
+      ),
+    };
+
+    if (state.editingProduct) {
+      // Preserve rating/review counters that aren't part of the form.
+      updateProduct(state.editingProduct.id, {
+        ...productPayload,
+        id: state.editingProduct.id,
+        rating: state.editingProduct.rating,
+        reviewsCount: state.editingProduct.reviewsCount,
+      });
+      showToast("Masterpiece updated successfully.", "success");
+      setIsAddModalOpen(false);
+      productForm.resetForm();
+    } else {
+      await addProduct(productPayload).then((result) => {
+        if (result.success) {
+          showToast("Masterpiece added to catalog successfully.", "success");
+          setIsAddModalOpen(false);
+          productForm.resetForm();
+        } else {
+          showToast(result.error || "Failed to save product in database.", "error");
+        }
+      });
+    }
+  };
+
+  // ----- Product search & low-stock detection -----
+  const [productSearchQuery, setProductSearchQuery] = useState("");
+
+  const filteredProducts = useMemo(() => {
+    if (!productSearchQuery.trim()) return products;
+    const query = productSearchQuery.toLowerCase().trim();
+    return products.filter(
+      p => p.title.toLowerCase().includes(query) ||
+        p.category.toLowerCase().includes(query) ||
+        (p.sku && p.sku.toLowerCase().includes(query)) ||
+        String(p.id).includes(query)
+    );
+  }, [products, productSearchQuery]);
+
+  // Flattens SKUs / variants into one row per low-stock entry. Keyed by
+  // product+sku (or product+color) so duplicates don't accumulate.
+  const lowStockItems = useMemo(() => {
+    const itemsMap = new Map<string, { productId: number; title: string; image: string; sku: string; color: string; stock: number }>();
+
+    products.forEach(p => {
+      if (p.skus && p.skus.length > 0) {
+        p.skus.forEach(sku => {
+          const stock = Number(sku.stock);
+          if (stock <= 5) {
+            const key = `${p.id}-${sku.skuCode}`;
+            itemsMap.set(key, {
+              productId: p.id,
+              title: p.title,
+              image: p.image,
+              sku: sku.skuCode,
+              color: sku.color,
+              stock
+            });
+          }
+        });
+      } else if (p.variants && p.variants.length > 0) {
+        p.variants.forEach((v) => {
+          const stock = typeof v.stock === "number" ? v.stock : 0;
+          if (stock <= 5) {
+            const key = `${p.id}-${v.color}`;
+            itemsMap.set(key, {
+              productId: p.id,
+              title: p.title,
+              image: v.image || p.image,
+              sku: p.sku || `#00${p.id}`,
+              color: v.color || "Default",
+              stock
+            });
+          }
+        });
+      }
+    });
+
+    return Array.from(itemsMap.values());
+  }, [products]);
+
+  return {
+    isAddModalOpen,
+    setIsAddModalOpen,
+    productSearchQuery,
+    setProductSearchQuery,
+    existingCategories,
+    handleEditClick,
+    handleAddNewProductClick,
+    handleCreateProduct,
+    filteredProducts,
+    lowStockItems,
+    products,
+    addProduct,
+    updateProduct,
+    deleteProduct,
+    updateProductPrice,
+    showToast,
+  };
+}

@@ -1,0 +1,139 @@
+// components/admin/ProductFormModal.tsx
+// Client modal for creating and editing products (masterpieces) in the admin
+// dashboard. The modal now acts purely as a shell: form state lives in the
+// Zustand store (useProductFormStore), each numbered section is a standalone
+// component under ./product-form/, and uploads flow through the shared
+// uploadFile helper. See ./product-form/* for section implementations.
+
+"use client";
+
+import React from "react";
+import { X } from "lucide-react";
+import { useProductFormStore } from "@/stores/useProductFormStore";
+import { useFeedback } from "@/context/FeedbackContext";
+import type { ProductFormModalProps } from "@/types/admin";
+import FormSection from "./product-form/FormSection";
+import BasicInfoSection from "./product-form/BasicInfoSection";
+import VariantsSection from "./product-form/VariantsSection";
+import FormAttributesSection from "./product-form/FormAttributesSection";
+import SkuMatrixSection from "./product-form/SkuMatrixSection";
+import TaxonomySection from "./product-form/TaxonomySection";
+import RichDetailsSection from "./product-form/RichDetailsSection";
+import ProductTabsSection from "./product-form/ProductTabsSection";
+import BundleDiscountsSection from "./product-form/BundleDiscountsSection";
+import CompleteTheLookSection from "./product-form/CompleteTheLookSection";
+import PersonalizationSection from "./product-form/PersonalizationSection";
+import StatusFlagsSection from "./product-form/StatusFlagsSection";
+import FbtSection from "./product-form/FbtSection";
+import OutletServicesSection from "./product-form/OutletServicesSection";
+import BnplSection from "./product-form/BnplSection";
+import TrustBadgesSection from "./product-form/TrustBadgesSection";
+import ThreeSixtySection from "./product-form/ThreeSixtySection";
+import WebArSection from "./product-form/WebArSection";
+import DigitalPassportSection from "./product-form/DigitalPassportSection";
+import SourcingSection from "./product-form/SourcingSection";
+
+export default function ProductFormModal({
+  isOpen,
+  onClose,
+  onSaveSuccess,
+  existingCategories = [],
+  sizeCharts = [],
+  outletsList = [],
+  products = [],
+}: ProductFormModalProps) {
+  const { showToast } = useFeedback();
+
+  // Bind to the Zustand store for all form state and actions.
+  const form = useProductFormStore();
+
+  if (!isOpen) return null;
+
+  // Form submission handler: validates required fields and calls the parent save callback.
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!form.newTitle || !form.variants[0]?.image) {
+      showToast("Please provide product title and first variant image.", "error");
+      return;
+    }
+    onSaveSuccess();
+  };
+
+  return (
+    <>
+      <div onClick={onClose} className="fixed inset-0 bg-black/60 backdrop-blur-sm z-[300] animate-fadein" />
+      <div className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[95%] max-w-xl h-[85vh] overflow-y-auto no-scrollbar bg-[var(--card-bg)] border border-[var(--border)] rounded-3xl p-6 shadow-2xl z-[350] animate-fadein text-left font-sans select-none">
+
+        {/* Modal Header */}
+        <div className="flex justify-between items-center mb-5 pb-3 border-b border-[var(--border)]">
+          <h3 className="font-serif text-lg font-medium text-[var(--text)]">
+            {form.editingProduct ? `Edit Masterpiece: ${form.editingProduct.title}` : "Add New Masterpiece"}
+          </h3>
+          <button type="button" onClick={onClose} className="text-[var(--muted)] hover:text-white cursor-pointer">
+            <X size={18} />
+          </button>
+        </div>
+
+        <form onSubmit={handleSubmit} className="flex flex-col gap-6 text-xs font-sans">
+
+          <FormSection n={1} title="Basic Product Identity & Base Price" first>
+            <BasicInfoSection />
+          </FormSection>
+
+          <FormSection n={2} title="Variants, Attributes & Stock Combo Matrix">
+            <VariantsSection />
+            <FormAttributesSection />
+            <SkuMatrixSection />
+          </FormSection>
+
+          <FormSection n={3} title="Taxonomy & Sizing Directory" gap="3">
+            <TaxonomySection existingCategories={existingCategories} sizeCharts={sizeCharts} />
+          </FormSection>
+
+          <FormSection n={4} title="Premium Specs Layout & Custom Tabs">
+            <RichDetailsSection />
+            <ProductTabsSection />
+          </FormSection>
+
+          <FormSection n={5} title="Bundle Builder & Complete the Look" gap="3">
+            <BundleDiscountsSection />
+            <CompleteTheLookSection products={products} />
+          </FormSection>
+
+          <FormSection n={6} title="Personalization & Bespoke Tailoring" gap="3">
+            <PersonalizationSection />
+          </FormSection>
+
+          <FormSection n={7} title="Promotional Badges & Status" gap="3">
+            <StatusFlagsSection />
+          </FormSection>
+
+          <FormSection n={8} title={`Cross-Sell & Recommended Accessories (${form.fbtSelectedIds.length} Tagged)`} gap="3">
+            <FbtSection products={products} />
+          </FormSection>
+
+          <FormSection n={9} title="Services & Financial Options" gap="3">
+            <OutletServicesSection outletsList={outletsList} />
+            <BnplSection />
+            <TrustBadgesSection />
+          </FormSection>
+
+          <FormSection n={10} title="Interactive Media & Immersive Features" gap="3">
+            <ThreeSixtySection />
+            <WebArSection />
+            <DigitalPassportSection />
+            <SourcingSection />
+          </FormSection>
+
+          {/* Submit Button */}
+          <button
+            type="submit"
+            className="w-full py-3.5 bg-[var(--gold)] text-black font-bold uppercase tracking-widest text-[10px] rounded-2xl hover:bg-white hover:text-black transition-colors cursor-pointer mt-4 shadow-xl active:scale-95"
+          >
+            {form.editingProduct ? "Update Masterpiece Details" : "Publish Masterpiece to Catalog"}
+          </button>
+        </form>
+      </div>
+    </>
+  );
+}

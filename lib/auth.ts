@@ -1,0 +1,189 @@
+// lib/auth.ts
+// Configures NextAuth.js for the application, supporting both Google OAuth
+// and credentials-based authentication. Integrates with Prisma for user
+// management, includes role-based access control, and handles account
+// suspension checks during login and sign-in attempts.
+
+import type { NextAuthOptions } from "next-auth";
+import { PrismaAdapter } from "@auth/prisma-adapter";
+import { prisma } from "@/lib/prisma";
+import GoogleProvider from "next-auth/providers/google";
+import CredentialsProvider from "next-auth/providers/credentials";
+import { verifyPassword } from "@/lib/password";
+import { DEMO_MODE_ENABLED } from "@/lib/demo-guard";
+
+// Short-TTL cache so session reads do not hit the database on every request,
+// while role/status changes still propagate within seconds.
+const AUTH_USER_CACHE_TTL_MS = 30_000;
+const authUserCache = new Map<
+  string,
+  { data: { role: string | null; status: string; image: string | null }; expiresAt: number }
+>();
+
+async function getCachedAuthUser(id: string) {
+  const cached = authUserCache.get(id);
+  if (cached && cached.expiresAt > Date.now()) {
+    return cached.data;
+  }
+  const user = await prisma.user.findUnique({
+    where: { id },
+    select: { role: true, status: true, image: true },
+  });
+  if (!user) return null;
+  const entry = { data: user, expiresAt: Date.now() + AUTH_USER_CACHE_TTL_MS };
+  authUserCache.set(id, entry);
+  return entry.data;
+}
+
+// Demo-mode convenience provider. Only registered when DEMO_MODE=true so
+// production deployments have no way to sign in without real credentials.
+// Resolves the seeded demo account for the requested role server-side; the
+// credentials never reach the browser.
+export const DEMO_ENABLED = DEMO_MODE_ENABLED;
+
+const DEMO_PROVIDER = CredentialsProvider({
+  id: "demo",
+  name: "Demo Access",
+  credentials: {
+    role: { label: "Demo Role", type: "text" },
+  },
+  async authorize(credentials) {
+    if (!DEMO_ENABLED) return null;
+
+    const requested = credentials?.role === "admin" ? "admin" : "customer";
+    const email =
+      requested === "admin"
+        ? process.env.DEMO_ADMIN_EMAIL?.trim() || "admin@maison-demo.com"
+        : process.env.DEMO_CUSTOMER_EMAIL?.trim() || "customer@maison-demo.com";
+
+    const user = await prisma.user.findUnique({ where: { email } });
+    if (!user || user.status === "Suspended") return null;
+
+    return {
+      id: user.id,
+      name: user.name,
+      email: user.email,
+      image: user.image,
+      role: user.role || "user",
+      status: user.status,
+    };
+  },
+});
+
+export const authOptions: NextAuthOptions = {
+  // Uses Prisma as the database adapter for storing user sessions and accounts.
+  adapter: PrismaAdapter(prisma) as NextAuthOptions["adapter"],
+
+  providers: [
+    // Google OAuth provider for social login.
+    GoogleProvider({
+      clientId: process.env.GOOGLE_CLIENT_ID || "",
+      clientSecret: process.env.GOOGLE_CLIENT_SECRET || "",
+    }),
+
+    // Credentials provider for email/password login with strict validation.
+    CredentialsProvider({
+      name: "Credentials",
+      credentials: {
+        email: { label: "Email", type: "text" },
+        password: { label: "Password", type: "password" },
+      },
+      async authorize(credentials) {
+        if (!credentials?.email || !credentials?.password) {
+          throw new Error("Email and password are required.");
+        }
+
+        const cleanEmail = credentials.email.trim().toLowerCase();
+
+        // Look up the user by email in the database.
+        const user = await prisma.user.findUnique({
+          where: { email: cleanEmail },
+        });
+
+        if (!user || !user.passwordHash) {
+          throw new Error("Invalid email or password.");
+        }
+
+        // Verify the provided password against the stored hash.
+        const isValid = await verifyPassword(credentials.password, user.passwordHash);
+        if (!isValid) {
+          throw new Error("Invalid email or password.");
+        }
+
+        // Block login attempts for suspended accounts.
+        if (user.status === "Suspended") {
+          throw new Error("Your account has been suspended by administration.");
+        }
+
+        // Return the user object for session creation.
+        return {
+          id: user.id,
+          name: user.name,
+          email: user.email,
+          image: user.image,
+          role: user.role || "user",
+          status: user.status,
+        };
+      },
+    }),
+
+    ...(DEMO_ENABLED ? [DEMO_PROVIDER] : []),
+  ],
+
+  session: {
+    strategy: "jwt", // Uses JWT tokens for session management.
+  },
+
+  callbacks: {
+    // Validates that the user's account is not suspended before allowing sign-in.
+    async signIn({ user }) {
+      if (user.email) {
+        const dbUser = await prisma.user.findUnique({
+          where: { email: user.email },
+        });
+        if (dbUser && dbUser.status === "Suspended") {
+          return false;
+        }
+      }
+      return true;
+    },
+
+    // Enhances the JWT token with user ID, role, and image from the user object.
+    // Also handles token updates when the session is refreshed.
+    async jwt({ token, user, trigger, session }) {
+      if (user) {
+        token.id = user.id;
+        token.role = user.role || "user";
+        token.picture = user.image;
+      }
+      if (trigger === "update" && session?.image) {
+        token.picture = session.image;
+      }
+      return token;
+    },
+
+    // Populates the session object with user data from the JWT token.
+    // Role, status and image are refreshed from the database (through a short
+    // TTL cache) so demoted or suspended accounts lose access without waiting
+    // for the JWT to expire, while authenticated requests skip a DB round
+    // trip on every session read.
+    async session({ session, token }) {
+      if (session.user) {
+        session.user.id = token.id;
+
+        const dbUser = await getCachedAuthUser(String(token.id));
+        if (dbUser) {
+          session.user.role = dbUser.role || "user";
+          session.user.status = dbUser.status;
+          session.user.image = dbUser.image || token.picture;
+        } else {
+          session.user.role = token.role;
+          session.user.image = token.picture;
+        }
+      }
+      return session;
+    },
+  },
+
+  secret: process.env.NEXTAUTH_SECRET,
+};

@@ -1,0 +1,521 @@
+// components/admin/TranslationsTab.tsx
+// Central editor for per-language storefront content. The administrator picks
+// an entity type (hero slide, journal post, or product), selects the item,
+// and provides overrides for Bengali and Arabic. English lives in the model's
+// base columns and is shown as the placeholder for reference. Values are
+// merged into the translations JSON column via PUT /api/admin/translations.
+//
+// For journal posts whose base article body is structured as editorial layout
+// blocks, the content field is translated through a block editor that keeps
+// block order and media URLs identical to the base article and translates
+// only the text (titles, paragraphs, quotes, bullets). Plain-text article
+// bodies fall back to a regular body textarea.
+
+"use client";
+
+import React, { useCallback, useEffect, useMemo, useState } from "react";
+import type { FC } from "react";
+import { Languages, RefreshCw } from "lucide-react";
+import type { TranslatableModel } from "@/lib/i18n-content";
+import { parseRichBlocks, toRichBlocks, toCustomTabs } from "@/lib/richBlockTranslations";
+import type {
+  HeroSlideRow,
+  BlogRow,
+  ProductRow,
+  FaqRow,
+  LookbookRow,
+  StoreSettingRow,
+  FooterNavBaseColumn,
+  HeaderNavBaseLink,
+  TrustBadgeBase,
+  PassportBase,
+} from "./translations/editorTypes";
+import { MODEL_ENTITIES, EDITABLE_LANGUAGES, FIELD_LABELS, toEntries } from "./translations/editorConfig";
+import {
+  TabTranslationEditor,
+  FooterNavTranslationEditor,
+  HeaderNavTranslationEditor,
+  StoreTrustBadgesTranslationEditor,
+  BadgeTranslationEditor,
+  PassportTranslationEditor,
+  BlockTranslationEditor,
+} from "./translations/allEditors";
+
+const TranslationsTab: FC = () => {
+  const [activeModel, setActiveModel] = useState<TranslatableModel>("heroSlide");
+  const [heroSlides, setHeroSlides] = useState<HeroSlideRow[]>([]);
+  const [blogPosts, setBlogPosts] = useState<BlogRow[]>([]);
+  const [products, setProducts] = useState<ProductRow[]>([]);
+  const [footerSettings, setFooterSettings] = useState<StoreSettingRow[]>([]);
+  const [lookbookItems, setLookbookItems] = useState<LookbookRow[]>([]);
+  const [faqItems, setFaqItems] = useState<FaqRow[]>([]);
+  const [selectedId, setSelectedId] = useState<string>("");
+  const [drafts, setDrafts] = useState<Record<string, Record<string, Record<string, string>>>>({});
+  const [isLoading, setIsLoading] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
+  const [status, setStatus] = useState("");
+
+  const entity = MODEL_ENTITIES.find((e) => e.model === activeModel)!;
+
+  const loadList = useCallback(async (model: TranslatableModel) => {
+    setIsLoading(true);
+    setStatus("");
+    try {
+      const endpoint =
+        model === "heroSlide"
+          ? "/api/hero-slides"
+          : model === "blogPost"
+          ? "/api/blog"
+          : model === "lookbook"
+          ? "/api/lookbook"
+          : model === "faq"
+          ? "/api/faq"
+          : model === "storeSetting"
+          ? "/api/admin/settings"
+          : "/api/products";
+      const res = await fetch(endpoint);
+      const data = await res.json();
+      const list = Array.isArray(data) ? data : [data];
+      if (model === "heroSlide") setHeroSlides(list);
+      else if (model === "blogPost") setBlogPosts(list);
+      else if (model === "lookbook") setLookbookItems(list as LookbookRow[]);
+      else if (model === "faq") setFaqItems(list as FaqRow[]);
+      else if (model === "storeSetting") setFooterSettings(list as StoreSettingRow[]);
+      else setProducts(list);
+    } catch (err) {
+      console.error("Translations list fetch error:", err);
+      setStatus("Failed to load items.");
+    } finally {
+      setIsLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadList(activeModel);
+  }, [activeModel, loadList]);
+
+  const items = useMemo(() => {
+    if (activeModel === "heroSlide") return heroSlides.map((s) => ({ id: s.id, label: s.title }));
+    if (activeModel === "blogPost") return blogPosts.map((p) => ({ id: p.id, label: p.title }));
+    if (activeModel === "lookbook") return lookbookItems.map((l) => ({ id: l.id, label: l.title }));
+    if (activeModel === "faq") return faqItems.map((f) => ({ id: f.id, label: f.question }));
+    if (activeModel === "storeSetting")
+      return footerSettings.map((s) => ({ id: s.id, label: "Store Sections" }));
+    return products.map((p) => ({ id: String(p.id), label: p.title }));
+  }, [activeModel, heroSlides, blogPosts, lookbookItems, faqItems, products, footerSettings]);
+
+  const selectedItem = useMemo(() => {
+    if (activeModel === "heroSlide") return heroSlides.find((s) => s.id === selectedId);
+    if (activeModel === "blogPost") return blogPosts.find((p) => p.id === selectedId);
+    if (activeModel === "lookbook") return lookbookItems.find((l) => l.id === selectedId);
+    if (activeModel === "faq") return faqItems.find((f) => f.id === selectedId);
+    if (activeModel === "storeSetting") return footerSettings.find((s) => s.id === selectedId);
+    return products.find((p) => String(p.id) === selectedId);
+  }, [activeModel, selectedId, heroSlides, blogPosts, lookbookItems, faqItems, products, footerSettings]);
+
+  useEffect(() => {
+    setSelectedId((prev) =>
+      prev && items.some((item) => item.id === prev) ? prev : items[0]?.id || ""
+    );
+  }, [activeModel, items]);
+
+  const draftKey = `${activeModel}:${selectedId}`;
+
+  const updateDraft = (lang: string, field: string, next: string) => {
+    setDrafts((prev) => ({
+      ...prev,
+      [draftKey]: {
+        ...prev[draftKey],
+        [lang]: {
+          ...prev[draftKey][lang],
+          [field]: next,
+        },
+      },
+    }));
+  };
+  const currentDraft = drafts[draftKey];
+
+  useEffect(() => {
+    if (!selectedItem || !selectedId) return;
+    setDrafts((prev) => {
+      if (prev[draftKey]) return prev;
+      const saved = toEntries(selectedItem.translations) || {};
+      const next = { ...prev, [draftKey]: {} } as Record<string, Record<string, Record<string, string>>>;
+      EDITABLE_LANGUAGES.forEach((lang) => {
+        next[draftKey][lang] = {};
+        entity.fields.forEach((field) => {
+          next[draftKey][lang][field] = saved[lang]?.[field] || "";
+        });
+      });
+      return next;
+    });
+  }, [draftKey, selectedItem, selectedId, entity.fields]);
+
+  const baseValues = useMemo(() => {
+    if (!selectedItem) return {} as Record<string, string>;
+    const record = selectedItem as unknown as Record<string, unknown>;
+    const values: Record<string, string> = {};
+    entity.fields.forEach((field) => {
+      const raw = record[field];
+      values[field] =
+        typeof raw === "string"
+          ? raw
+          : Array.isArray(raw)
+            ? raw.length > 0
+              ? JSON.stringify(raw)
+              : ""
+            : "";
+    });
+    if (activeModel === "product") {
+      const rawMix = (selectedItem as ProductRow | undefined)?.mixAndMatchConfig;
+      let mix: { lookTitle?: string; lookQuote?: string } | null = null;
+      if (rawMix) {
+        try {
+          mix = typeof rawMix === "string" ? JSON.parse(rawMix) : (rawMix as { lookTitle?: string; lookQuote?: string });
+        } catch {
+          mix = null;
+        }
+      }
+      if (mix && typeof mix === "object") {
+        values.mamTitle = mix.lookTitle || "";
+        values.mamQuote = mix.lookQuote || "";
+      }
+    }
+    return values;
+  }, [selectedItem, activeModel, entity.fields]);
+
+  // Structured base blocks exist for journal posts whose article body is a
+  // serialized editorial block array (plain bodies use the textarea) and for
+  // products carrying a premium specs layout. Base custom tabs are parsed
+  // from the product's admin-defined tab list.
+  const baseBlocks = useMemo(() => {
+    if (activeModel === "blogPost") {
+      return parseRichBlocks((selectedItem as BlogRow | undefined)?.content);
+    }
+    if (activeModel === "product") {
+      return toRichBlocks((selectedItem as ProductRow | undefined)?.richDetails);
+    }
+    return null;
+  }, [activeModel, selectedItem]);
+
+  const baseTabs = useMemo(() => {
+    if (activeModel !== "product") return null;
+    return toCustomTabs((selectedItem as ProductRow | undefined)?.tabs);
+  }, [activeModel, selectedItem]);
+
+  const baseNavColumns = useMemo<Array<FooterNavBaseColumn> | null>(() => {
+    if (activeModel !== "storeSetting") return null;
+    const raw = (selectedItem as StoreSettingRow | undefined)?.footerNavConfig;
+    if (!raw) return [];
+    try {
+      const parsed = typeof raw === "string" ? JSON.parse(raw) : raw;
+      if (!Array.isArray(parsed)) return [];
+      return parsed as FooterNavBaseColumn[];
+    } catch {
+      return [];
+    }
+  }, [activeModel, selectedItem]);
+
+  const baseHeaderNav = useMemo<Array<HeaderNavBaseLink> | null>(() => {
+    if (activeModel !== "storeSetting") return null;
+    const raw = (selectedItem as StoreSettingRow | undefined)?.headerNavConfig;
+    if (!raw) return [];
+    try {
+      const parsed = typeof raw === "string" ? JSON.parse(raw) : raw;
+      if (!Array.isArray(parsed)) return [];
+      return parsed as Array<HeaderNavBaseLink>;
+    } catch {
+      return [];
+    }
+  }, [activeModel, selectedItem]);
+
+  const baseStoreBadges = useMemo<Array<TrustBadgeBase & Record<string, unknown>> | null>(() => {
+    if (activeModel !== "storeSetting") return null;
+    const raw = (selectedItem as StoreSettingRow | undefined)?.trustBadgesConfig;
+    if (!raw) return [];
+    try {
+      const parsed = typeof raw === "string" ? JSON.parse(raw) : raw;
+      if (!Array.isArray(parsed)) return [];
+      return parsed as Array<TrustBadgeBase & Record<string, unknown>>;
+    } catch {
+      return [];
+    }
+  }, [activeModel, selectedItem]);
+
+  const baseBadges = useMemo<Array<TrustBadgeBase> | null>(() => {
+    if (activeModel !== "product") return null;
+    const raw = (selectedItem as ProductRow | undefined)?.customTrustBadges;
+    if (!raw) return [];
+    try {
+      const parsed = typeof raw === "string" ? JSON.parse(raw) : raw;
+      if (!Array.isArray(parsed)) return [];
+      return parsed.map((b) => ({
+        label: b?.label || "",
+        description: b?.description || "",
+      }));
+    } catch {
+      return [];
+    }
+  }, [activeModel, selectedItem]);
+
+  const basePassport = useMemo<PassportBase | null>(() => {
+    if (activeModel !== "product") return null;
+    const raw = (selectedItem as ProductRow | undefined)?.passportConfig;
+    if (!raw) return null;
+    try {
+      const parsed = typeof raw === "string" ? JSON.parse(raw) : raw;
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return null;
+      const cfg = parsed as PassportBase;
+      const base: PassportBase = {
+        manufacturingDate: cfg.manufacturingDate || "",
+        factoryLocation: cfg.factoryLocation || "",
+        masterArtisan: cfg.masterArtisan || "",
+        certificationCode: cfg.certificationCode || "",
+      };
+      return base.manufacturingDate || base.factoryLocation || base.masterArtisan || base.certificationCode ? base : null;
+    } catch {
+      return null;
+    }
+  }, [activeModel, selectedItem]);
+
+  const handleSave = async () => {
+    setIsSaving(true);
+    setStatus("");
+    try {
+      const results = await Promise.all(
+        EDITABLE_LANGUAGES.map(async (lang) => {
+          const values = currentDraft?.[lang] || {};
+          const res = await fetch("/api/admin/translations", {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ model: activeModel, id: selectedId, language: lang, values }),
+          });
+          return res.ok;
+        })
+      );
+      setStatus(results.every((ok) => ok) ? "\u2713 Translations saved for both languages." : "Save failed for a language. Try again.");
+    } catch (err) {
+      console.error("Translation save error:", err);
+      setStatus("Failed to save translations.");
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  return (
+    <div className="p-4 md:p-8 max-w-4xl">
+      <div className="flex items-center gap-3 mb-6">
+        <div className="p-2.5 rounded-xl bg-[var(--gold)]/10 border border-[var(--gold)]/25 text-[var(--gold)]">
+          <Languages size={20} />
+        </div>
+        <div>
+          <h2 className="font-serif text-xl text-[var(--text)]">Content Translations</h2>
+          <p className="text-[11px] text-[var(--muted)]">
+            Bengali &amp; Arabic overrides. English base text always shows when an override is empty.
+          </p>
+        </div>
+      </div>
+
+      <div className="flex gap-3 flex-wrap mb-4">
+        {MODEL_ENTITIES.map((e) => (
+          <button
+            key={e.key}
+            type="button"
+            onClick={() => setActiveModel(e.model)}
+            className={`px-4 py-2 rounded-lg text-[10px] font-bold uppercase tracking-wider border transition-all ${
+              activeModel === e.model
+                ? "bg-[var(--gold)] text-black border-[var(--gold)]"
+                : "bg-transparent text-[var(--muted)] border-[var(--border)] hover:border-[var(--gold)]/50"
+            }`}
+          >
+            {e.label}
+          </button>
+        ))}
+        <button
+          type="button"
+          onClick={() => loadList(activeModel)}
+          className="px-3 py-2 rounded-lg text-[10px] font-bold uppercase tracking-wider border border-[var(--border)] text-[var(--muted)] hover:text-[var(--gold)] flex items-center gap-1.5"
+        >
+          <RefreshCw size={11} /> Refresh
+        </button>
+      </div>
+
+      <select
+        value={selectedId}
+        onChange={(e) => setSelectedId(e.target.value)}
+        className="w-full bg-[var(--bg)] border border-[var(--border)] rounded-lg px-3 py-2.5 text-xs text-[var(--text)]"
+      >
+        {items.length === 0 && <option value="">{isLoading ? "Loading\u2026" : "No items found"}</option>}
+        {items.map((item) => (
+          <option key={item.id} value={item.id}>
+            {item.label || item.id}
+          </option>
+        ))}
+      </select>
+
+      {selectedItem && currentDraft && (
+        <div className="mt-6 space-y-6">
+          {EDITABLE_LANGUAGES.map((lang) => (
+            <div key={lang} className="border border-[var(--border)] rounded-xl p-4 bg-[var(--card-bg)]/40">
+              <span className="text-[9px] uppercase tracking-[0.2em] text-[var(--gold)] font-extrabold block mb-3">
+                {lang === "bn" ? "\ud83c\udde7\ud83c\udde9 Bengali (\u09ac\u09be\u0982\u09b2\u09be)" : "\ud83c\uddf8\ud83c\udde6 Arabic (\u0627\u0644\u0639\u0631\u0628\u064a\u0629)"}
+              </span>
+              {entity.fields.map((field) => {
+                const isRTL = lang === "ar";
+                if (activeModel === "product" && field === "customTrustBadges" && baseBadges && baseBadges.length > 0) {
+                  return (
+                    <label key={field} className="block mb-3 last:mb-0">
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--muted)] block mb-1">
+                        Product-Specific Trust Badges
+                      </span>
+                      <BadgeTranslationEditor
+                        baseBadges={baseBadges}
+                        value={currentDraft[lang]?.[field] || ""}
+                        dir={isRTL ? "rtl" : "ltr"}
+                        onChange={(next) => updateDraft(lang, field, next)}
+                      />
+                    </label>
+                  );
+                }
+                if (activeModel === "product" && field === "passport" && basePassport) {
+                  return (
+                    <label key={field} className="block mb-3 last:mb-0">
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--muted)] block mb-1">
+                        Digital Passport &amp; Blockchain Provenance
+                      </span>
+                      <PassportTranslationEditor
+                        basePassport={basePassport}
+                        value={currentDraft[lang]?.[field] || ""}
+                        dir={isRTL ? "rtl" : "ltr"}
+                        onChange={(next) => updateDraft(lang, field, next)}
+                      />
+                    </label>
+                  );
+                }
+                if (activeModel === "storeSetting" && field === "headerNavConfig" && baseHeaderNav && baseHeaderNav.length > 0) {
+                  return (
+                    <label key={field} className="block mb-3 last:mb-0">
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--muted)] block mb-1">
+                        Header &amp; Mobile Navigation (With Sub-Menus)
+                      </span>
+                      <HeaderNavTranslationEditor
+                        baseLinks={baseHeaderNav}
+                        value={currentDraft[lang]?.[field] || ""}
+                        dir={isRTL ? "rtl" : "ltr"}
+                        onChange={(next) => updateDraft(lang, field, next)}
+                      />
+                    </label>
+                  );
+                }
+                if (activeModel === "storeSetting" && field === "trustBadgesConfig" && baseStoreBadges && baseStoreBadges.length > 0) {
+                  return (
+                    <label key={field} className="block mb-3 last:mb-0">
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--muted)] block mb-1">
+                        Universal Store Trust Badges
+                      </span>
+                      <StoreTrustBadgesTranslationEditor
+                        baseBadges={baseStoreBadges}
+                        value={currentDraft[lang]?.[field] || ""}
+                        dir={isRTL ? "rtl" : "ltr"}
+                        onChange={(next) => updateDraft(lang, field, next)}
+                      />
+                    </label>
+                  );
+                }
+                if (activeModel === "storeSetting" && field === "footerNavConfig" && baseNavColumns && baseNavColumns.length > 0) {
+                  return (
+                    <label key={field} className="block mb-3 last:mb-0">
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--muted)] block mb-1">
+                        Navigation Link Columns
+                      </span>
+                      <FooterNavTranslationEditor
+                        baseColumns={baseNavColumns}
+                        value={currentDraft[lang]?.[field] || ""}
+                        dir={isRTL ? "rtl" : "ltr"}
+                        onChange={(next) => updateDraft(lang, field, next)}
+                      />
+                    </label>
+                  );
+                }
+                if (activeModel === "product" && field === "richDetails" && baseBlocks) {
+                  return (
+                    <label key={field} className="block mb-3 last:mb-0">
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--muted)] block mb-1">
+                        Premium Specs Layout Blocks
+                      </span>
+                      <BlockTranslationEditor
+                        baseBlocks={baseBlocks}
+                        value={currentDraft[lang]?.[field] || ""}
+                        dir={isRTL ? "rtl" : "ltr"}
+                        onChange={(next) => updateDraft(lang, field, next)}
+                      />
+                    </label>
+                  );
+                }
+                if (activeModel === "product" && field === "tabs" && baseTabs) {
+                  return (
+                    <label key={field} className="block mb-3 last:mb-0">
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--muted)] block mb-1">
+                        Custom &amp; Dynamic Tabs
+                      </span>
+                      <TabTranslationEditor
+                        baseTabs={baseTabs}
+                        value={currentDraft[lang]?.[field] || ""}
+                        dir={isRTL ? "rtl" : "ltr"}
+                        onChange={(next) => updateDraft(lang, field, next)}
+                      />
+                    </label>
+                  );
+                }
+                if (activeModel === "blogPost" && field === "content" && baseBlocks) {
+                  return (
+                    <label key={field} className="block mb-3 last:mb-0">
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--muted)] block mb-1">
+                        Editorial Layout Blocks
+                      </span>
+                      <BlockTranslationEditor
+                        baseBlocks={baseBlocks}
+                        value={currentDraft[lang]?.[field] || ""}
+                        dir={isRTL ? "rtl" : "ltr"}
+                        onChange={(next) => updateDraft(lang, field, next)}
+                      />
+                    </label>
+                  );
+                }
+                return (
+                  <label key={field} className="block mb-3 last:mb-0">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--muted)] block mb-1">
+                      {FIELD_LABELS[field] || field}
+                    </span>
+                    <textarea
+                      dir={isRTL ? "rtl" : "ltr"}
+                      rows={field === "content" ? 8 : (currentDraft[lang]?.[field] || "").length > 120 ? 4 : 2}
+                      value={currentDraft[lang]?.[field] || ""}
+                      placeholder={baseValues[field]}
+                      onChange={(e) => updateDraft(lang, field, e.target.value)}
+                      className="w-full bg-[var(--bg)] border border-[var(--border)] rounded-lg px-3 py-2 text-xs text-[var(--text)] focus:border-[var(--gold)] outline-none"
+                    />
+                  </label>
+                );
+              })}
+            </div>
+          ))}
+
+          <div className="flex items-center gap-4">
+            <button
+              type="button"
+              disabled={isSaving || !selectedId}
+              onClick={handleSave}
+              className="px-6 py-2.5 rounded-lg bg-[var(--gold)] text-black text-[10px] font-extrabold uppercase tracking-widest disabled:opacity-50 hover:brightness-110 transition-all"
+            >
+              {isSaving ? "Saving\u2026" : "Save Translations"}
+            </button>
+            {status && <span className="text-[11px] text-[var(--muted)]">{status}</span>}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
+
+export default TranslationsTab;

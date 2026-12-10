@@ -1,0 +1,615 @@
+// prisma/schema.prisma
+// Master enterprise Prisma schema for the MAISON luxury e-commerce platform.
+// Defines all database models, relations, and compound indexes optimized
+// for performance. Uses PostgreSQL with JSONB fields for flexible data structures.
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+generator client {
+  provider        = "prisma-client-js"
+  previewFeatures = ["fullTextSearch"]
+}
+
+// ─────────────────────────────────────────────────────────────
+// 1. PRODUCT MODEL & PROMOTIONAL INDICES
+// ─────────────────────────────────────────────────────────────
+model Product {
+  id                      Int      @id @default(autoincrement())
+  sku                     String?
+  image                   String   @db.Text
+  category                String
+  title                   String
+  price                   Float
+  oldPrice                Float?
+  rating                  Float    @default(5.0)
+  reviewsCount            Int      @default(0)
+  soldLast24h             Int?
+  details                 String?  @db.Text
+  care                    String?  @db.Text
+  isFlashSale             Boolean  @default(false)
+  isTrending              Boolean  @default(false)
+  isDealOfTheDay          Boolean  @default(false)
+  badgeText               String?
+  privateServicesEnabled  Boolean  @default(true)
+  giftWrapAllowed         Boolean  @default(true)
+  monogramAllowed         Boolean  @default(true)
+  monogramX               Int?
+  monogramY               Int?
+  monogramWidth           Int?     @default(30)
+  monogramRotation        Int?     @default(0)
+  mtmAllowed              Boolean  @default(false)
+  arEnabled               Boolean  @default(true)
+  threeSixtyEnabled       Boolean  @default(true)
+  arGltfUrl               String?  @db.Text
+  arUsdzUrl               String?  @db.Text
+  sizeChartTemplateId     String?
+
+  // Referential integrity for content rows that reference a product.
+  orderItems              OrderItem[]
+  reviews                 Review[]
+  questions               Question[]
+  waitlistEntries         Waitlist[]
+  ugcPosts                UgcPost[]
+
+  // Native PostgreSQL JSONB fields for flexible configuration.
+  variants                Json     @default("[]")
+  sizes                   Json?
+  attributes              Json?
+  skus                    Json?
+  richDetails             Json?
+  tabs                    Json?
+  bundleConfig            Json?
+  translations            Json?
+  mixAndMatchConfig       Json?
+  bnplConfig              Json?
+  passportConfig          Json?
+  sourcingConfig          Json?
+  outletStock             Json?
+  fbtConfig               Json?
+  customTrustBadges       Json?
+  threeSixtyFrames        Json?
+
+  createdAt               DateTime @default(now())
+  updatedAt               DateTime @updatedAt
+
+  // Performance indexes for common query patterns.
+  @@index([category])
+  @@index([price])
+  @@index([rating])
+  @@index([isFlashSale])
+  @@index([isTrending])
+  @@index([isDealOfTheDay])
+  @@index([createdAt(sort: Desc)])
+  @@index([category, price])
+}
+
+// ─────────────────────────────────────────────────────────────
+// 2. ORDER MODEL & LEDGER COMPOUND INDICES
+// ─────────────────────────────────────────────────────────────
+model Order {
+  id             String   @id
+  patronName     String
+  email          String
+  phone          String
+  address        String   @db.Text
+  city           String
+  postcode       String
+  status         String   @default("Ordered")
+  total          Float
+  items          String   @db.Text
+
+  // Structured fields for detailed order management.
+  orderItems     Json?
+  couponCode     String?
+  discountAmount Float?   @default(0)
+  shippingCost   Float?   @default(0)
+  taxCost        Float?   @default(0)
+
+  lineItems      OrderItem[]
+  payments       Payment[]
+
+  date           DateTime @default(now())
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  // Indexes for order search and customer directory performance.
+  @@index([email])
+  @@index([status])
+  @@index([date(sort: Desc)])
+  @@index([email, status])
+  @@index([status, date(sort: Desc)])
+  @@index([couponCode])
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 2b. NORMALIZED ORDER ITEMS & PAYMENT LEDGER
+// ─────────────────────────────────────────────────────────────────────────────
+model OrderItem {
+  id         String   @id @default(uuid())
+  orderId    String
+  productId  Int?
+  title      String
+  color      String   @default("Default")
+  size       String   @default("Standard")
+  quantity   Int
+  unitPrice  Float
+  totalPrice Float
+  image      String?
+  sku        String?
+  isFreeGift Boolean  @default(false)
+
+  order   Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
+
+  @@index([orderId])
+  @@index([productId])
+}
+
+model Payment {
+  id              String    @id @default(uuid())
+  orderId         String
+  method          String
+  provider        String    @default("Manual")
+  status          String    @default("Ordered")
+  amount          Float
+  currency        String    @default("usd")
+  stripeSessionId String?
+  walletApplied   Float     @default(0)
+  paidAt          DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([orderId])
+  @@index([stripeSessionId])
+}
+
+// ─────────────────────────────────────────────────────────────
+// 3. REVIEWS & RATINGS COMPOUND INDICES
+// ─────────────────────────────────────────────────────────────
+model Review {
+  id           String   @id @default(uuid())
+  productId    Int
+  author       String
+  avatar       String?  @db.Text
+  rating       Float
+  title        String
+  content      String   @db.Text
+  verified     Boolean  @default(true)
+  helpfulCount Int      @default(0)
+  images       Json?
+  videos       Json?
+  response     String?  @db.Text
+  date         DateTime @default(now())
+  createdAt    DateTime @default(now())
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  // Indexes for fast filtering by product and rating.
+  @@index([productId])
+  @@index([productId, rating])
+  @@index([productId, date(sort: Desc)])
+}
+
+// ─────────────────────────────────────────────────────────────
+// 4. QUESTIONS & ANSWERS INDICES
+// ─────────────────────────────────────────────────────────────
+model Question {
+  id           String   @id @default(uuid())
+  productId    Int
+  author       String
+  avatar       String?  @db.Text
+  content      String   @db.Text
+  helpfulCount Int      @default(0)
+  date         DateTime @default(now())
+  answers      Answer[]
+  createdAt    DateTime @default(now())
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@index([productId])
+  @@index([productId, date(sort: Desc)])
+}
+
+model Answer {
+  id           String   @id @default(uuid())
+  questionId   String
+  author       String
+  avatar       String?  @db.Text
+  role         String   @default("community")
+  content      String   @db.Text
+  helpfulCount Int      @default(0)
+  date         DateTime @default(now())
+  question     Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  createdAt    DateTime @default(now())
+
+  @@index([questionId])
+}
+
+// ─────────────────────────────────────────────────────────────
+// 5. WAITLIST DEMAND TRACKING INDICES
+// ─────────────────────────────────────────────────────────────
+model Waitlist {
+  id        String   @id @default(uuid())
+  productId Int
+  email     String
+  variant   String?
+  size      String?
+  status    String   @default("Pending")
+  date      DateTime @default(now())
+  createdAt DateTime @default(now())
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  // Optimized for restock notification queries.
+  @@index([productId, status])
+  @@index([email, productId])
+  @@index([status, date(sort: Desc)])
+}
+
+// ─────────────────────────────────────────────────────────────
+// 6. BLOG JOURNAL & CATEGORY INDICES
+// ─────────────────────────────────────────────────────────────
+model BlogPost {
+  id        String   @id
+  image     String   @db.Text
+  category  String
+  title     String
+  excerpt   String   @db.Text
+  content   String?  @db.Text
+  // Per-language overrides: { bn: { title, excerpt }, ar: { ... } }
+  translations Json?
+  date      DateTime @default(now())
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([category])
+  @@index([date(sort: Desc)])
+}
+
+// ─────────────────────────────────────────────────────────────
+// 7. USER, AUTH & SESSIONS
+// ─────────────────────────────────────────────────────────────
+model User {
+  id            String    @id @default(cuid())
+  name          String?
+  email         String?   @unique
+  emailVerified DateTime?
+  image         String?   @db.Text
+  passwordHash  String?
+  role          String    @default("user")
+  accounts      Account[]
+  sessions      Session[]
+  phone         String?
+  balance       Float     @default(150.0)
+  status        String    @default("Active")
+  joinedDate    DateTime  @default(now())
+  addresses     Address[]
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@index([role])
+  @@index([status])
+}
+
+model Account {
+  id                 String  @id @default(cuid())
+  userId             String
+  type               String
+  provider           String
+  providerAccountId  String
+  refresh_token      String? @db.Text
+  access_token       String? @db.Text
+  expires_at         Int?
+  token_type         String?
+  scope              String?
+  id_token           String? @db.Text
+  session_state      String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  @@index([userId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model Address {
+  id       String @id @default(uuid())
+  type     String
+  name     String
+  street   String @db.Text
+  city     String
+  postcode String
+  phone    String
+  userId   String
+  user     User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
+
+// ─────────────────────────────────────────────────────────────
+// 8. STORE CONFIGURATION, OUTLETS & LOGISTICS
+// ─────────────────────────────────────────────────────────────
+model StoreOutlet {
+  id        String   @id @default(uuid())
+  name      String
+  city      String
+  address   String   @db.Text
+  phone     String?
+  lat       Float
+  lng       Float
+  enabled   Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([enabled])
+  @@index([city])
+}
+
+model ContactMessage {
+  id        String   @id @default(uuid())
+  name      String
+  email     String
+  subject   String
+  message   String   @db.Text
+  date      DateTime @default(now())
+  createdAt DateTime @default(now())
+
+  @@index([date(sort: Desc)])
+}
+
+model SizeChartTemplate {
+  id           String   @id @default(uuid())
+  name         String
+  headers      Json
+  rows         Json
+  guideImage   String?  @db.Text
+  instructions String?  @db.Text
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+model Coupon {
+  id           String   @id @default(uuid())
+  code         String   @unique
+  discountType String
+  value        Float
+  minSubtotal  Float
+  createdAt    DateTime @default(now())
+}
+
+model ShippingZone {
+  id              String   @id @default(uuid())
+  regionName      String
+  taxRate         Float
+  shippingCharge  Float
+  deliveryDaysMin Int?     @default(2)
+  deliveryDaysMax Int?     @default(3)
+  createdAt       DateTime @default(now())
+
+  @@index([regionName])
+}
+
+model CustomPaymentMethod {
+  id           String   @id @default(uuid())
+  name         String
+  accountInfo  String   @db.Text
+  instructions String   @db.Text
+  enabled      Boolean  @default(true)
+  date         DateTime @default(now())
+  createdAt    DateTime @default(now())
+
+  @@index([enabled])
+}
+
+model HeroSlide {
+  id        String   @id @default(uuid())
+  type      String   @default("image")
+  mediaUrl  String   @db.Text
+  subtitle  String
+  title     String   @db.Text
+  ctaText   String   @default("Explore Collection")
+  ctaLink   String   @default("/shop")
+  order     Int      @default(0)
+  // Per-language overrides: { bn: { title, subtitle, ctaText }, ar: { ... } }
+  translations Json?
+  createdAt DateTime @default(now())
+
+  @@index([order])
+}
+
+model UgcPost {
+  id           String   @id @default(uuid())
+  image        String   @db.Text
+  username     String
+  likes        Int      @default(150)
+  productId    Int
+  instagramUrl String?  @db.Text
+  date         DateTime @default(now())
+  createdAt    DateTime @default(now())
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@index([productId])
+  @@index([date(sort: Desc)])
+}
+
+model Lookbook {
+  id           String   @id @default(uuid())
+  title        String
+  description  String   @db.Text
+  image        String   @db.Text
+  category     String   @default("Editorial")
+  designerNote String?  @db.Text
+  translations Json?
+  productIds   Json
+  date         DateTime @default(now())
+  createdAt    DateTime @default(now())
+
+  @@index([category])
+  @@index([date(sort: Desc)])
+}
+
+model Testimonial {
+  id        String   @id @default(uuid())
+  name      String
+  title     String?
+  avatar    String?  @db.Text
+  quote     String   @db.Text
+  rating    Float    @default(5.0)
+  image     String?  @db.Text
+  video     String?  @db.Text
+  verified  Boolean  @default(true)
+  date      DateTime @default(now())
+  createdAt DateTime @default(now())
+
+  @@index([verified])
+  @@index([date(sort: Desc)])
+}
+
+model NewsletterSubscriber {
+  id        String   @id @default(uuid())
+  email     String   @unique
+  date      DateTime @default(now())
+  createdAt DateTime @default(now())
+}
+
+model Faq {
+  id        String   @id @default(uuid())
+  question  String   @db.Text
+  answer    String   @db.Text
+  translations Json?
+  order     Int      @default(0)
+  date      DateTime @default(now())
+  createdAt DateTime @default(now())
+
+  @@index([order])
+}
+
+model PressLogo {
+  id        String   @id @default(uuid())
+  name      String
+  logoUrl   String?  @db.Text
+  linkUrl   String?  @db.Text
+  order     Int      @default(0)
+  date      DateTime @default(now())
+  createdAt DateTime @default(now())
+
+  @@index([order])
+}
+
+model StoreSetting {
+  id                     String   @id @default("store-config-default")
+  storeName              String   @default("Maison")
+  monogramFee            Float?   @default(15.0)
+  mtmPercent             Float?   @default(25.0)
+  storeLogoUrl           String?  @db.Text
+  storeLogoDarkUrl       String?  @db.Text
+  pwaIconUrl             String?  @db.Text
+  headerNavConfig        Json?
+  footerBrandDesc        String?  @default("Established on the philosophy of patience and precision. Crafting timeless heritage goods intended to last generations.") @db.Text
+  footerNavConfig        Json?
+  footerCopyrightText    String?  @default("reserves. All rights protected.")
+  translations           Json?
+  supportEmail           String   @default("hello@maison.com")
+  contactPhone           String   @default("+1 (555) 019-2834")
+  whatsappNumber         String?  @default("")
+  storeAddress           String   @default("123 Luxury Ave, New York, NY 10001")
+  currencySymbol         String   @default("$")
+  facebookUrl            String   @default("https://facebook.com")
+  instagramUrl           String   @default("https://instagram.com")
+  twitterUrl             String   @default("https://twitter.com")
+  homepageLayout         Json?
+  themeSettings          Json?
+  trustBadgesConfig      Json?
+  bankName               String?  @default("Maison Commercial Bank PLC")
+  bankAccName            String?  @default("Maison Luxury Holdings Ltd")
+  bankAccNumber          String?  @default("XXXX-XXXX-XXXX-0000")
+  bankRoutingSwift       String?  @default("SWIFTXXXX (Routing: 000000000)")
+  bankInstructions       String?  @default("Please initiate wire transfer from your banking app and attach deposit slip below.") @db.Text
+  newsletterTitle        String?  @default("Unlock 10% Off Your First Order")
+  newsletterSubtitle     String?  @default("La Maison VIP Privilege")
+  newsletterDesc         String?  @default("Join our private circle to instantly receive a complimentary voucher code for your initial order.") @db.Text
+  newsletterCtaText      String?  @default("Claim Discount")
+  newsletterCouponCode   String?  @default("WELCOME10")
+  craftsmanshipVideoSrc  String?  @default("https://assets.mixkit.co/videos/preview/mixkit-fashion-woman-with-silver-glitter-eyeshadow-40192-large.mp4") @db.Text
+  craftsmanshipPosterSrc String?  @default("https://images.unsplash.com/photo-1490481651871-ab68de25d43d?w=1200&q=80") @db.Text
+  craftsmanshipTitle     String?  @default("Craftsmanship & Heritage")
+  craftsmanshipSubtitle  String?  @default("Every stitch tells a story of patience, precision, and passion.")
+  craftsmanshipCtaText   String?  @default("Discover Our Artisanal Roots")
+  craftsmanshipCtaLink   String?  @default("/about")
+  statsConfig            Json?
+  cartProgressBarConfig  Json?
+  productBadgesConfig    Json?
+  categoryCustomConfig   Json?
+  socialLinksConfig      Json?
+  paymentBadgesConfig    Json?
+
+  // Payment gateway visibility switches and custom channel descriptors
+  enableOnlinePayment      Boolean? @default(true)
+  onlinePaymentTitle       String?  @default("Card & Online Payment")
+  onlinePaymentMethodsText String?  @default("Visa, Mastercard, Amex, PayPal, Apple Pay, Google Pay")
+  enableMfs                Boolean? @default(true)
+  enableBankWire           Boolean? @default(true)
+  enableCod                Boolean? @default(true)
+
+  // Live Forex conversion and active ISO currency configuration
+  currencyCode             String?  @default("USD")
+  autoConvertRates         Boolean? @default(true)
+
+  // Buyer-defined custom currencies (code + symbol) beyond the bundled
+  // ISO presets. Shape: [{ code: "MYR", symbol: "RM" }, ...]
+  customCurrencies         Json?
+
+  // Admin-managed email delivery (Resend / SMTP) and payment gateway
+  // credentials. Secrets inside these blobs are stored AES-256-GCM
+  // encrypted (see lib/secure-settings.ts).
+  emailConfig             Json?
+  paymentConfig           Json?
+
+  // Admin-managed storefront languages and default locale.
+  languageConfig          Json?
+
+  // Admin-managed Telegram alert bot credentials.
+  telegramConfig          Json?
+
+  createdAt              DateTime @default(now())
+  updatedAt              DateTime @updatedAt
+  gaMeasurementId        String?  @default("")
+  fbPixelId              String?  @default("")
+  gtmContainerId         String?  @default("")
+  enableGa4              Boolean  @default(true)
+  enableFbPixel          Boolean  @default(true)
+  enableGtm              Boolean  @default(true)
+  enableEcommerceEvents  Boolean  @default(true)
+  enableSocialToast      Boolean? @default(true)
+  socialToastMode        String?  @default("real")
+  socialToastInterval    Int?     @default(15)
+  socialToastNames       String?  @db.Text
+  socialToastCities      String?  @db.Text
+  deliveryCutoffHour     Int?     @default(17)
+  deliveryStartDays      Int?     @default(2)
+  deliveryEndDays        Int?     @default(3)
+}

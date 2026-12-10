@@ -1,0 +1,608 @@
+// context/CartContext.tsx
+"use client";
+
+import type {
+  ReactNode} from "react";
+import { createContext, useContext, useState, useEffect, useCallback, useMemo } from "react";
+import { trackAddToCart } from "@/lib/analytics";
+import type { Product, Variant, CartItem } from "@/types/ecommerce";
+import { useProducts } from "./ProductsContext";
+import { useFeedback } from "./FeedbackContext";
+import { recalculateCartItems, findMatchingSKU } from "@/lib/cartCalculations";
+
+interface CartContextType {
+  cart: CartItem[];
+  wishlist: Product[];
+  toggleWishlist: (product: Product) => void;
+  isInWishlist: (productId: number) => boolean;
+  cartOpen: boolean;
+  setCartOpen: (open: boolean) => void;
+  searchOpen: boolean;
+  setSearchOpen: (open: boolean) => void;
+  totalItems: number;
+  subtotal: number;
+  addToCart: (
+    product: Product,
+    variant: Variant,
+    size: string,
+    openDrawer?: boolean,
+    customPrice?: number | null,
+    originalPrice?: number | null,
+    promoType?: "bundle" | "lookbook" | "standard"
+  ) => void;
+  addBundleToCart: (
+    product: Product,
+    bundleItems: { variant: Variant; size: string; price: number; originalPrice: number }[]
+  ) => void;
+  updateQuantity: (cartItemId: string, amount: number) => void;
+  removeItem: (cartItemId: string) => void;
+  updateCartItemVariant: (cartItemId: string, newColor: string, newSize: string) => void;
+  hideBottomNav: boolean;
+  setHideBottomNav: (hide: boolean) => void;
+  quickViewProduct: Product | null;
+  openQuickView: (product: Product) => void;
+  closeQuickView: () => void;
+}
+
+const CartContext = createContext<CartContextType | undefined>(undefined);
+
+export function CartProvider({ children }: { children: ReactNode }) {
+  const [cart, setCart] = useState<CartItem[]>([]);
+  const [wishlist, setWishlist] = useState<Product[]>([]);
+  const [cartOpen, setCartOpen] = useState<boolean>(false);
+  const [searchOpen, setSearchOpen] = useState<boolean>(false);
+  const [hideBottomNav, setHideBottomNav] = useState<boolean>(false);
+  const [quickViewProduct, setQuickViewProduct] = useState<Product | null>(null);
+  const [isClientReady, setIsClientReady] = useState<boolean>(false);
+
+  const { products, storeSettings } = useProducts();
+  const { showToast } = useFeedback();
+
+  // Dynamic fee configuration resolved from global store settings
+  const dynamicMonogramFee = Number(storeSettings?.monogramFee ?? 15);
+  const dynamicMtmPercent = Number(storeSettings?.mtmPercent ?? 25);
+
+  // Subtle haptic vibration for supported mobile devices
+  const triggerHaptic = useCallback(() => {
+    if (typeof window !== "undefined" && "vibrate" in navigator) {
+      try {
+        navigator.vibrate(15);
+      } catch (_err) {}
+    }
+  }, []);
+
+  const openQuickView = useCallback((product: Product) => {
+    setQuickViewProduct(product);
+  }, []);
+
+  const closeQuickView = useCallback(() => {
+    setQuickViewProduct(null);
+  }, []);
+
+  // Restore cart and wishlist from browser storage on mount
+  useEffect(() => {
+    setIsClientReady(true);
+
+    try {
+      const savedCart = localStorage.getItem("maison_cart");
+      if (savedCart) {
+        const parsed = JSON.parse(savedCart);
+        if (Array.isArray(parsed)) {
+          setCart(parsed);
+        } else {
+          localStorage.removeItem("maison_cart");
+        }
+      }
+    } catch (error) {
+      console.warn("[CartContext] Failed to parse cart from storage:", error);
+      localStorage.removeItem("maison_cart");
+    }
+
+    try {
+      const savedWishlist = localStorage.getItem("maison_wishlist");
+      if (savedWishlist) {
+        const parsed = JSON.parse(savedWishlist);
+        if (Array.isArray(parsed)) {
+          setWishlist(parsed);
+        } else {
+          localStorage.removeItem("maison_wishlist");
+        }
+      }
+    } catch (error) {
+      console.warn("[CartContext] Failed to parse wishlist from storage:", error);
+      localStorage.removeItem("maison_wishlist");
+    }
+  }, []);
+
+  // Sync cart changes to localStorage
+  useEffect(() => {
+    if (!isClientReady) return;
+    try {
+      if (cart.length > 0) {
+        localStorage.setItem("maison_cart", JSON.stringify(cart));
+      } else {
+        localStorage.removeItem("maison_cart");
+      }
+    } catch (error) {
+      console.error("[CartContext] Storage sync error for cart:", error);
+    }
+  }, [cart, isClientReady]);
+
+  // [FIX] Lightweight Wishlist Storage: ভারী ফিল্ড (4K zoom, passport, rich blocks) বাদ দিয়ে কেবল প্রয়োজনীয় ডাটা সেভ করা
+  useEffect(() => {
+    if (!isClientReady) return;
+    try {
+      if (wishlist.length > 0) {
+        const lightweightWishlist = wishlist.map((p) => ({
+          id: p.id,
+          title: p.title,
+          price: p.price,
+          oldPrice: p.oldPrice,
+          image: p.image,
+          category: p.category,
+          rating: p.rating,
+          reviewsCount: p.reviewsCount,
+          variants: p.variants?.slice(0, 3).map((v) => ({ color: v.color, image: v.image })),
+          sizes: p.sizes,
+        }));
+        localStorage.setItem("maison_wishlist", JSON.stringify(lightweightWishlist));
+      } else {
+        localStorage.removeItem("maison_wishlist");
+      }
+    } catch (error) {
+      console.error("[CartContext] Storage sync error for wishlist:", error);
+    }
+  }, [wishlist, isClientReady]);
+
+  // Recalculate dynamic discounts when product catalog or settings change
+  useEffect(() => {
+    if (products.length > 0) {
+      setCart((prev) =>
+        prev.length > 0 ? recalculateCartItems(prev, products, dynamicMonogramFee, dynamicMtmPercent) : prev
+      );
+    }
+  }, [products, dynamicMonogramFee, dynamicMtmPercent]);
+
+  // Primary Add to Cart handler with inventory validation and promotion isolation
+  const addToCart = useCallback((
+    product: Product,
+    variant: Variant,
+    size: string,
+    openDrawer: boolean = true,
+    customPrice: number | null = null,
+    originalPrice: number | null = null,
+    promoType: "bundle" | "lookbook" | "standard" = "standard"
+  ) => {
+    triggerHaptic();
+
+    let availableStock = 35;
+    let resolvedSize = size;
+    const matchedSku = findMatchingSKU(product.skus, variant.color, size);
+
+    if (matchedSku && typeof matchedSku.stock === "number") {
+      availableStock = matchedSku.stock;
+      // Hydrate missing specs attributes from matched SKU for accurate invoices and drawer display
+      if ((!size || size === "Standard" || !size.includes(":")) && matchedSku.specs && Object.keys(matchedSku.specs).length > 0) {
+        resolvedSize = Object.entries(matchedSku.specs).map(([k, v]) => `${k}:${v}`).join(", ");
+      }
+    } else if (product.skus && Array.isArray(product.skus) && product.skus.length > 0) {
+      // Aggregate available stock for this variant color if SKU Matrix is active
+      const skusForColor = product.skus.filter(
+        (s) => (s.color || "default").trim().toLowerCase() === (variant.color || "default").trim().toLowerCase()
+      );
+      if (skusForColor.length > 0) {
+        availableStock = skusForColor.reduce((sum, s) => sum + (Number(s.stock) || 0), 0);
+      }
+    } else if (typeof variant.stock === "number" && variant.stock > 0) {
+      availableStock = variant.stock;
+    } else if (variant.stock && Number(variant.stock) > 0) {
+      availableStock = Number(variant.stock);
+    }
+
+    const cartItemId = `${product.id}-${variant.color}-${resolvedSize}-${promoType}`;
+
+    setCart((prevCart) => {
+      const existingIndex = prevCart.findIndex((item) => item.cartItemId === cartItemId);
+      const currentQty = existingIndex > -1 ? prevCart[existingIndex].quantity : 0;
+
+      if (currentQty + 1 > availableStock) {
+        showToast(
+          availableStock <= 0
+            ? `"${product.title}" (${variant.color}) is currently out of stock.`
+            : `Only ${availableStock} units available in stock for this selection.`,
+          "error"
+        );
+        return prevCart;
+      }
+
+      const activePrice = customPrice !== null ? customPrice : product.price;
+      const activeOriginalPrice =
+        originalPrice !== null
+          ? originalPrice
+          : customPrice !== null
+          ? customPrice
+          : variant.price || product.price;
+
+      let nextCart: CartItem[];
+      if (existingIndex > -1) {
+        nextCart = prevCart.map((item, idx) =>
+          idx === existingIndex
+            ? {
+                ...item,
+                quantity: item.quantity + 1,
+                price: activePrice,
+                originalPrice: activeOriginalPrice,
+              }
+            : item
+        );
+      } else {
+        nextCart = [
+          ...prevCart,
+          {
+            cartItemId,
+            id: product.id,
+            name: product.title,
+            price: activePrice,
+            originalPrice: activeOriginalPrice,
+            image: variant.image,
+            color: variant.color,
+            size: size,
+            quantity: 1,
+            promoType,
+          },
+        ];
+      }
+      return recalculateCartItems(nextCart, products, dynamicMonogramFee, dynamicMtmPercent);
+    });
+
+    if (openDrawer) setCartOpen(true);
+    trackAddToCart({
+      id: product.id,
+      title: product.title,
+      category: product.category,
+      price: customPrice !== null ? customPrice : product.price,
+      quantity: 1,
+    });
+  }, [products, dynamicMonogramFee, dynamicMtmPercent, showToast, triggerHaptic]);
+
+  // Adds an entire bundle atomically with multi-attribute SKU inventory evaluation
+  const addBundleToCart = useCallback((
+    product: Product,
+    bundleItems: { variant: Variant; size: string; price: number; originalPrice: number }[]
+  ) => {
+    triggerHaptic();
+
+    setCart((prevCart) => {
+      const nextCart = [...prevCart];
+
+      for (const bItem of bundleItems) {
+        // Tag bundle items with distinct promo identifier
+        const cartItemId = `${product.id}-${bItem.variant.color}-${bItem.size}-bundle`;
+        const existingIndex = nextCart.findIndex((i) => i.cartItemId === cartItemId);
+
+        // Resolve accurate SKU inventory
+        let availableStock = 35;
+        const matchedSku = findMatchingSKU(product.skus, bItem.variant.color, bItem.size);
+
+        if (matchedSku && typeof matchedSku.stock === "number") {
+          availableStock = matchedSku.stock;
+        } else if (typeof bItem.variant.stock === "number") {
+          availableStock = bItem.variant.stock;
+        } else if (bItem.variant.stock && Number(bItem.variant.stock) > 0) {
+          availableStock = Number(bItem.variant.stock);
+        }
+
+        const currentQty = existingIndex > -1 ? nextCart[existingIndex].quantity : 0;
+        if (currentQty + 1 > availableStock) {
+          showToast(`Only ${availableStock} units available in stock for "${product.title}" (${bItem.variant.color}).`, "error");
+          continue;
+        }
+
+        if (existingIndex > -1) {
+          nextCart[existingIndex] = {
+            ...nextCart[existingIndex],
+            quantity: nextCart[existingIndex].quantity + 1,
+            price: bItem.price,
+            originalPrice: bItem.originalPrice,
+          };
+        } else {
+          nextCart.push({
+            cartItemId,
+            id: product.id,
+            name: product.title,
+            price: bItem.price,
+            originalPrice: bItem.originalPrice,
+            image: bItem.variant.image,
+            color: bItem.variant.color,
+            size: bItem.size,
+            quantity: 1,
+            promoType: "bundle",
+          });
+        }
+      }
+
+      return recalculateCartItems(nextCart, products, dynamicMonogramFee, dynamicMtmPercent);
+    });
+
+    setCartOpen(true);
+  }, [products, dynamicMonogramFee, dynamicMtmPercent, showToast, triggerHaptic]);
+
+  // Toggle item in wishlist
+  const toggleWishlist = useCallback(
+    (product: Product) => {
+      triggerHaptic();
+      setWishlist((prevWishlist) => {
+        const exists = prevWishlist.some((item) => item.id === product.id);
+        if (exists) {
+          showToast(`Removed "${product.title}" from saved wishlist.`, "info");
+          return prevWishlist.filter((item) => item.id !== product.id);
+        } else {
+          showToast(`Saved "${product.title}" to your private wishlist.`, "success");
+          return [...prevWishlist, product];
+        }
+      });
+    },
+    [showToast, triggerHaptic]
+  );
+
+  // Verify wishlist existence
+  const isInWishlist = useCallback(
+    (productId: number): boolean => {
+      return wishlist.some((item) => item.id === productId);
+    },
+    [wishlist]
+  );
+
+  // Updates item quantity while enforcing SKU inventory constraints
+  const updateQuantity = useCallback((cartItemId: string, amount: number) => {
+    triggerHaptic();
+    setCart((prevCart) => {
+      const target = prevCart.find((item) => item.cartItemId === cartItemId);
+      if (!target) return prevCart;
+
+      const prod = products.find((p) => p.id === target.id);
+      let maxStock = 35;
+
+      if (prod) {
+        const matchedSKU = findMatchingSKU(prod.skus, target.color, target.size);
+        if (matchedSKU && typeof matchedSKU.stock === "number") {
+          maxStock = matchedSKU.stock;
+        } else {
+          const matchedVariant = prod.variants?.find(
+            (v) => (v.color || "").trim().toLowerCase() === (target.color || "").trim().toLowerCase()
+          );
+          if (matchedVariant && typeof matchedVariant.stock === "number") {
+            maxStock = matchedVariant.stock;
+          }
+        }
+      }
+
+      const newQty = target.quantity + amount;
+
+      if (newQty > maxStock) {
+        showToast(`Only ${maxStock} units available in stock for this selection.`, "error");
+        return prevCart;
+      }
+
+      const nextCart = prevCart
+        .map((item) => {
+          if (item.cartItemId === cartItemId) {
+            return newQty > 0 ? { ...item, quantity: newQty } : null;
+          }
+          return item;
+        })
+        .filter((item): item is CartItem => item !== null);
+
+      return recalculateCartItems(nextCart, products, dynamicMonogramFee, dynamicMtmPercent);
+    });
+  }, [products, dynamicMonogramFee, dynamicMtmPercent, showToast, triggerHaptic]);
+
+  // Decrements unit or removes item, recalculating progressive tier discounts
+  const removeItem = useCallback((cartItemId: string) => {
+    triggerHaptic();
+    setCart((prevCart) => {
+      const target = prevCart.find((i) => i.cartItemId === cartItemId);
+      if (!target) return prevCart;
+
+      let nextCart: CartItem[];
+      // If item has multiple quantity in cart, decrement by 1 instead of wiping out the row
+      if (target.quantity > 1) {
+        nextCart = prevCart.map((item) =>
+          item.cartItemId === cartItemId
+            ? { ...item, quantity: item.quantity - 1 }
+            : item
+        );
+      } else {
+        nextCart = prevCart.filter((item) => item.cartItemId !== cartItemId);
+      }
+
+      return recalculateCartItems(nextCart, products, dynamicMonogramFee, dynamicMtmPercent);
+    });
+  }, [products, dynamicMonogramFee, dynamicMtmPercent, triggerHaptic]);
+
+  // Safe in-cart variant switcher
+  const updateCartItemVariant = useCallback((cartItemId: string, newColor: string, newSize: string) => {
+    triggerHaptic();
+
+    setCart((prevCart) => {
+      const targetItem = prevCart.find((i) => i.cartItemId === cartItemId);
+      if (!targetItem) return prevCart;
+
+      const prod = products.find((p) => p.id === targetItem.id);
+      if (!prod) return prevCart;
+
+      if (
+        targetItem.size &&
+        (targetItem.size.includes("Bespoke") ||
+          targetItem.size.includes("Monogram") ||
+          targetItem.size.includes("Gift Wrapped"))
+      ) {
+        showToast("Personalized items cannot be modified directly from bag.", "info");
+        return prevCart;
+      }
+
+      const rawVariants: Variant[] = Array.isArray(prod.variants)
+        ? prod.variants
+        : typeof prod.variants === "string"
+        ? JSON.parse(prod.variants)
+        : [];
+
+      const targetVariant =
+        rawVariants.find(
+          (v: Variant) => (v.color || "").trim().toLowerCase() === newColor.trim().toLowerCase()
+        ) || rawVariants[0] || { color: newColor, image: targetItem.image, price: prod.price, stock: 35 };
+
+      let resolvedPrice = prod.price || targetItem.price || 0;
+      if (targetVariant.price !== undefined && targetVariant.price !== null && targetVariant.price !== "") {
+        const numPrice = Number(targetVariant.price);
+        if (numPrice > 0) resolvedPrice = numPrice;
+      }
+
+      // Resolve accurate inventory stock (never fallback to 35 if actual stock is 0)
+      let availableStock = 0;
+      const matchedSku = findMatchingSKU(prod.skus, newColor, newSize);
+
+      if (matchedSku && typeof matchedSku.stock === "number") {
+        availableStock = matchedSku.stock;
+        if (Number(matchedSku.price) > 0) resolvedPrice = Number(matchedSku.price);
+      } else if (typeof targetVariant.stock === "number") {
+        availableStock = targetVariant.stock;
+      } else if (targetVariant.stock && Number(targetVariant.stock) >= 0) {
+        availableStock = Number(targetVariant.stock);
+      } else {
+        availableStock = 35;
+      }
+
+      // Block switching to an out-of-stock variant
+      if (availableStock <= 0) {
+        showToast(`"${prod.title}" (${newColor} · ${newSize}) is out of stock.`, "error");
+        return prevCart;
+      }
+
+      // Block if current cart quantity exceeds available stock of the new variant
+      const currentQty = Math.max(1, targetItem.quantity || 1);
+      if (currentQty > availableStock) {
+        showToast(`Only ${availableStock} units available for ${newColor} · ${newSize}. Please reduce quantity.`, "error");
+        return prevCart;
+      }
+
+      // Surcharges for non-SKU size variants
+      if (!matchedSku) {
+        const cleanSize = (newSize || "").split("(")[0].trim().toUpperCase();
+        if (cleanSize === "L") resolvedPrice += 10;
+        else if (cleanSize === "XL") resolvedPrice += 20;
+      }
+
+      const guaranteedQuantity = Math.min(currentQty, availableStock > 0 ? availableStock : currentQty);
+      const newCartItemId = `${targetItem.id}-${newColor}-${newSize}-${targetItem.promoType || "standard"}`;
+
+      const existingCombinationIndex = prevCart.findIndex(
+        (i) => i.cartItemId === newCartItemId && i.cartItemId !== cartItemId
+      );
+
+      let nextCart: CartItem[];
+
+      if (existingCombinationIndex > -1) {
+        const existingItem = prevCart[existingCombinationIndex];
+        const mergedQuantity = Math.min(
+          existingItem.quantity + currentQty,
+          availableStock > 0 ? availableStock : existingItem.quantity + currentQty
+        );
+
+        nextCart = prevCart
+          .filter((i) => i.cartItemId !== cartItemId)
+          .map((i) =>
+            i.cartItemId === newCartItemId
+              ? {
+                  ...i,
+                  quantity: Math.max(1, mergedQuantity),
+                  price: resolvedPrice,
+                  originalPrice: resolvedPrice,
+                  image: targetVariant.image || i.image,
+                }
+              : i
+          );
+        showToast(`Merged into existing ${newColor} · ${newSize} in bag.`, "info");
+      } else {
+        nextCart = prevCart.map((i) =>
+          i.cartItemId === cartItemId
+            ? {
+                ...i,
+                cartItemId: newCartItemId,
+                color: newColor,
+                size: newSize,
+                image: targetVariant.image || i.image,
+                price: resolvedPrice,
+                originalPrice: resolvedPrice,
+                quantity: Math.max(1, guaranteedQuantity),
+              }
+            : i
+        );
+        showToast(`Selection updated to ${newColor} · ${newSize}.`, "success");
+      }
+
+      return recalculateCartItems(nextCart, products, dynamicMonogramFee, dynamicMtmPercent);
+    });
+  }, [products, dynamicMonogramFee, dynamicMtmPercent, showToast, triggerHaptic]);
+
+  const totalItems = useMemo(() => cart.reduce((sum, item) => sum + item.quantity, 0), [cart]);
+  const subtotal = useMemo(() => cart.reduce((sum, item) => sum + item.price * item.quantity, 0), [cart]);
+
+  const value = useMemo(
+    () => ({
+      cart,
+      wishlist,
+      toggleWishlist,
+      isInWishlist,
+      cartOpen,
+      setCartOpen,
+      searchOpen,
+      setSearchOpen,
+      totalItems,
+      subtotal,
+      addToCart,
+      addBundleToCart,
+      updateQuantity,
+      removeItem,
+      updateCartItemVariant,
+      hideBottomNav,
+      setHideBottomNav,
+      quickViewProduct,
+      openQuickView,
+      closeQuickView,
+    }),
+    [
+      cart,
+      wishlist,
+      toggleWishlist,
+      isInWishlist,
+      cartOpen,
+      searchOpen,
+      totalItems,
+      subtotal,
+      addToCart,
+      addBundleToCart,
+      updateQuantity,
+      removeItem,
+      updateCartItemVariant,
+      hideBottomNav,
+      quickViewProduct,
+      openQuickView,
+      closeQuickView,
+    ]
+  );
+
+  return (
+    <CartContext.Provider value={value}>
+      {children}
+    </CartContext.Provider>
+  );
+}
+
+export function useCart() {
+  const context = useContext(CartContext);
+  if (!context) {
+    throw new Error("useCart must be used within a CartProvider");
+  }
+  return context;
+}

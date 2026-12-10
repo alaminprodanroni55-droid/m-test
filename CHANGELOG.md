@@ -1,0 +1,187 @@
+# Changelog — MAISON
+
+All notable changes to MAISON are documented here. Per-version feature details
+also live in [`README.md`](./README.md#-version-history--changelog).
+
+## [1.3.27] — Audit Hardening (Database Rules, Authorisation, Build, Dependencies, Completeness, Secrets, Structure)
+
+### Structure (component hygiene)
+- `components/admin/SettingsTab.tsx` is now a composition shell (audit finding
+  5.4): the 41 section-level `useState` hooks and their `storeSettings`
+  hydration moved out of the tab into per-section hooks under
+  `hooks/admin/settings/` — `useEmailSettings`, `usePaymentSettings`,
+  `useTelegramSettings`, `useSocialToastSettings`, `useDeliverySettings`,
+  `useBespokeSettings`, `useBankWireSettings`, `useWalletSettings`,
+  `useLanguageSettings`, `useCurrencySettings` and `usePaymentMethodSettings`.
+- Each hook owns its state, its hydration from the stored settings and its
+  payload slice for the `PATCH /api/admin/settings` submit; the three secret
+  sections declare their fields through `pickSecretFields()` inside their own
+  hook, so the tab shell never touches secret config state.
+- Save orchestration extracted into `useSettingsSave` (saving flag + PATCH
+  call); the tab shell keeps only the accordion state, the parent-owned
+  hydration effect (cart progress and campaign timers) and the test/master
+  submit handlers that compose the hooks.
+- Behaviour preserved: all 31 suites / 287 tests, `tsc --noEmit`, `eslint
+  --max-warnings 0` and a full `npm run build` pass unchanged.
+
+### UI
+- The admin support modal (and any PWA-facing version string) now shows the
+  real released version: `next.config.js` inlines `package.json`'s version as
+  `NEXT_PUBLIC_APP_VERSION` at build time and `AdminSupportModal` renders it,
+  replacing the hardcoded `MAISON v1.0.0 Production` literal that drifted
+  behind every release.
+
+### Documentation
+- New reference docs: `docs/api-reference.md` (checkout & webhook endpoints,
+  including the Stripe success ownership binding), `docs/deployment.md`
+  (Vercel/VPS/Docker operational notes) and `docs/erd.md` (all 28 Prisma
+  models, the nine enforced foreign keys, indexing summary with the trigram
+  GIN indexes).
+- New `CLAUDE.md` guide for AI coding tools (43 route handlers, conventions,
+  commands, testing notes).
+- New `docker-compose.yml` (app + PostgreSQL 16, database port bound to
+  `127.0.0.1` only, required `POSTGRES_PASSWORD`); `.env.example` documents
+  `POSTGRES_USER`/`POSTGRES_PASSWORD`/`POSTGRES_DB` and HowToSetup §9 covers
+  the Compose path.
+
+### Database
+- New `database/seed.sql`: idempotent plain-SQL demo seed (settings, coupons,
+  demo accounts, 6 products, sample orders/items/payments) for demo
+  deployments, loadable after `database/schema.sql` via `psql`.
+- The file carries a prominent DEMO ONLY header (it unconditionally creates
+  the known-password demo accounts that `scripts/seed.ts` gates behind
+  `DEMO_MODE`), stores credentials only as bcrypt hashes, uses the app's
+  normalised `size: "Standard"` values in `orderItems`, and is guarded by
+  `__tests__/unit/seedSqlGuard.test.ts`, which fails the build if plaintext
+  credentials, live-secret-shaped tokens, unknown columns or wrong FK insert
+  order ever land in it.
+- HowToSetup §6 documents the SQL seed path and its demo-only warning.
+
+### Secrets & credentials
+- Test fixtures renamed so secret scanners no longer flag them as realistic
+  candidates: `re_secretkey42`/`re_env_key`/`re_db_key` → `test-key-not-real*`,
+  `e2e-token` → `test-token-not-real`, `sk_live_*` fixtures → `sk_test_fixture*`,
+  `whsec_new` → `test-webhook-secret-value` (audit finding 1.4).
+- Repo-wide scan re-run for live-credential patterns (`sk_live_`, `pk_live_`,
+  `whsec_`, AWS key ids, private keys, credentialed connection strings) —
+  no hits outside placeholders and the live-mode detection logic itself.
+- Findings 1.1–1.3 were already resolved in v1.3.26 and re-verified here:
+  `.env.example` ships empty `DEMO_*_PASSWORD` placeholders, README carries the
+  never-seed-demo-accounts production warning, and the demo provider is
+  hard-disabled in production builds unless `ALLOW_DEMO_IN_PRODUCTION=true`.
+
+### Completeness (requirement checklist)
+- **R5 (auth on every mutating endpoint) fully verified and enforced**: all
+  44 mutating handlers across 37 API routes audited — 11 admin routes use
+  `requireAdmin()`, `/api/patron` uses the session-derived
+  `getAuthenticatedPatron()` helper, public-by-design endpoints
+  (`auth/register`, `checkout/stripe`, `coupons/validate`, `newsletter`,
+  `contact`, `waitlist`, `orders`) are rate-limited, and the Stripe webhook
+  verifies its signature. The audit matrix is documented in README.md and
+  enforced by the new `__tests__/unit/apiAuthMatrix.test.ts`, which fails the
+  build if an unguarded mutating handler is ever added.
+- **R2 (no real credentials) verified**: `.env.example` ships empty
+  `DEMO_*_PASSWORD` placeholders, `DEMO_MODE="false"`, production override
+  flags `"false"`; no `.env` in the tree; README carries the prominent
+  never-seed-demo-accounts production warning.
+- **R3 (clean-machine build) verified**: CI applies migrations and
+  `database/schema.sql` to empty Postgres 16 databases and runs lint + tests
+  + a full `npm run build` on every push.
+- **R6 (pinned dependencies, CVE-free) verified**: lockfile committed, exact
+  pins throughout the security-critical set, `npm audit` clean (0
+  vulnerabilities), documented in HowToSetup §10 and CHANGELOG.
+- **R8 (working live demo)**: README's primary demo URL matches the audit
+  entry; the URL was probed live (HTTP 200, correct title) with one-click demo
+  access documented.
+- Package bumped to **1.3.27**.
+
+### Dependencies
+- `@auth/core` override and direct dependency pinned to exact `0.41.3`
+  (previously a caret range).
+- `npm audit --omit=dev` and full `npm audit` verified clean: 0
+  vulnerabilities across production and dev trees.
+- `npm ls` verified: `zod` 4.6.7, `sharp` 0.35.6, `resend` 6.41.0,
+  `stripe` 23.2.0, `@prisma/client`/`prisma` 5.22.0, `bcryptjs` 3.0.3 and
+  `eslint` 9.39.5 all resolve to their declared exact pins.
+- New "Dependency policy" section in HowToSetup.md: `npm ci` for installs and
+  deploys, audit cadence before every release, exact-pin policy for
+  security-critical packages, and the documented next-auth v4 → Auth.js v5
+  upgrade plan (bcryptjs already on 3.x).
+
+### Build reproducibility
+- README now leads with the probed live demo URL
+  (`maison-luxury-fashion-launchpad.vercel.app`); the `-one` deployment is
+  listed as an alternate instance, and the one-click login link points at the
+  probed URL.
+- Dockerfile base image aligned to `node:20-slim` across all three stages to
+  match the `.nvmrc` pin (20) and the documented Node 20.9+ prerequisite.
+- Restored CI workflow `.github/workflows/ci.yml` — lint (ESLint 9 flat
+  config), unit tests and a full `npm run build` (against an empty Postgres
+  service) run on every push and PR.
+- Verified `npm run build` completes from a clean checkout with no `.env` (the
+  `scripts/safe-build.js` placeholder path) and `npm run lint` passes with the
+  flat config.
+
+### Authorisation
+- `/api/checkout/stripe/success` now binds settlement to the caller: only the
+  payer signed in with the checkout email (case-insensitive) or an admin can
+  trigger order settlement from the success redirect; anonymous visitors are
+  redirected without settling (the Stripe webhook settles guest orders).
+- New unit tests cover the Stripe success ownership binding (anonymous,
+  mismatched email, payer, admin, unpaid session) on top of the existing
+  cross-user address and order-gate tests.
+
+### Database access rules
+- Every previously soft `productId` reference is now a real foreign key with an
+  explicit `onDelete` rule: `Review`, `Question`, `Waitlist` and `UgcPost`
+  cascade on product deletion; `OrderItem.productId` is `SetNull` so order
+  history is retained. All are backed by existing indexes.
+- The unused composite `title/sku/category` b-tree index is replaced by trigram
+  GIN indexes on `title`, `sku`, `category` and `details`, matching the
+  case-insensitive substring search in `lib/searchEngine.ts`.
+- New migration `20260101010000_product_relations`; `database/schema.sql`
+  regenerated to match.
+- `/api/admin/seed` wipe + reseed now runs inside a single
+  `prisma.$transaction` and requires an explicit `{ "confirm": true }` body
+  flag (the admin UI sends it automatically).
+- New CI workflow `.github/workflows/db-check.yml` applies the migrations and
+  `database/schema.sql` to empty Postgres databases and fails on schema drift.
+- New unit tests cover cross-user address access (403), order update admin
+  gating (401) and the reseed confirmation/production guards.
+
+## [1.3.26] — Audit Hardening (Security, AuthZ, Dependencies, Build)
+
+### Security
+- `.env.example` no longer ships demo passwords as defaults; `npm run seed`
+  refuses to create demo accounts unless `DEMO_MODE=true` and generates random
+  passwords when `DEMO_*_PASSWORD` is unset.
+- The demo login provider is hard-disabled in production builds unless
+  `ALLOW_DEMO_IN_PRODUCTION=true` is set explicitly.
+- Password changes through `/api/patron` now require the current password.
+
+### Authorisation
+- New shared `requireAdmin()` guard (`lib/api/requireAdmin.ts`) is called at the
+  top of every `/api/admin` route handler, independent of middleware.
+- Session role/status/image are refreshed from the database through a 30s TTL
+  cache in the NextAuth session callback, so demoted or suspended admins lose
+  access without waiting for JWT expiry.
+
+### Dependencies
+- `@prisma/client` and `prisma` pinned to exact `5.22.0`.
+- `stripe` upgraded 16 → 23; `apiVersion` now follows the SDK default.
+- `zod`, `sharp` and `resend` exact-pinned to lockfile-verified versions.
+- `bcryptjs` upgraded to 3.x (ships its own types).
+- ESLint upgraded 8 → 9 with a new `eslint.config.mjs` flat config
+  (`next/core-web-vitals` + `prettier` via FlatCompat).
+
+### Build & Reproducibility
+- Committed `prisma/migrations/` init migration and regenerated
+  `database/schema.sql`; production deploys can use `prisma migrate deploy`.
+- Restored `.nvmrc` (Node 20) and `.dockerignore`.
+- README demo URLs aligned (app demo vs. product landing page) with an explicit
+  warning never to seed demo accounts on a production database.
+
+## [1.3.24] — Digital Product Passport & GPS Sourcing Map i18n
+
+See [`README.md`](./README.md#-version-history--changelog) for the full 1.3.x
+feature history.

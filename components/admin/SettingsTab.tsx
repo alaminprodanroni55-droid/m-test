@@ -1,0 +1,761 @@
+// components/admin/SettingsTab.tsx
+// Composition shell for the store settings configuration interface. It keeps
+// only the accordion state, the parent-owned hydration effect (cart progress
+// and campaign timers) and the master submit handler; every accordion block
+// is rendered by a dedicated component under components/admin/settings/ and
+// every section's state, hydration and payload slice live in a per-section
+// hook under hooks/admin/settings/.
+
+"use client";
+
+import React, { useState, useEffect } from "react";
+import { Layers } from "lucide-react";
+import { useProducts } from "@/context/ProductsContext";
+import { useFeedback } from "@/context/FeedbackContext";
+import type { SettingsTabProps } from "@/types/admin";
+import type { StoreSettings } from "@/types/ecommerce";
+import BrandingSection from "./settings/Branding";
+import EmailSection from "./settings/EmailSection";
+import LanguageSection from "./settings/LanguageSection";
+import CurrencySection from "./settings/Currency";
+import WalletSection from "./settings/Wallet";
+import BespokeSection from "./settings/Bespoke";
+import PaymentGatewaysSection from "./settings/Gateways";
+import PaymentKeysSection from "./settings/PaymentKeys";
+import TelegramSection from "./settings/TelegramSection";
+import BankWireSection from "./settings/BankWire";
+import CartMilestonesSection from "./settings/CartMilestones";
+import DeliverySection from "./settings/Delivery";
+import SocialToastSection from "./settings/SocialToast";
+import CampaignTimersSection from "./settings/CampaignTimers";
+import SocialLinksSection from "./settings/SocialLinks";
+import PaymentBadgesSection from "./settings/PaymentBadges";
+import CategoryOverridesSection from "./settings/CategoryOverrides";
+import ContactInfoSection from "./settings/ContactInfo";
+import { useEmailSettings } from "@/hooks/admin/settings/useEmailSettings";
+import { usePaymentSettings } from "@/hooks/admin/settings/usePaymentSettings";
+import { useTelegramSettings } from "@/hooks/admin/settings/useTelegramSettings";
+import { useSocialToastSettings } from "@/hooks/admin/settings/useSocialToastSettings";
+import { useDeliverySettings } from "@/hooks/admin/settings/useDeliverySettings";
+import { useBespokeSettings } from "@/hooks/admin/settings/useBespokeSettings";
+import { useBankWireSettings } from "@/hooks/admin/settings/useBankWireSettings";
+import { useWalletSettings } from "@/hooks/admin/settings/useWalletSettings";
+import { useLanguageSettings } from "@/hooks/admin/settings/useLanguageSettings";
+import { useCurrencySettings } from "@/hooks/admin/settings/useCurrencySettings";
+import { usePaymentMethodSettings } from "@/hooks/admin/settings/usePaymentMethodSettings";
+import { useSettingsSave } from "@/hooks/admin/settings/useSettingsSave";
+
+export interface ExtendedSettingsTabProps extends SettingsTabProps {
+  pwaIconUrl?: string;
+  setPwaIconUrl?: (url: string) => void;
+  isUploadingPwaIcon?: boolean;
+  handlePwaIconUpload?: (e: React.ChangeEvent<HTMLInputElement>) => void;
+  flashTitle?: string;
+  setFlashTitle?: (val: string) => void;
+  flashBadge?: string;
+  setFlashBadge?: (val: string) => void;
+  flashEndDate?: string;
+  setFlashEndDate?: (val: string) => void;
+  useCustomTimer?: boolean;
+  setUseCustomTimer?: (val: boolean) => void;
+  categoryCustomConfig?: string;
+  setCategoryCustomConfig?: (val: string) => void;
+  dealBadge?: string;
+  setDealBadge?: (val: string) => void;
+  dealEndDate?: string;
+  setDealEndDate?: (val: string) => void;
+  useDealCustomTimer?: boolean;
+  setUseDealCustomTimer?: (val: boolean) => void;
+  trendingTitle?: string;
+  setTrendingTitle?: (val: string) => void;
+  trendingBadge?: string;
+  setTrendingBadge?: (val: string) => void;
+  socialLinksConfig?: string;
+  setSocialLinksConfig?: (val: string) => void;
+  paymentBadgesConfig?: string;
+  setPaymentBadgesConfig?: (val: string) => void;
+  storeSettings?: StoreSettings | null;
+  whatsappNumber?: string;
+  setWhatsappNumber?: (val: string) => void;
+}
+
+export default function SettingsTab({
+  contactPhone = "",
+  whatsappNumber = "",
+  setWhatsappNumber = () => {},
+  currencySymbol = "$",
+  handleLogoUpload = () => {},
+  handleDarkLogoUpload = () => {},
+  isUploadingLogo = false,
+  isUploadingDarkLogo = false,
+  pwaIconUrl = "",
+  setPwaIconUrl = () => {},
+  isUploadingPwaIcon = false,
+  handlePwaIconUpload = () => {},
+  pbTier1 = 150,
+  setPbTier1 = () => {},
+  pbTier2 = 300,
+  setPbTier2 = () => {},
+  pbTier2Discount = 10,
+  setPbTier2Discount = () => {},
+  pbTier3 = 500,
+  setPbTier3 = () => {},
+  pbGiftProductId = "",
+  setPbGiftProductId = () => {},
+  setContactPhone = () => {},
+  setCurrencySymbol = () => {},
+  setStoreAddress = () => {},
+  setStoreLogoUrl = () => {},
+  setStoreLogoDarkUrl = () => {},
+  setStoreName = () => {},
+  setSupportEmail = () => {},
+  storeAddress = "",
+  storeLogoUrl = "",
+  storeLogoDarkUrl = "",
+  storeName = "",
+  supportEmail = "",
+  products = [],
+  storeSettings: propStoreSettings,
+  flashTitle = "",
+  setFlashTitle = () => {},
+  flashBadge = "",
+  setFlashBadge = () => {},
+  flashEndDate = "",
+  setFlashEndDate = () => {},
+  useCustomTimer = false,
+  setUseCustomTimer = () => {},
+  categoryCustomConfig = "",
+  setCategoryCustomConfig = () => {},
+  dealBadge = "",
+  setDealBadge = () => {},
+  dealEndDate = "",
+  setDealEndDate = () => {},
+  useDealCustomTimer = false,
+  setUseDealCustomTimer = () => {},
+  trendingTitle = "",
+  setTrendingTitle = () => {},
+  trendingBadge = "",
+  setTrendingBadge = () => {},
+  socialLinksConfig = "",
+  setSocialLinksConfig = () => {},
+  paymentBadgesConfig = "",
+  setPaymentBadgesConfig = () => {},
+}: ExtendedSettingsTabProps) {
+  const { storeSettings: contextStoreSettings } = useProducts();
+  const { showToast } = useFeedback();
+  const storeSettings = propStoreSettings || contextStoreSettings;
+
+  // Accordion state to control collapsible sections (collapsed by default)
+  const [openSections, setOpenSections] = useState<Record<string, boolean>>({});
+
+  const toggleSection = (key: string) => {
+    setOpenSections((prev) => ({ ...prev, [key]: !prev[key] }));
+  };
+
+  const handleExpandAll = () => {
+    const allKeys = [
+      "brand", "email", "language", "currency", "loyalty", "bespoke", "gateways", "gateway_keys", "telegram",
+      "bank_wire", "cart_gamification", "delivery", "social_toast", 
+      "campaigns", "social_links", "payment_badges", "category_overrides", "contact_info"
+    ];
+    const expanded: Record<string, boolean> = {};
+    allKeys.forEach((k) => (expanded[k] = true));
+    setOpenSections(expanded);
+  };
+
+  const handleCollapseAll = () => {
+    setOpenSections({});
+  };
+
+  // Per-section state, hydration and payload slices
+  const {
+    emailConfig,
+    setEmailConfig,
+    testEmailAddress,
+    setTestEmailAddress,
+    isSendingTestEmail,
+    setIsSendingTestEmail,
+    emailPayload,
+  } = useEmailSettings(storeSettings);
+
+  const {
+    paymentConfig,
+    setPaymentConfig,
+    isTestingStripe,
+    setIsTestingStripe,
+    stripeTestResult,
+    setStripeTestResult,
+    paymentPayload,
+  } = usePaymentSettings(storeSettings);
+
+  const {
+    telegramConfig,
+    setTelegramConfig,
+    isTestingTelegram,
+    setIsTestingTelegram,
+    telegramTestResult,
+    setTelegramTestResult,
+    telegramPayload,
+  } = useTelegramSettings(storeSettings);
+
+  const {
+    enableSocialToast,
+    setEnableSocialToast,
+    socialToastMode,
+    setSocialToastMode,
+    socialToastInterval,
+    setSocialToastInterval,
+    socialToastNames,
+    setSocialToastNames,
+    socialToastCities,
+    setSocialToastCities,
+    socialToastPayload,
+  } = useSocialToastSettings(storeSettings);
+
+  const {
+    deliveryCutoffHour,
+    setDeliveryCutoffHour,
+    deliveryStartDays,
+    setDeliveryStartDays,
+    deliveryEndDays,
+    setDeliveryEndDays,
+    deliveryPayload,
+  } = useDeliverySettings(storeSettings);
+
+  const {
+    monogramFee,
+    setMonogramFee,
+    mtmPercent,
+    setMtmPercent,
+    bespokePayload,
+  } = useBespokeSettings(storeSettings);
+
+  const {
+    bankName,
+    setBankName,
+    bankAccName,
+    setBankAccName,
+    bankAccNumber,
+    setBankAccNumber,
+    bankRoutingSwift,
+    setBankRoutingSwift,
+    bankInstructions,
+    setBankInstructions,
+    bankWirePayload,
+  } = useBankWireSettings(storeSettings);
+
+  const {
+    walletEnabled,
+    setWalletEnabled,
+    showWalletBanners,
+    setShowWalletBanners,
+    cashbackPercent,
+    setCashbackPercent,
+    welcomeBonusAmount,
+    setWelcomeBonusAmount,
+    walletPayload,
+  } = useWalletSettings(storeSettings);
+
+  const {
+    enabledLanguages,
+    setEnabledLanguages,
+    defaultLanguage,
+    setDefaultLanguage,
+    customLanguages,
+    addCustomLanguage,
+    removeCustomLanguage,
+    languagePayload,
+  } = useLanguageSettings(storeSettings);
+
+  const {
+    currencyCode,
+    setCurrencyCode,
+    autoConvertRates,
+    setAutoConvertRates,
+    customCurrencies,
+    addCustomCurrency,
+    removeCustomCurrency,
+    currencyPayload,
+  } = useCurrencySettings(storeSettings);
+
+  const {
+    enableOnlinePayment,
+    setEnableOnlinePayment,
+    onlinePaymentTitle,
+    setOnlinePaymentTitle,
+    onlinePaymentMethodsText,
+    setOnlinePaymentMethodsText,
+    enableMfs,
+    setEnableMfs,
+    enableBankWire,
+    setEnableBankWire,
+    enableCod,
+    setEnableCod,
+    paymentMethodPayload,
+  } = usePaymentMethodSettings(storeSettings);
+
+  // Synchronize parent-owned state (cart progress and campaign timers) from
+  // the database; section-level state is hydrated inside its own hook.
+  useEffect(() => {
+    if (!storeSettings) return;
+
+    if (storeSettings.cartProgressBarConfig) {
+      try {
+        const pb = typeof storeSettings.cartProgressBarConfig === "string"
+          ? JSON.parse(storeSettings.cartProgressBarConfig)
+          : storeSettings.cartProgressBarConfig;
+
+        if (pb) {
+          if (pb.tier1 !== undefined && setPbTier1) setPbTier1(Number(pb.tier1));
+          if (pb.tier2 !== undefined && setPbTier2) setPbTier2(Number(pb.tier2));
+          if (pb.tier2Discount !== undefined && setPbTier2Discount) setPbTier2Discount(Number(pb.tier2Discount));
+          if (pb.tier3 !== undefined && setPbTier3) setPbTier3(Number(pb.tier3));
+          if (pb.giftProductId !== undefined && setPbGiftProductId) setPbGiftProductId(pb.giftProductId ? String(pb.giftProductId) : "");
+        }
+      } catch (e) {
+        console.warn("[SettingsTab] Failed to parse cartProgressBarConfig:", e);
+      }
+    }
+
+    if (storeSettings.statsConfig) {
+      try {
+        const parsed = typeof storeSettings.statsConfig === "string"
+          ? JSON.parse(storeSettings.statsConfig)
+          : storeSettings.statsConfig;
+
+        if (parsed) {
+          if (parsed.title && setFlashTitle) setFlashTitle(parsed.title);
+          if (parsed.badgeText && setFlashBadge) setFlashBadge(parsed.badgeText);
+          if (parsed.endDate) {
+            if (setFlashEndDate) setFlashEndDate(parsed.endDate);
+            if (setUseCustomTimer) setUseCustomTimer(true);
+          }
+          if (parsed.dealBadge && setDealBadge) setDealBadge(parsed.dealBadge);
+          if (parsed.dealEndDate) {
+            if (setDealEndDate) setDealEndDate(parsed.dealEndDate);
+            if (setUseDealCustomTimer) setUseDealCustomTimer(true);
+          }
+          if (parsed.trendingTitle && setTrendingTitle) setTrendingTitle(parsed.trendingTitle);
+          if (parsed.trendingBadge && setTrendingBadge) setTrendingBadge(parsed.trendingBadge);
+        }
+      } catch (e) {
+        console.warn("[SettingsTab] Failed to parse statsConfig:", e);
+      }
+    }
+  }, [storeSettings, setFlashTitle, setFlashBadge, setFlashEndDate, setUseCustomTimer, setDealBadge, setDealEndDate, setUseDealCustomTimer, setTrendingTitle, setTrendingBadge, setPbGiftProductId, setPbTier1, setPbTier2, setPbTier2Discount, setPbTier3]);
+
+  const buildSettingsPayload = () => ({
+          storeName,
+          storeLogoUrl,
+          storeLogoDarkUrl,
+          pwaIconUrl,
+          supportEmail,
+          contactPhone,
+          ...bankWirePayload,
+          ...bespokePayload,
+          whatsappNumber,
+          storeAddress,
+          currencySymbol,
+          cartProgressBarConfig: JSON.stringify({
+            tier1: Number(pbTier1 || 150),
+            tier2: Number(pbTier2 || 300),
+            tier2Discount: Number(pbTier2Discount || 10),
+            tier3: Number(pbTier3 || 500),
+            giftProductId: pbGiftProductId ? Number(pbGiftProductId) : null,
+          }),
+          statsConfig: JSON.stringify({
+            ...(storeSettings?.statsConfig ? (typeof storeSettings.statsConfig === "string" ? JSON.parse(storeSettings.statsConfig) : storeSettings.statsConfig) : {}),
+            ...walletPayload,
+            title: flashTitle || "Flash Sale",
+            badgeText: flashBadge || "Limited Private Selection",
+            endDate: useCustomTimer && flashEndDate ? flashEndDate : null,
+            dealBadge: dealBadge || "Deal of the Day",
+            dealEndDate: useDealCustomTimer && dealEndDate ? dealEndDate : null,
+            trendingTitle: trendingTitle || "Trending Now",
+            trendingBadge: trendingBadge || "Store Favorites",
+          }),
+          ...socialToastPayload,
+          ...deliveryPayload,
+          ...currencyPayload,
+          ...paymentMethodPayload,
+          categoryCustomConfig,
+          socialLinksConfig,
+          paymentBadgesConfig,
+          emailConfig: emailPayload,
+          languageConfig: languagePayload,
+          paymentConfig: paymentPayload,
+          telegramConfig: telegramPayload,
+  });
+
+  const { isSaving: isSavingLocalSettings, setIsSaving: setIsSavingLocalSettings, saveSettings } = useSettingsSave(buildSettingsPayload);
+
+  const handleSendTestEmail = async () => {
+    if (!testEmailAddress) {
+      showToast("Enter a test email address first.", "error");
+      return;
+    }
+    setIsSendingTestEmail(true);
+    try {
+      const saved = await saveSettings();
+      if (!saved) {
+        showToast("Could not save email settings before the test.", "error");
+        return;
+      }
+      const res = await fetch("/api/admin/settings/test-email", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ to: testEmailAddress }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) {
+        showToast(`Test email sent to ${testEmailAddress}!`, "success");
+      } else {
+        showToast(data.error || "Test email failed. Check your email settings.", "error");
+      }
+    } finally {
+      setIsSendingTestEmail(false);
+    }
+  };
+
+  const handleTestStripe = async () => {
+    setIsTestingStripe(true);
+    setStripeTestResult("");
+    try {
+      const saved = await saveSettings();
+      if (!saved) {
+        setStripeTestResult("❌ Could not save gateway settings before the test.");
+        return;
+      }
+      const res = await fetch("/api/admin/settings/test-stripe", { method: "POST" });
+      const data = await res.json().catch(() => ({}));
+      setStripeTestResult(res.ok ? data.message : `❌ ${data.error || "Connection failed."}`);
+    } finally {
+      setIsTestingStripe(false);
+    }
+  };
+
+  const handleTestTelegram = async () => {
+    setIsTestingTelegram(true);
+    setTelegramTestResult("");
+    try {
+      const saved = await saveSettings();
+      if (!saved) {
+        setTelegramTestResult("❌ Could not save Telegram settings before the test.");
+        return;
+      }
+      const res = await fetch("/api/admin/settings/test-telegram", { method: "POST" });
+      const data = await res.json().catch(() => ({}));
+      setTelegramTestResult(res.ok ? data.message : `❌ ${data.error || "Test message failed."}`);
+    } finally {
+      setIsTestingTelegram(false);
+    }
+  };
+
+  const handleMasterSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setIsSavingLocalSettings(true);
+
+    const ok = await saveSettings();
+    if (ok) {
+      showToast("Store Settings & Campaign Timers saved successfully!", "success");
+    } else {
+      showToast("Failed to save settings.", "error");
+    }
+    setIsSavingLocalSettings(false);
+  };
+
+  return (
+    <div className="bg-[var(--card-bg)] border border-[var(--border)] rounded-3xl p-6 md:p-8 shadow-sm text-left animate-fadein font-sans select-none">
+
+      {/* Sticky top master header with bulk expand/collapse and save action */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[var(--border)]/40 pb-5 mb-6">
+        <div>
+          <span className="text-[8px] uppercase tracking-[0.25em] text-[var(--gold)] font-bold block mb-0.5">
+            Store Command Architecture
+          </span>
+          <h3 className="font-serif text-lg text-[var(--text)] font-semibold flex items-center gap-2">
+            <Layers size={18} className="text-[var(--gold)]" />
+            General Store Configuration
+          </h3>
+          <p className="text-xs text-[var(--muted)] mt-1 font-light">
+            Click on any section card below to view or edit its settings.
+          </p>
+        </div>
+
+        <div className="flex items-center gap-2 flex-wrap shrink-0">
+          <button
+            type="button"
+            onClick={handleExpandAll}
+            className="px-3 py-2 border border-[var(--border)] hover:border-[var(--gold)] text-[9px] font-bold uppercase tracking-wider rounded-xl bg-[var(--bg)] text-[var(--text)] transition-all cursor-pointer active:scale-95"
+          >
+            Expand All
+          </button>
+
+          <button
+            type="button"
+            onClick={handleCollapseAll}
+            className="px-3 py-2 border border-[var(--border)] hover:border-red-500 text-[9px] font-bold uppercase tracking-wider rounded-xl bg-[var(--bg)] text-[var(--text)] hover:text-red-500 transition-all cursor-pointer active:scale-95"
+          >
+            Collapse All
+          </button>
+
+          <button
+            type="button"
+            onClick={handleMasterSubmit}
+            disabled={isSavingLocalSettings}
+            className="px-6 py-2.5 bg-[var(--gold)] text-black hover:bg-white text-[9.5px] font-bold uppercase tracking-widest rounded-xl transition-all cursor-pointer disabled:opacity-50 shadow-md active:scale-95 border border-transparent hover:border-[var(--gold)]"
+          >
+            {isSavingLocalSettings ? "Saving Settings..." : "Save Configuration"}
+          </button>
+        </div>
+      </div>
+
+      <form onSubmit={handleMasterSubmit} className="space-y-4 text-xs font-sans">
+
+        <BrandingSection
+          open={Boolean(openSections["brand"])}
+          onToggle={() => toggleSection("brand")}
+          storeName={storeName}
+          setStoreName={setStoreName}
+          storeLogoUrl={storeLogoUrl}
+          setStoreLogoUrl={setStoreLogoUrl}
+          handleLogoUpload={handleLogoUpload}
+          isUploadingLogo={isUploadingLogo}
+          storeLogoDarkUrl={storeLogoDarkUrl}
+          setStoreLogoDarkUrl={setStoreLogoDarkUrl}
+          handleDarkLogoUpload={handleDarkLogoUpload}
+          isUploadingDarkLogo={isUploadingDarkLogo}
+          pwaIconUrl={pwaIconUrl || ""}
+          setPwaIconUrl={setPwaIconUrl}
+          isUploadingPwaIcon={isUploadingPwaIcon}
+          handlePwaIconUpload={handlePwaIconUpload}
+        />
+
+        <EmailSection
+          open={Boolean(openSections["email"])}
+          onToggle={() => toggleSection("email")}
+          emailConfig={emailConfig}
+          setEmailConfig={setEmailConfig}
+          testEmailAddress={testEmailAddress}
+          setTestEmailAddress={setTestEmailAddress}
+          onSendTestEmail={handleSendTestEmail}
+          isSendingTestEmail={isSendingTestEmail}
+        />
+
+        <LanguageSection
+          open={Boolean(openSections["language"])}
+          onToggle={() => toggleSection("language")}
+          enabledLanguages={enabledLanguages}
+          setEnabledLanguages={setEnabledLanguages}
+          defaultLanguage={defaultLanguage}
+          setDefaultLanguage={setDefaultLanguage}
+          customLanguages={customLanguages}
+          addCustomLanguage={addCustomLanguage}
+          removeCustomLanguage={removeCustomLanguage}
+        />
+
+        <CurrencySection
+          open={Boolean(openSections["currency"])}
+          onToggle={() => toggleSection("currency")}
+          currencyCode={currencyCode}
+          setCurrencyCode={setCurrencyCode}
+          currencySymbol={currencySymbol}
+          setCurrencySymbol={setCurrencySymbol}
+          autoConvertRates={autoConvertRates}
+          setAutoConvertRates={setAutoConvertRates}
+          customCurrencies={customCurrencies}
+          addCustomCurrency={addCustomCurrency}
+          removeCustomCurrency={removeCustomCurrency}
+        />
+
+        <WalletSection
+          open={Boolean(openSections["loyalty"])}
+          onToggle={() => toggleSection("loyalty")}
+          walletEnabled={walletEnabled}
+          setWalletEnabled={setWalletEnabled}
+          showWalletBanners={showWalletBanners}
+          setShowWalletBanners={setShowWalletBanners}
+          cashbackPercent={cashbackPercent}
+          setCashbackPercent={setCashbackPercent}
+          welcomeBonusAmount={welcomeBonusAmount}
+          setWelcomeBonusAmount={setWelcomeBonusAmount}
+          currencySymbol={currencySymbol}
+        />
+
+        <BespokeSection
+          open={Boolean(openSections["bespoke"])}
+          onToggle={() => toggleSection("bespoke")}
+          monogramFee={monogramFee}
+          setMonogramFee={setMonogramFee}
+          mtmPercent={mtmPercent}
+          setMtmPercent={setMtmPercent}
+          currencySymbol={currencySymbol}
+        />
+
+        <PaymentGatewaysSection
+          open={Boolean(openSections["gateways"])}
+          onToggle={() => toggleSection("gateways")}
+          enableOnlinePayment={enableOnlinePayment}
+          setEnableOnlinePayment={setEnableOnlinePayment}
+          onlinePaymentTitle={onlinePaymentTitle}
+          setOnlinePaymentTitle={setOnlinePaymentTitle}
+          onlinePaymentMethodsText={onlinePaymentMethodsText}
+          setOnlinePaymentMethodsText={setOnlinePaymentMethodsText}
+          enableMfs={enableMfs}
+          setEnableMfs={setEnableMfs}
+          enableBankWire={enableBankWire}
+          setEnableBankWire={setEnableBankWire}
+          enableCod={enableCod}
+          setEnableCod={setEnableCod}
+        />
+
+        <PaymentKeysSection
+          open={Boolean(openSections["gateway_keys"])}
+          onToggle={() => toggleSection("gateway_keys")}
+          paymentConfig={paymentConfig}
+          setPaymentConfig={setPaymentConfig}
+          onTestStripe={handleTestStripe}
+          isTestingStripe={isTestingStripe}
+          stripeTestResult={stripeTestResult}
+        />
+
+        <TelegramSection
+          open={Boolean(openSections["telegram"])}
+          onToggle={() => toggleSection("telegram")}
+          telegramConfig={telegramConfig}
+          setTelegramConfig={setTelegramConfig}
+          onTestTelegram={handleTestTelegram}
+          isTestingTelegram={isTestingTelegram}
+          telegramTestResult={telegramTestResult}
+        />
+
+        <BankWireSection
+          open={Boolean(openSections["bank_wire"])}
+          onToggle={() => toggleSection("bank_wire")}
+          bankName={bankName}
+          setBankName={setBankName}
+          bankAccName={bankAccName}
+          setBankAccName={setBankAccName}
+          bankAccNumber={bankAccNumber}
+          setBankAccNumber={setBankAccNumber}
+          bankRoutingSwift={bankRoutingSwift}
+          setBankRoutingSwift={setBankRoutingSwift}
+          bankInstructions={bankInstructions}
+          setBankInstructions={setBankInstructions}
+        />
+
+        <CartMilestonesSection
+          open={Boolean(openSections["cart_gamification"])}
+          onToggle={() => toggleSection("cart_gamification")}
+          pbTier1={pbTier1}
+          setPbTier1={setPbTier1}
+          pbTier2={pbTier2}
+          setPbTier2={setPbTier2}
+          pbTier2Discount={pbTier2Discount}
+          setPbTier2Discount={setPbTier2Discount}
+          pbTier3={pbTier3}
+          setPbTier3={setPbTier3}
+          pbGiftProductId={pbGiftProductId}
+          setPbGiftProductId={setPbGiftProductId}
+          products={products}
+          currencySymbol={currencySymbol}
+        />
+
+        <DeliverySection
+          open={Boolean(openSections["delivery"])}
+          onToggle={() => toggleSection("delivery")}
+          deliveryCutoffHour={deliveryCutoffHour}
+          setDeliveryCutoffHour={setDeliveryCutoffHour}
+          deliveryStartDays={deliveryStartDays}
+          setDeliveryStartDays={setDeliveryStartDays}
+          deliveryEndDays={deliveryEndDays}
+          setDeliveryEndDays={setDeliveryEndDays}
+        />
+
+        <SocialToastSection
+          open={Boolean(openSections["social_toast"])}
+          onToggle={() => toggleSection("social_toast")}
+          enableSocialToast={enableSocialToast}
+          setEnableSocialToast={setEnableSocialToast}
+          socialToastMode={socialToastMode}
+          setSocialToastMode={setSocialToastMode}
+          socialToastInterval={socialToastInterval}
+          setSocialToastInterval={setSocialToastInterval}
+          socialToastNames={socialToastNames}
+          setSocialToastNames={setSocialToastNames}
+          socialToastCities={socialToastCities}
+          setSocialToastCities={setSocialToastCities}
+        />
+
+        <CampaignTimersSection
+          open={Boolean(openSections["campaigns"])}
+          onToggle={() => toggleSection("campaigns")}
+          flashTitle={flashTitle}
+          setFlashTitle={setFlashTitle}
+          flashBadge={flashBadge}
+          setFlashBadge={setFlashBadge}
+          flashEndDate={flashEndDate}
+          setFlashEndDate={setFlashEndDate}
+          useCustomTimer={useCustomTimer}
+          setUseCustomTimer={setUseCustomTimer}
+          dealBadge={dealBadge}
+          setDealBadge={setDealBadge}
+          dealEndDate={dealEndDate}
+          setDealEndDate={setDealEndDate}
+          useDealCustomTimer={useDealCustomTimer}
+          setUseDealCustomTimer={setUseDealCustomTimer}
+        />
+
+        <SocialLinksSection
+          open={Boolean(openSections["social_links"])}
+          onToggle={() => toggleSection("social_links")}
+          socialLinksConfig={socialLinksConfig}
+          setSocialLinksConfig={setSocialLinksConfig}
+          storeSettings={storeSettings}
+        />
+
+        <PaymentBadgesSection
+          open={Boolean(openSections["payment_badges"])}
+          onToggle={() => toggleSection("payment_badges")}
+          paymentBadgesConfig={paymentBadgesConfig}
+          setPaymentBadgesConfig={setPaymentBadgesConfig}
+          storeSettings={storeSettings}
+        />
+
+        <CategoryOverridesSection
+          open={Boolean(openSections["category_overrides"])}
+          onToggle={() => toggleSection("category_overrides")}
+          categoryCustomConfig={categoryCustomConfig}
+          setCategoryCustomConfig={setCategoryCustomConfig}
+          storeSettings={storeSettings}
+          products={products}
+        />
+
+        <ContactInfoSection
+          open={Boolean(openSections["contact_info"])}
+          onToggle={() => toggleSection("contact_info")}
+          supportEmail={supportEmail}
+          setSupportEmail={setSupportEmail}
+          contactPhone={contactPhone}
+          setContactPhone={setContactPhone}
+          whatsappNumber={whatsappNumber}
+          setWhatsappNumber={setWhatsappNumber}
+          storeAddress={storeAddress}
+          setStoreAddress={setStoreAddress}
+        />
+
+        {/* Bottom Save Action Bar */}
+        <div className="flex justify-end pt-4 border-t border-[var(--border)]/40 mt-6 select-none">
+          <button 
+            type="submit" 
+            disabled={isSavingLocalSettings}
+            className="w-full sm:w-auto px-8 py-3.5 bg-[var(--gold)] text-black hover:bg-white text-[10px] font-bold uppercase tracking-widest rounded-xl transition-all cursor-pointer disabled:opacity-50 shadow-md active:scale-95 border border-transparent hover:border-[var(--gold)]"
+          >
+            {isSavingLocalSettings ? "Saving Settings..." : "Save Store Configuration"}
+          </button>
+        </div>
+
+      </form>
+    </div>
+  );
+}
