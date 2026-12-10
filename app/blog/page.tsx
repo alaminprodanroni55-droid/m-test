@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowRight, BookOpen } from "lucide-react";
+import { ArrowRight, BookOpen, ChevronLeft, ChevronRight } from "lucide-react";
 import { BLOG_POSTS } from "@/lib/data";
 import { prisma } from "@/lib/prisma";
 import { cookies } from "next/headers";
@@ -18,39 +18,65 @@ import { getCachedStoreSettings } from "@/lib/cachedData";
 import { getServerTranslation } from "@/lib/server-i18n";
 import { getSiteBaseUrl } from "@/lib/siteUrl";
 
+// Number of articles shown per index page — older posts stay reachable
+// through ?page=N instead of silently disappearing past the first batch.
+const PAGE_SIZE = 24;
+
+interface BlogPageProps {
+  searchParams: Promise<{ page?: string }>;
+}
+
 // Dynamic metadata generator resolving store name from cached database settings
-export async function generateMetadata(): Promise<Metadata> {
+export async function generateMetadata(
+  props: BlogPageProps
+): Promise<Metadata> {
+  const searchParams = await props.searchParams;
   const settings = await getCachedStoreSettings();
   const brandName = settings?.storeName || "Atelier";
   const baseUrl = await getSiteBaseUrl();
+  const page = Math.max(1, Number.parseInt(searchParams?.page ?? "1", 10) || 1);
 
   return {
     title: `${brandName} Journal | Styling & Heritage Editorial`,
     description: `Styling & Heritage Editorial — curated stories and craftsmanship insights from ${brandName}.`,
     alternates: {
-      canonical: `${baseUrl}/blog`,
+      canonical: page > 1 ? `${baseUrl}/blog?page=${page}` : `${baseUrl}/blog`,
     },
   };
 }
 
-export default async function BlogPage() {
+export default async function BlogPage(props: BlogPageProps) {
+  const searchParams = await props.searchParams;
   const settings = await getCachedStoreSettings();
   const brandName = settings?.storeName || "Atelier";
   const t = await getServerTranslation();
 
-  let posts = BLOG_POSTS;
+  const page = Math.max(1, Number.parseInt(searchParams?.page ?? "1", 10) || 1);
+  const skip = (page - 1) * PAGE_SIZE;
+
+  let posts = BLOG_POSTS.slice(skip, skip + PAGE_SIZE);
+  let activePage = page;
+  let hasNextPage = BLOG_POSTS.length > skip + PAGE_SIZE;
 
   try {
-    // Fetch the latest editorial articles, capped so the index stays fast
-    // as the journal grows. The static fallback is only used when the
-    // database is unreachable — an intentionally emptied journal must
-    // render an empty state, not resurrect demo posts.
+    // Fetch one extra row so a next page is only offered when one truly
+    // exists. Out-of-range pages (e.g. ?page=99) clamp to the last real
+    // page instead of showing the empty-journal state. The static fallback
+    // is only used when the database is unreachable — an intentionally
+    // emptied journal must render an empty state, not resurrect demo posts.
     const cookieLang = (await cookies()).get("maison_language")?.value;
+    const total = await prisma.blogPost.count();
+    const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+    const safePage = Math.min(page, totalPages);
+
     const dbPosts = await prisma.blogPost.findMany({
       orderBy: { date: "desc" },
-      take: 24,
+      take: PAGE_SIZE + 1,
+      skip: (safePage - 1) * PAGE_SIZE,
     });
 
+    activePage = safePage;
+    hasNextPage = safePage < totalPages;
     posts = dbPosts.map((p) => ({
       id: p.id,
       image: p.image,
@@ -139,6 +165,44 @@ export default async function BlogPage() {
               {t("blog.index.emptyCta", "Explore the Collection")}
             </Link>
           </div>
+        )}
+
+        {/* Journal pagination — keeps every published article reachable */}
+        {posts.length > 0 && (activePage > 1 || hasNextPage) && (
+          <nav
+            aria-label="Journal pages"
+            className="mt-14 flex items-center justify-center gap-6"
+          >
+            {activePage > 1 ? (
+              <Link
+                href={`/blog?page=${activePage - 1}`}
+                className="inline-flex items-center gap-1.5 text-[10px] uppercase tracking-[0.2em] font-bold text-[var(--text)]/80 hover:text-[var(--gold)] transition-colors"
+              >
+                <ChevronLeft size={14} /> {t("blog.index.prevPage", "Previous")}
+              </Link>
+            ) : (
+              <span className="inline-flex items-center gap-1.5 text-[10px] uppercase tracking-[0.2em] font-bold text-[var(--muted)]/40 cursor-not-allowed">
+                <ChevronLeft size={14} /> {t("blog.index.prevPage", "Previous")}
+              </span>
+            )}
+
+            <span className="text-[10px] uppercase tracking-[0.25em] text-[var(--gold)] font-bold">
+              {t("blog.index.pageIndicator", "Page {page}").replace("{page}", String(activePage))}
+            </span>
+
+            {hasNextPage ? (
+              <Link
+                href={`/blog?page=${activePage + 1}`}
+                className="inline-flex items-center gap-1.5 text-[10px] uppercase tracking-[0.2em] font-bold text-[var(--text)]/80 hover:text-[var(--gold)] transition-colors"
+              >
+                {t("blog.index.nextPage", "Next")} <ChevronRight size={14} />
+              </Link>
+            ) : (
+              <span className="inline-flex items-center gap-1.5 text-[10px] uppercase tracking-[0.2em] font-bold text-[var(--muted)]/40 cursor-not-allowed">
+                {t("blog.index.nextPage", "Next")} <ChevronRight size={14} />
+              </span>
+            )}
+          </nav>
         )}
 
       </div>

@@ -1455,7 +1455,10 @@
       "readArticle": "اقرأ المقال",
       "emptyTitle": "المجلة تنتظر قصتها الأولى",
       "emptyBody": "ستظهر المقالات التحريرية هنا بمجرد نشرها.",
-      "emptyCta": "استكشف المجموعة"
+      "emptyCta": "استكشف المجموعة",
+      "prevPage": "السابق",
+      "nextPage": "التالي",
+      "pageIndicator": "صفحة {page}"
     },
     "detail": {
       "backToJournal": "العودة إلى المجلة",
