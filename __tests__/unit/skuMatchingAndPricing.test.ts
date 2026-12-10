@@ -140,9 +140,9 @@ describe("getCatalogBasePrice()", () => {
     expect(getCatalogBasePrice(baseProduct, cartItem)).toBe(110);
   });
 
-  test("adds the L and XL size surcharges for non-SKU items", () => {
-    expect(getCatalogBasePrice(baseProduct, { ...cartItem, size: "L" })).toBe(120);
-    expect(getCatalogBasePrice(baseProduct, { ...cartItem, size: "XL" })).toBe(130);
+  test("uses catalog price alone for non-SKU items — no hardcoded size surcharges", () => {
+    expect(getCatalogBasePrice(baseProduct, { ...cartItem, size: "L" })).toBe(110);
+    expect(getCatalogBasePrice(baseProduct, { ...cartItem, size: "XL" })).toBe(110);
     expect(getCatalogBasePrice(baseProduct, { ...cartItem, size: "Standard" })).toBe(110);
   });
 
