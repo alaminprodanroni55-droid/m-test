@@ -3,6 +3,16 @@
 All notable changes to MAISON are documented here. Per-version feature details
 also live in [`README.md`](./README.md#-version-history--changelog).
 
+## [1.3.41] — Curator Shipping Answer Uses Real Free-Shipping Threshold
+
+### Fixed
+- **The AI Curator no longer hardcodes the free-shipping threshold.** The
+  shipping answer previously always quoted "$150" while the real threshold
+  is admin-configurable via `storeSettings.cartProgressBarConfig.tier1`
+  (the same config the cart progress bar uses). The Curator now parses
+  that config (positive-number validated, 150 fallback) so the chat
+  answer always matches the live store settings.
+
 ## [1.3.40] — Honest Zero-Review Rating
 
 ### Fixed
