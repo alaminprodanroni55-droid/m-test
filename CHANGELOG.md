@@ -3,6 +3,25 @@
 All notable changes to MAISON are documented here. Per-version feature details
 also live in [`README.md`](./README.md#-version-history--changelog).
 
+## [1.3.29] — Premium Luxury Product Detail Page (Desktop Layout)
+
+### UI
+- **Generous gutters, wider on large monitors:** the PDP container steps up
+  from `max-w-7xl` to 1440px on xl and 1520px on 2xl screens. The luxury
+  whitespace rhythm is preserved on every display while 1920px+ monitors no
+  longer read as a narrow column.
+- **Full-bleed editorial bands:** the six below-the-fold feature modules
+  (Mix & Match, Product Passport, Sourcing Map, Co-Shopping Lounge, related
+  carousel, Recently Viewed) moved out of the constrained container into
+  viewport-wide bands via the new shared `PdpBand` component. Each band keeps
+  its content aligned with the top grid through the shared `PDP_CONTAINER`
+  constant, and alternating `muted` tones (elevated card background with
+  hairline borders) give the page a deliberate contract — expand rhythm.
+- Module-level `border-t` / `mt-*` / `pt-*` separators were removed from the
+  six PDP-only modules; band padding now owns the vertical rhythm in one place.
+- The buy panel was already sticky on desktop; the top grid remains constrained
+  so gallery and buy panel stay paired while editorial sections expand.
+
 ## [1.3.28] — Admin-Managed Google OAuth (Social Login)
 
 ### Feature

@@ -519,7 +519,7 @@ export function AtelierCoShopping({ product, allProducts }: AtelierCoShoppingPro
   };
 
   return (
-    <div className="p-6 bg-[var(--card-bg)] border border-[var(--border)] rounded-2xl text-left font-sans select-none animate-fadein mt-6 shadow-sm">
+    <div className="p-6 bg-[var(--card-bg)] border border-[var(--border)] rounded-2xl text-left font-sans select-none animate-fadein shadow-sm">
       {/* Header section */}
       <div className="flex items-center justify-between border-b border-[var(--border)]/40 pb-4 mb-4">
         <div className="flex items-center gap-2.5">

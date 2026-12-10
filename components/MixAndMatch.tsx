@@ -227,7 +227,7 @@ export function MixAndMatch({ currentProduct, allProducts }: MixAndMatchProps) {
   };
 
   return (
-    <div className="border-t border-[var(--border)] mt-20 pt-16 font-sans animate-fadein select-none">
+    <div className="font-sans animate-fadein select-none">
       <div className="text-left mb-10">
         <span className="font-sans text-[10px] tracking-[0.4em] text-[var(--gold)] uppercase block mb-3 font-semibold">
           {t("pdpMod.mix.tagline", "Curated Atelier Styling")}
