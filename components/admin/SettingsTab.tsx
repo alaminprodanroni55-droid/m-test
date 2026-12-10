@@ -23,6 +23,7 @@ import BespokeSection from "./settings/Bespoke";
 import PaymentGatewaysSection from "./settings/Gateways";
 import PaymentKeysSection from "./settings/PaymentKeys";
 import TelegramSection from "./settings/TelegramSection";
+import GoogleAuthSection from "./settings/GoogleAuthSection";
 import BankWireSection from "./settings/BankWire";
 import CartMilestonesSection from "./settings/CartMilestones";
 import DeliverySection from "./settings/Delivery";
@@ -35,6 +36,7 @@ import ContactInfoSection from "./settings/ContactInfo";
 import { useEmailSettings } from "@/hooks/admin/settings/useEmailSettings";
 import { usePaymentSettings } from "@/hooks/admin/settings/usePaymentSettings";
 import { useTelegramSettings } from "@/hooks/admin/settings/useTelegramSettings";
+import { useGoogleAuthSettings } from "@/hooks/admin/settings/useGoogleAuthSettings";
 import { useSocialToastSettings } from "@/hooks/admin/settings/useSocialToastSettings";
 import { useDeliverySettings } from "@/hooks/admin/settings/useDeliverySettings";
 import { useBespokeSettings } from "@/hooks/admin/settings/useBespokeSettings";
@@ -154,7 +156,7 @@ export default function SettingsTab({
 
   const handleExpandAll = () => {
     const allKeys = [
-      "brand", "email", "language", "currency", "loyalty", "bespoke", "gateways", "gateway_keys", "telegram",
+      "brand", "email", "language", "currency", "loyalty", "bespoke", "gateways", "gateway_keys", "telegram", "google_auth",
       "bank_wire", "cart_gamification", "delivery", "social_toast", 
       "campaigns", "social_links", "payment_badges", "category_overrides", "contact_info"
     ];
@@ -197,6 +199,16 @@ export default function SettingsTab({
     setTelegramTestResult,
     telegramPayload,
   } = useTelegramSettings(storeSettings);
+
+  const {
+    googleAuthConfig,
+    setGoogleAuthConfig,
+    isTestingGoogle,
+    setIsTestingGoogle,
+    googleTestResult,
+    setGoogleTestResult,
+    googleAuthPayload,
+  } = useGoogleAuthSettings(storeSettings);
 
   const {
     enableSocialToast,
@@ -385,6 +397,7 @@ export default function SettingsTab({
           languageConfig: languagePayload,
           paymentConfig: paymentPayload,
           telegramConfig: telegramPayload,
+          googleAuthConfig: googleAuthPayload,
   });
 
   const { isSaving: isSavingLocalSettings, setIsSaving: setIsSavingLocalSettings, saveSettings } = useSettingsSave(buildSettingsPayload);
@@ -448,6 +461,23 @@ export default function SettingsTab({
       setTelegramTestResult(res.ok ? data.message : `❌ ${data.error || "Test message failed."}`);
     } finally {
       setIsTestingTelegram(false);
+    }
+  };
+
+  const handleTestGoogle = async () => {
+    setIsTestingGoogle(true);
+    setGoogleTestResult("");
+    try {
+      const saved = await saveSettings();
+      if (!saved) {
+        setGoogleTestResult("❌ Could not save Google settings before the test.");
+        return;
+      }
+      const res = await fetch("/api/admin/settings/test-google", { method: "POST" });
+      const data = await res.json().catch(() => ({}));
+      setGoogleTestResult(res.ok ? data.message : `❌ ${data.error || "Connection failed."}`);
+    } finally {
+      setIsTestingGoogle(false);
     }
   };
 
@@ -627,6 +657,16 @@ export default function SettingsTab({
           onTestTelegram={handleTestTelegram}
           isTestingTelegram={isTestingTelegram}
           telegramTestResult={telegramTestResult}
+        />
+
+        <GoogleAuthSection
+          open={Boolean(openSections["google_auth"])}
+          onToggle={() => toggleSection("google_auth")}
+          googleAuthConfig={googleAuthConfig}
+          setGoogleAuthConfig={setGoogleAuthConfig}
+          onTestGoogle={handleTestGoogle}
+          isTestingGoogle={isTestingGoogle}
+          googleTestResult={googleTestResult}
         />
 
         <BankWireSection

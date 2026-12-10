@@ -8,6 +8,7 @@ export const SECRET_FIELDS = {
   emailConfig: ["resendApiKey", "smtpPassword"],
   paymentConfig: ["stripeSecretKey", "stripeWebhookSecret"],
   telegramConfig: ["botToken"],
+  googleAuthConfig: ["googleClientSecret"],
 } as const;
 
 export type SecretSection = keyof typeof SECRET_FIELDS;

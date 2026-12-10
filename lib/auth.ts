@@ -11,6 +11,7 @@ import GoogleProvider from "next-auth/providers/google";
 import CredentialsProvider from "next-auth/providers/credentials";
 import { verifyPassword } from "@/lib/password";
 import { DEMO_MODE_ENABLED } from "@/lib/demo-guard";
+import { getGoogleAuthConfig } from "@/lib/secure-settings";
 
 // Short-TTL cache so session reads do not hit the database on every request,
 // while role/status changes still propagate within seconds.
@@ -70,17 +71,14 @@ const DEMO_PROVIDER = CredentialsProvider({
   },
 });
 
-export const authOptions: NextAuthOptions = {
-  // Uses Prisma as the database adapter for storing user sessions and accounts.
-  adapter: PrismaAdapter(prisma) as NextAuthOptions["adapter"],
-
-  providers: [
-    // Google OAuth provider for social login.
-    GoogleProvider({
-      clientId: process.env.GOOGLE_CLIENT_ID || "",
-      clientSecret: process.env.GOOGLE_CLIENT_SECRET || "",
-    }),
-
+// Provider list shared by the static authOptions (session reads) and the
+// dynamic auth route handler (getAuthOptions). The Google OAuth provider is
+// only registered when both credentials are present, so an unconfigured
+// deployment never exposes a broken "Continue with Google" flow. Google
+// credentials resolved from the admin panel database take precedence over
+// the environment variables (see lib/secure-settings.ts).
+function buildProviders(google?: { clientId: string; clientSecret: string }) {
+  const providers: NextAuthOptions["providers"] = [
     // Credentials provider for email/password login with strict validation.
     CredentialsProvider({
       name: "Credentials",
@@ -126,9 +124,35 @@ export const authOptions: NextAuthOptions = {
         };
       },
     }),
+  ];
 
-    ...(DEMO_ENABLED ? [DEMO_PROVIDER] : []),
-  ],
+  if (google?.clientId && google?.clientSecret) {
+    providers.unshift(GoogleProvider({ clientId: google.clientId, clientSecret: google.clientSecret }));
+  }
+
+  if (DEMO_ENABLED) {
+    providers.push(DEMO_PROVIDER);
+  }
+
+  return providers;
+}
+
+// Resolves the Google OAuth credentials from the admin panel database (with
+// the environment variables as fallback) and returns the NextAuth options the
+// auth route handler should use for this request.
+export async function getAuthOptions(): Promise<NextAuthOptions> {
+  const google = await getGoogleAuthConfig();
+  return { ...authOptions, providers: buildProviders({ clientId: google.clientId, clientSecret: google.clientSecret }) };
+}
+
+export const authOptions: NextAuthOptions = {
+  // Uses Prisma as the database adapter for storing user sessions and accounts.
+  adapter: PrismaAdapter(prisma) as NextAuthOptions["adapter"],
+
+  providers: buildProviders({
+    clientId: process.env.GOOGLE_CLIENT_ID || "",
+    clientSecret: process.env.GOOGLE_CLIENT_SECRET || "",
+  }),
 
   session: {
     strategy: "jwt", // Uses JWT tokens for session management.

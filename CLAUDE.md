@@ -2,13 +2,13 @@
 
 Guide for AI coding tools (Claude Code, Cursor, Copilot, Codex) working in this repository.
 
-**MAISON** is a full-stack luxury e-commerce platform: Next.js 15 (App Router, TypeScript), Tailwind CSS, Prisma ORM on PostgreSQL, NextAuth.js, Stripe, Supabase Storage. Storefront + 30-tab admin dashboard + 43 API route handlers.
+**MAISON** is a full-stack luxury e-commerce platform: Next.js 15 (App Router, TypeScript), Tailwind CSS, Prisma ORM on PostgreSQL, NextAuth.js, Stripe, Supabase Storage. Storefront + 30-tab admin dashboard + 44 API route handlers.
 
 ## Where things live
 
 ```
 app/                     App Router — one folder per page/section
-  api/                   43 route handlers (route.ts) under app/api/<domain>/
+  api/                   44 route handlers (route.ts) under app/api/<domain>/
   admin/                 Admin dashboard (session + role gated; no separate login page)
   account/               Unified login + customer self-service (4 tabs under account/tabs/)
   product/ shop/         Storefront catalog routes
