@@ -1498,7 +1498,7 @@
     "saved": "Saved \"{title}\" to your private wishlist.",
     "movedToBag": "All {count} saved masterpieces moved to your shopping bag!",
     "shareTitle": "My {store} Curated Wishlist",
-    "shareText": "Check out my curated luxury wishlist collection on {store}!",
+    "shareText": "Check out my curated luxury wishlist on {store}: {titles}{more} — {count} piece{plural} in total!",
     "linkCopied": "Wishlist collection link copied to clipboard!",
     "clearTitle": "Clear Saved Wishlist",
     "clearMessage": "Are you sure you want to remove all saved items from your private wishlist?",

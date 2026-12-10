@@ -3,6 +3,21 @@
 All notable changes to MAISON are documented here. Per-version feature details
 also live in [`README.md`](./README.md#-version-history--changelog).
 
+## [1.3.76] — Wishlist Audit: Toast-Spam-Free Clear All, Honest Share
+
+### Fixed
+- **"Clear All" no longer fires a toast per item.** It previously cleared the
+  wishlist by toggling every product individually, so each removal raised its
+  own "Removed {title}..." toast on top of the final confirmation — 20 items
+  meant 21 toasts. CartContext now exposes a bulk `clearWishlist()` (one state
+  set, no per-item announcements) and the clear dialog is the only notice.
+- **"Share Wishlist" now shares honestly.** The link was a shop search for
+  the first wishlist item's title while the message claimed a full curated
+  collection — recipients saw a single-product search. The share now points
+  at the shop and the message itself lists the saved pieces (first five,
+  ellipsized), so the recipient learns what the wishlist actually contains.
+  The dead `_wishProductIds` variable is gone.
+
 ## [1.3.75] — Auth Pass 3: Session Revocation on Password Change, Reset Link While Logged In
 
 ### Added

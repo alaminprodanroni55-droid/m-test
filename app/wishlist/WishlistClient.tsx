@@ -19,7 +19,7 @@ import { PAGE_CONTAINER } from "@/components/ui/PageContainer";
 import type { Product } from "@/types/ecommerce";
 
 export default function WishlistClient() {
-  const { wishlist, toggleWishlist, addToCart, setCartOpen } = useCart();
+  const { wishlist, toggleWishlist, clearWishlist, addToCart, setCartOpen } = useCart();
   const { showToast, showConfirm } = useFeedback();
   const { storeSettings } = useProducts();
   const { t } = useTranslation();
@@ -51,36 +51,51 @@ export default function WishlistClient() {
     showToast(t("wishlist.movedToBag", "All {count} saved masterpieces moved to your shopping bag!").replace("{count}", String(wishlist.length)), "success");
   };
 
-  // Share the wishlist via native share API or copy a curated link to clipboard.
+  // Share the wishlist honestly: the collection lives in this browser's
+  // storage, so the link points at the shop and the message itself lists the
+  // saved pieces — the recipient is never promised a wishlist page that
+  // does not exist.
   const handleShareWishlist = async () => {
     if (wishlist.length === 0) return;
     triggerHaptic();
 
-    const _wishProductIds = wishlist.map((p) => p.id).join(",");
-    const shareUrl = `${window.location.origin}/shop?search=${encodeURIComponent(wishlist[0].title)}`;
+    const shareUrl = `${window.location.origin}/shop`;
+    const savedTitles = wishlist
+      .slice(0, 5)
+      .map((p) => p.title)
+      .join(", ");
+    const listedCount = Math.min(5, wishlist.length);
+    const shareText = t("wishlist.shareText", "Check out my curated luxury wishlist on {store}: {titles}{more} — {count} piece{plural} in total!")
+      .replace("{store}", brandName)
+      .replace("{titles}", savedTitles)
+      .replace("{more}", wishlist.length > 5 ? "…" : "")
+      .replace("{count}", String(wishlist.length))
+      .replace("{plural}", listedCount === 1 ? "" : "s");
 
     if (typeof window !== "undefined" && navigator.share) {
       navigator
         .share({
           title: t("wishlist.shareTitle", "My {store} Curated Wishlist").replace("{store}", brandName),
-          text: t("wishlist.shareText", "Check out my curated luxury wishlist collection on {store}!").replace("{store}", brandName),
+          text: shareText,
           url: shareUrl,
         })
         .catch(() => {});
     } else if (typeof window !== "undefined") {
-      await navigator.clipboard.writeText(shareUrl);
+      await navigator.clipboard.writeText(`${shareText} ${shareUrl}`);
       showToast(t("wishlist.linkCopied", "Wishlist collection link copied to clipboard!"), "success");
     }
   };
 
-  // Clear the entire wishlist after user confirmation.
+  // Clear the entire wishlist after user confirmation. The bulk clear is a
+  // single state set — no per-item toasts — and the dialog message is the
+  // only announcement the action needs.
   const handleClearWishlist = () => {
     triggerHaptic();
     showConfirm({
       title: t("wishlist.clearTitle", "Clear Saved Wishlist"),
       message: t("wishlist.clearMessage", "Are you sure you want to remove all saved items from your private wishlist?"),
       onConfirm: () => {
-        wishlist.forEach((product) => toggleWishlist(product));
+        clearWishlist();
         showToast(t("wishlist.cleared", "Wishlist cleared."), "info");
       },
     });

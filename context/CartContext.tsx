@@ -15,6 +15,7 @@ interface CartContextType {
   cart: CartItem[];
   wishlist: Product[];
   toggleWishlist: (product: Product) => void;
+  clearWishlist: () => void;
   isInWishlist: (productId: number) => boolean;
   cartOpen: boolean;
   setCartOpen: (open: boolean) => void;
@@ -367,6 +368,11 @@ export function CartProvider({ children }: { children: ReactNode }) {
     [showToast, triggerHaptic, t]
   );
 
+  // Bulk clear: one state set, no per-item toasts (the caller announces it).
+  const clearWishlist = useCallback(() => {
+    setWishlist([]);
+  }, []);
+
   // Verify wishlist existence
   const isInWishlist = useCallback(
     (productId: number): boolean => {
@@ -601,6 +607,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
       cart,
       wishlist,
       toggleWishlist,
+      clearWishlist,
       isInWishlist,
       cartOpen,
       setCartOpen,
@@ -624,6 +631,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
       cart,
       wishlist,
       toggleWishlist,
+      clearWishlist,
       isInWishlist,
       cartOpen,
       searchOpen,
