@@ -15,6 +15,7 @@ import { useFeedback } from "@/context/FeedbackContext";
 import { useProducts } from "@/context/ProductsContext";
 import { useTranslation } from "@/context/LanguageContext";
 import { ProductCard } from "@/components/ProductCard";
+import { PAGE_CONTAINER } from "@/components/ui/PageContainer";
 import type { Product } from "@/types/ecommerce";
 
 export default function WishlistClient() {
@@ -97,7 +98,7 @@ export default function WishlistClient() {
 
   return (
     <div className="min-h-screen bg-[var(--bg)] pt-24 pb-16 font-sans text-left select-none">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 md:px-12 lg:px-20">
+      <div className={PAGE_CONTAINER}>
 
         {/* Navigation and action controls */}
         <div className="mb-8 flex flex-wrap justify-between items-center gap-4">

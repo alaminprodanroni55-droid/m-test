@@ -22,6 +22,7 @@ import {
   Mail, Lock, Eye, EyeOff, ShieldCheck
 } from "lucide-react";
 import DemoLoginButtons from "@/components/auth/DemoLoginButtons";
+import { PAGE_CONTAINER } from "@/components/ui/PageContainer";
 import { useFeedback } from "@/context/FeedbackContext";
 import { useProducts } from "@/context/ProductsContext";
 import { useTranslation } from "@/context/LanguageContext";
@@ -488,7 +489,7 @@ export default function AccountClient({
   // Authenticated dashboard layout.
   return (
     <div className="min-h-screen bg-[var(--bg)] pt-24 pb-16 font-sans">
-      <div className="max-w-7xl mx-auto px-6 md:px-12 lg:px-20">
+      <div className={PAGE_CONTAINER}>
         <div className="text-center mb-12">
           <span className="font-sans text-[10px] tracking-[0.4em] text-[var(--gold)] uppercase block mb-3 font-bold">
             {t("account.dashboard.directory", "Private Member Directory")}
