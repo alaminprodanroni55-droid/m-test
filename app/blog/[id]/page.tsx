@@ -14,8 +14,9 @@ import { ArrowLeft, Clock, User, Quote, CheckCircle2 } from "lucide-react";
 import { BLOG_POSTS } from "@/lib/data";
 import { prisma } from "@/lib/prisma";
 import { cookies } from "next/headers";
-import { localizeText } from "@/lib/i18n-content";
+import { localizeText, formatLocalizedDate } from "@/lib/i18n-content";
 import { getCachedStoreSettings } from "@/lib/cachedData";
+import { getSiteBaseUrl } from "@/lib/siteUrl";
 import BlogShareButton from "./BlogShareButton";
 import { getServerTranslation } from "@/lib/server-i18n";
 import type { RichDetailBlock } from "@/types/ecommerce";
@@ -29,13 +30,6 @@ interface BlogPostEntity {
   date: string;
   rawDate?: string | Date;
   content?: string | null;
-}
-
-// Returns the canonical base URL of the deployment environment.
-function getBaseUrl(): string {
-  if (process.env.NEXTAUTH_URL) return process.env.NEXTAUTH_URL.replace(/\/$/, "");
-  if (process.env.VERCEL_URL) return `https://${process.env.VERCEL_URL}`;
-  return "https://your-domain.vercel.app";
 }
 
 // Generates dynamic metadata for SEO and social sharing based on the article and store settings.
@@ -61,7 +55,7 @@ export async function generateMetadata(
         ...dbPost,
         title: localizeText(dbPost, cookieLang, "title", dbPost.title),
         excerpt: localizeText(dbPost, cookieLang, "excerpt", dbPost.excerpt),
-        date: new Date(dbPost.date).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" }),
+        date: formatLocalizedDate(dbPost.date, cookieLang),
       };
     }
   } catch {}
@@ -77,7 +71,7 @@ export async function generateMetadata(
     };
   }
 
-  const baseUrl = getBaseUrl();
+  const baseUrl = await getSiteBaseUrl();
   const title = `${post.title} — ${brandName} Journal`;
   const description = post.excerpt;
   const image = post.image;
@@ -136,11 +130,7 @@ export default async function BlogPostPage(props: { params: Promise<{ id: string
         // translated serialized block array — both render identically below.
         content: localizeText(dbPost, cookieLang, "content", dbPost.content || "") || null,
         rawDate: dbPost.date,
-        date: new Date(dbPost.date).toLocaleDateString("en-US", {
-          month: "long",
-          day: "numeric",
-          year: "numeric",
-        }),
+        date: formatLocalizedDate(dbPost.date, cookieLang),
       };
     }
   } catch (error) {
@@ -154,7 +144,7 @@ export default async function BlogPostPage(props: { params: Promise<{ id: string
 
   if (!post) notFound();
 
-  const baseUrl = getBaseUrl();
+  const baseUrl = await getSiteBaseUrl();
 
   // JSON-LD schema markup dynamically referencing the store brand.
   const blogJsonLd = {
@@ -197,7 +187,7 @@ export default async function BlogPostPage(props: { params: Promise<{ id: string
       <script
         type="application/ld+json"
 
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(blogJsonLd) }}
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(blogJsonLd).replace(/</g, "\\u003c") }}
       />
       <div className="max-w-3xl mx-auto px-6 md:px-10">
 

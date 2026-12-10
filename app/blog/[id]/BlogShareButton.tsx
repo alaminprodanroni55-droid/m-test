@@ -12,9 +12,20 @@ export default function BlogShareButton() {
   const { showToast } = useFeedback();
   const { t } = useTranslation();
 
+  // Copies the article URL to the clipboard before announcing success —
+  // a toast alone would promise a copy that never happened.
+  const handleShare = async () => {
+    try {
+      await navigator.clipboard.writeText(window.location.href);
+      showToast(t("blog.share.copied", "Boutique link copied to your clipboard."), "success");
+    } catch {
+      showToast(t("blog.share.failed", "Could not copy the link. Please copy it from the address bar."), "error");
+    }
+  };
+
   return (
     <button
-      onClick={() => showToast(t("blog.share.copied", "Boutique link copied to your clipboard."), "success")}
+      onClick={handleShare}
       className="flex items-center gap-1.5 ml-auto hover:text-[var(--gold)] cursor-pointer transition-colors"
     >
       <Share2 size={12} /> {t("blog.share.button", "Share")}

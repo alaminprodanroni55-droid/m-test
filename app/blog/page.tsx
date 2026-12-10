@@ -12,19 +12,24 @@ import { ArrowRight, BookOpen } from "lucide-react";
 import { BLOG_POSTS } from "@/lib/data";
 import { prisma } from "@/lib/prisma";
 import { cookies } from "next/headers";
-import { localizeText } from "@/lib/i18n-content";
+import { localizeText, formatLocalizedDate } from "@/lib/i18n-content";
 import { PAGE_CONTAINER } from "@/components/ui/PageContainer";
 import { getCachedStoreSettings } from "@/lib/cachedData";
 import { getServerTranslation } from "@/lib/server-i18n";
+import { getSiteBaseUrl } from "@/lib/siteUrl";
 
 // Dynamic metadata generator resolving store name from cached database settings
 export async function generateMetadata(): Promise<Metadata> {
   const settings = await getCachedStoreSettings();
   const brandName = settings?.storeName || "Atelier";
+  const baseUrl = await getSiteBaseUrl();
 
   return {
     title: `${brandName} Journal | Styling & Heritage Editorial`,
     description: `Styling & Heritage Editorial — curated stories and craftsmanship insights from ${brandName}.`,
+    alternates: {
+      canonical: `${baseUrl}/blog`,
+    },
   };
 }
 
@@ -36,26 +41,24 @@ export default async function BlogPage() {
   let posts = BLOG_POSTS;
 
   try {
-    // Fetch latest blog articles from the database ordered by date descending
+    // Fetch the latest editorial articles, capped so the index stays fast
+    // as the journal grows. The static fallback is only used when the
+    // database is unreachable — an intentionally emptied journal must
+    // render an empty state, not resurrect demo posts.
+    const cookieLang = (await cookies()).get("maison_language")?.value;
     const dbPosts = await prisma.blogPost.findMany({
       orderBy: { date: "desc" },
+      take: 24,
     });
 
-    if (dbPosts.length > 0) {
-      const cookieLang = (await cookies()).get("maison_language")?.value;
-      posts = dbPosts.map((p) => ({
-        id: p.id,
-        image: p.image,
-        category: p.category,
-        title: localizeText(p, cookieLang, "title", p.title),
-        excerpt: localizeText(p, cookieLang, "excerpt", p.excerpt),
-        date: new Date(p.date).toLocaleDateString("en-US", {
-          month: "long",
-          day: "numeric",
-          year: "numeric",
-        }),
-      }));
-    }
+    posts = dbPosts.map((p) => ({
+      id: p.id,
+      image: p.image,
+      category: p.category,
+      title: localizeText(p, cookieLang, "title", p.title),
+      excerpt: localizeText(p, cookieLang, "excerpt", p.excerpt),
+      date: formatLocalizedDate(p.date, cookieLang),
+    }));
   } catch (error) {
     console.error("Database fetch failed for blog articles, using static fallback:", error);
   }
@@ -76,7 +79,8 @@ export default async function BlogPage() {
         </header>
 
         {/* Blog Posts Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+        {posts.length > 0 ? (
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
           {posts.map((post) => (
             <article
               key={post.id}
@@ -117,7 +121,25 @@ export default async function BlogPage() {
               </div>
             </article>
           ))}
+
         </div>
+        ) : (
+          <div className="text-center py-20 border border-[var(--border)] rounded-2xl bg-[var(--card-bg)]">
+            <BookOpen size={40} className="text-[var(--gold)] opacity-50 mx-auto mb-5" />
+            <h2 className="font-serif text-xl text-[var(--text)]">
+              {t("blog.index.emptyTitle", "The Journal Awaits Its First Story")}
+            </h2>
+            <p className="text-xs text-[var(--muted)] font-light mt-2 max-w-md mx-auto">
+              {t("blog.index.emptyBody", "Editorial articles will appear here once published.")}
+            </p>
+            <Link
+              href="/shop"
+              className="inline-block mt-6 px-8 py-3 bg-[var(--gold)] text-black hover:bg-white text-[10px] font-bold tracking-widest uppercase rounded-xl transition-colors shadow-md"
+            >
+              {t("blog.index.emptyCta", "Explore the Collection")}
+            </Link>
+          </div>
+        )}
 
       </div>
     </main>
