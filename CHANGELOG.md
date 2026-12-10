@@ -3,6 +3,16 @@
 All notable changes to MAISON are documented here. Per-version feature details
 also live in [`README.md`](./README.md#-version-history--changelog).
 
+## [1.3.40] — Honest Zero-Review Rating
+
+### Fixed
+- **No fabricated 5.0 rating on review-less products.** Previously a
+  product with zero reviews displayed a full five-star "5.0 (0 verified
+  reviews)" widget. `useProductReviewsSummary` now returns `null` for
+  `avgRating` when no real rating exists, and `BuyPanel` shows an honest
+  "No reviews yet — be the first to review" message (new
+  `pdp.noReviewsYet` key in en/bn/ar) instead of stars.
+
 ## [1.3.39] — Locale Dates, BNPL Input Clamps & Honest Stock Fallback
 
 ### Fixed

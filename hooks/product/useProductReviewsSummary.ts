@@ -50,7 +50,11 @@ export function useProductReviewsSummary({ product, setExpandedTabIndices }: { p
   // from the product row so the panel doesn't flash zero.
   const [qaCount, setQaCount] = useState<number>(0);
   const [reviewsCount, setReviewsCount] = useState<number>(product?.reviewsCount || 0);
-  const [avgRating, setAvgRating] = useState<number>(product?.rating || 5.0);
+  // Null means "no real rating exists yet" — the UI then shows an honest
+  // no-reviews message instead of a fabricated 5.0-star average.
+  const [avgRating, setAvgRating] = useState<number | null>(
+    product?.rating && (product?.reviewsCount || 0) > 0 ? product.rating : null
+  );
 
   useEffect(() => {
     if (!product?.id) return;
@@ -70,6 +74,8 @@ export function useProductReviewsSummary({ product, setExpandedTabIndices }: { p
           if (data.length > 0) {
             const sum = data.reduce((acc: number, r: ProductReview) => acc + (Number(r.rating) || 5), 0);
             setAvgRating(Math.round((sum / data.length) * 10) / 10);
+          } else {
+            setAvgRating(null);
           }
         }
       })
