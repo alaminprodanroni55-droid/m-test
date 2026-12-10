@@ -1,17 +1,20 @@
 // components/Product360Viewer.tsx
 // This client component renders an interactive 360-degree product viewer with
 // inertial physics, auto-spin, drag-to-rotate, keyboard navigation, and zoom
-// capabilities. It supports custom frame URLs or falls back to mock frames
-// based on product ID. The viewer is rendered as a modal using React Portal
-// and includes a frame indicator for navigation.
+// capabilities. It only ever renders frames uploaded for this specific product
+// (admin 360° section) — there is no mock fallback, so a misconfigured product
+// shows an honest empty state instead of another product's photos. Frames are
+// verified during preload: broken ones are dropped from the rotation, and an
+// all-failed load surfaces a retryable error state. The viewer is rendered as
+// a modal using React Portal and includes a frame indicator for navigation.
 
 "use client";
 
 /** Interactive 360-Degree Studio Viewer */
 
-import React, { useState, useRef, useEffect, useCallback } from "react";
+import React, { useState, useRef, useEffect, useCallback, useMemo } from "react";
 import { createPortal } from "react-dom";
-import { X, MoveHorizontal, RotateCw, Play, Pause, ZoomIn, ZoomOut, Compass, Sparkles } from "lucide-react";
+import { X, MoveHorizontal, RotateCw, Play, Pause, ZoomIn, ZoomOut, Compass, Sparkles, WifiOff, RotateCcw } from "lucide-react";
 import { useTranslation } from "@/context/LanguageContext";
 
 interface Product360ViewerProps {
@@ -23,28 +26,14 @@ interface Product360ViewerProps {
   storeName?: string;
 }
 
-// Fallback frame sets used when no custom frames are provided.
-const MOCK_360_FRAMES: Record<number, string[]> = {
-  1: [
-    "https://images.unsplash.com/photo-1542291026-7eec264c27ff?w=800",
-    "https://images.unsplash.com/photo-1595950653106-6c9ebd614d3a?w=800",
-    "https://images.unsplash.com/photo-1549298916-b41d501d3772?w=800",
-    "https://images.unsplash.com/photo-1606107557195-0e29a4b5b4aa?w=800",
-    "https://images.unsplash.com/photo-1542291026-7eec264c27ff?w=800",
-    "https://images.unsplash.com/photo-1595950653106-6c9ebd614d3a?w=800",
-    "https://images.unsplash.com/photo-1549298916-b41d501d3772?w=800",
-    "https://images.unsplash.com/photo-1606107557195-0e29a4b5b4aa?w=800",
-  ],
-  2: [
-    "https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=800",
-    "https://images.unsplash.com/photo-1484704849700-f032a568e944?w=800",
-    "https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=800",
-    "https://images.unsplash.com/photo-1484704849700-f032a568e944?w=800",
-  ]
-};
+type FrameStatus = "idle" | "loading" | "ready" | "error";
+
+// A single frame cannot spin, so at least two verified frames are required
+// before the 360° experience is offered.
+const MIN_FRAMES = 2;
+const PRELOAD_TIMEOUT_MS = 12000;
 
 export function Product360Viewer({
-  productId,
   isOpen,
   onClose,
   productTitle,
@@ -56,8 +45,10 @@ export function Product360Viewer({
   const [currentFrame, setCurrentFrame] = useState(0);
   const [isDragging, setIsDragging] = useState(false);
   const [isAutoSpin, setIsAutoSpin] = useState(true);
-  const [imagesLoaded, setImagesLoaded] = useState(false);
+  const [frameStatus, setFrameStatus] = useState<FrameStatus>("idle");
+  const [effectiveFrames, setEffectiveFrames] = useState<string[]>([]);
   const [isZoomedIn, setIsZoomedIn] = useState(false);
+  const [retryKey, setRetryKey] = useState(0);
 
   const containerRef = useRef<HTMLDivElement | null>(null);
   const lastXRef = useRef(0);
@@ -76,38 +67,76 @@ export function Product360Viewer({
     setIsClient(true);
   }, []);
 
-  // Resolves the frame list: custom frames take priority, then mock frames by product ID,
-  // otherwise generates a default set.
-  const frames = useCallback(() => {
-    if (customFrames && customFrames.length >= 3) return customFrames;
-    if (MOCK_360_FRAMES[productId]) return MOCK_360_FRAMES[productId];
-    
-    const base = customFrames?.[0] || "https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=800";
-    return Array.from({ length: 12 }).map(() => base);
-  }, [customFrames, productId])();
+  // Only frames configured for this product are ever used — no mocks.
+  const requestedFrames = useMemo(
+    () => (customFrames ?? []).map((s) => (s || "").trim()).filter(Boolean),
+    [customFrames]
+  );
+  const hasEnoughFrames = requestedFrames.length >= MIN_FRAMES;
 
-  const totalFrames = frames.length;
-  const currentAngle = Math.round((currentFrame / totalFrames) * 360);
-
-  // Preload images to avoid flickering during rotation.
+  // Verify every frame during preload: broken URLs are dropped from the
+  // rotation so a dead image never appears mid-spin. If fewer than the
+  // minimum survive, the viewer surfaces a retryable error state. A timeout
+  // guard prevents a hanging request from holding the spinner forever.
   useEffect(() => {
-    if (!isOpen) return;
-    setImagesLoaded(false);
-    let loadedCount = 0;
+    if (!isOpen || !hasEnoughFrames) {
+      setFrameStatus("idle");
+      setEffectiveFrames([]);
+      return;
+    }
 
-    frames.forEach((src) => {
+    let cancelled = false;
+    let settledCount = 0;
+    const failed = new Set<string>();
+
+    const settle = () => {
+      if (cancelled) return;
+      const verified = requestedFrames.filter((src) => !failed.has(src));
+      if (verified.length >= MIN_FRAMES) {
+        setEffectiveFrames(verified);
+        setFrameStatus("ready");
+      } else {
+        setEffectiveFrames([]);
+        setFrameStatus("error");
+      }
+    };
+
+    setFrameStatus("loading");
+    const timeout = setTimeout(settle, PRELOAD_TIMEOUT_MS);
+
+    requestedFrames.forEach((src) => {
       const img = new Image();
-      img.src = src;
       img.onload = () => {
-        loadedCount++;
-        if (loadedCount >= frames.length) setImagesLoaded(true);
+        settledCount += 1;
+        if (settledCount === requestedFrames.length) {
+          clearTimeout(timeout);
+          settle();
+        }
       };
       img.onerror = () => {
-        loadedCount++;
-        if (loadedCount >= frames.length) setImagesLoaded(true);
+        failed.add(src);
+        settledCount += 1;
+        if (settledCount === requestedFrames.length) {
+          clearTimeout(timeout);
+          settle();
+        }
       };
+      img.src = src;
     });
-  }, [isOpen, frames]);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timeout);
+    };
+  }, [isOpen, hasEnoughFrames, requestedFrames, retryKey]);
+
+  // Restart at frame zero whenever the verified frame set changes.
+  useEffect(() => {
+    setCurrentFrame(0);
+  }, [effectiveFrames]);
+
+  const totalFrames = effectiveFrames.length;
+  const currentAngle = Math.round((currentFrame / totalFrames) * 360);
 
   // Stops the inertia animation loop.
   const stopInertiaAnimation = useCallback(() => {
@@ -158,7 +187,7 @@ export function Product360Viewer({
 
   // Auto-spin loop when enabled and not dragging.
   useEffect(() => {
-    if (!isOpen || !isAutoSpin || isDragging) return;
+    if (!isOpen || !isAutoSpin || isDragging || totalFrames === 0) return;
 
     const interval = setInterval(() => {
       setCurrentFrame((prev) => (prev === totalFrames - 1 ? 0 : prev + 1));
@@ -276,33 +305,66 @@ export function Product360Viewer({
             isDragging ? "border-[var(--gold)]/60 scale-[0.99]" : ""
           }`}
         >
-          {/* Loading state overlay */}
-          {!imagesLoaded && (
-            <div className="absolute inset-0 bg-black/85 flex flex-col items-center justify-center gap-2 z-20 text-[var(--gold)] font-sans text-xs uppercase tracking-widest animate-pulse">
-              <RotateCw size={22} className="animate-spin" />
-              <span>Preloading 360° High-Res Frames...</span>
+          {/* Honest empty state: no usable frames configured for this product. */}
+          {!hasEnoughFrames ? (
+            <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 p-8 text-center z-10">
+              <Sparkles size={26} className="text-[var(--gold)]" />
+              <p className="text-white/80 text-xs font-mono leading-relaxed">
+                {t("viewer.noFramesTitle", "360° view is not configured for this piece yet.")}
+              </p>
+              <p className="text-white/50 text-[10px] font-mono leading-relaxed">
+                {t("viewer.noFramesHint", "Our atelier will publish the interactive spin soon. Explore the gallery for detailed angles.")}
+              </p>
             </div>
+          ) : frameStatus === "error" ? (
+            /* All (or nearly all) frames failed verification. */
+            <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 p-8 text-center z-20">
+              <WifiOff size={24} className="text-[var(--gold)]" />
+              <p className="text-white/80 text-xs font-mono leading-relaxed">
+                {t("viewer.framesError", "360° frames could not be loaded. Check your connection and try again.")}
+              </p>
+              <button
+                type="button"
+                onClick={() => setRetryKey((key) => key + 1)}
+                className="mt-1 flex items-center gap-1.5 rounded-full border border-[var(--gold)]/50 bg-[var(--gold)]/20 hover:bg-[var(--gold)]/35 px-4 py-2 text-[9px] font-bold uppercase tracking-widest text-[var(--gold)] transition-colors cursor-pointer"
+              >
+                <RotateCcw size={12} />
+                {t("viewer.retry", "Retry")}
+              </button>
+            </div>
+          ) : (
+            <>
+              {/* Loading state overlay */}
+              {frameStatus !== "ready" && (
+                <div className="absolute inset-0 bg-black/85 flex flex-col items-center justify-center gap-2 z-20 text-[var(--gold)] font-sans text-xs uppercase tracking-widest animate-pulse">
+                  <RotateCw size={22} className="animate-spin" />
+                  <span>{t("viewer.preloading", "Preloading 360° High-Res Frames...")}</span>
+                </div>
+              )}
+
+              {/* Native img by design: rapid frame swaps with arbitrary hosts and
+                  unknown intrinsic sizes — see CLAUDE.md storefront-image policy */}
+              {frameStatus === "ready" && (
+                <img loading="lazy" decoding="async"
+                  src={effectiveFrames[currentFrame]}
+                  alt={`360 degree frame rendering angle ${currentAngle} deg`}
+                  className={`max-w-[85%] max-h-[85%] object-contain pointer-events-none transition-transform duration-300 ${
+                    isZoomedIn ? "scale-150 cursor-zoom-out" : "scale-100"
+                  }`}
+                  draggable="false"
+                />
+              )}
+
+              {/* Angle compass overlay */}
+              <div className="absolute top-4 left-4 z-20 bg-black/70 backdrop-blur-md border border-[var(--gold)]/40 px-3 py-1 rounded-full text-[9px] text-[var(--gold)] font-mono font-bold flex items-center gap-1.5 shadow-lg">
+                <Compass size={12} className="animate-spin [animation-duration:10s]" />
+                <span>{currentAngle}° {t("viewer.angleSuffix", "Angle")}</span>
+              </div>
+            </>
           )}
 
-          {/* Native img by design: rapid frame swaps with arbitrary hosts and
-              unknown intrinsic sizes — see CLAUDE.md storefront-image policy */}
-          <img loading="lazy" decoding="async"
-            src={frames[currentFrame]}
-            alt={`360 degree frame rendering angle ${currentAngle} deg`}
-            className={`max-w-[85%] max-h-[85%] object-contain pointer-events-none transition-transform duration-300 ${
-              isZoomedIn ? "scale-150 cursor-zoom-out" : "scale-100"
-            }`}
-            draggable="false"
-          />
-
-          {/* Angle compass overlay */}
-          <div className="absolute top-4 left-4 z-20 bg-black/70 backdrop-blur-md border border-[var(--gold)]/40 px-3 py-1 rounded-full text-[9px] text-[var(--gold)] font-mono font-bold flex items-center gap-1.5 shadow-lg">
-            <Compass size={12} className="animate-spin [animation-duration:10s]" />
-            <span>{currentAngle}° {t("viewer.angleSuffix", "Angle")}</span>
-          </div>
-
-          {/* Control bar */}
-          <div className="absolute bottom-4 inset-x-4 flex items-center justify-between pointer-events-none">
+          {/* Control bar — only meaningful once frames are verified */}
+          <div className={`absolute bottom-4 inset-x-4 flex items-center justify-between pointer-events-none ${hasEnoughFrames && frameStatus === "ready" ? "" : "hidden"}`}>
             <div className="flex items-center gap-2 text-white/70 text-[9px] uppercase tracking-widest font-semibold bg-black/70 backdrop-blur-md px-3.5 py-1.5 rounded-full border border-white/15 shadow-md">
               <MoveHorizontal size={13} className="text-[var(--gold)]" />
               <span>{t("viewer.swipeHint", "Swipe to spin with momentum")}</span>
@@ -333,8 +395,8 @@ export function Product360Viewer({
         </div>
 
         {/* Frame navigation dots */}
-        <div className="flex items-center gap-1.5" aria-hidden="true">
-          {frames.map((_, i) => (
+        <div className={`flex items-center gap-1.5 ${hasEnoughFrames && frameStatus === "ready" ? "" : "hidden"}`} aria-hidden="true">
+          {effectiveFrames.map((_, i) => (
             <button
               key={i}
               type="button"

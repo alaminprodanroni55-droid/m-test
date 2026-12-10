@@ -254,7 +254,9 @@
       "modelError": "The 3D model could not be loaded. The file may be unavailable or corrupted.",
       "modelErrorRetry": "Retry",
       "no3dTitle": "3D web preview is not available for this piece.",
-      "no3dHint": "Scan the QR code with your phone to place it in your room with Augmented Reality."
+      "no3dHint": "Scan the QR code with your phone to place it in your room with Augmented Reality.",
+      "viewerError": "The 3D viewer could not be loaded. Check your connection and try again.",
+      "viewerLoading": "Starting 3D Engine..."
     },
     "bnpl": {
       "closeAria": "Close BNPL Modal",
@@ -1652,7 +1654,12 @@
     "angleSuffix": "Angle",
     "swipeHint": "Swipe to spin with momentum",
     "zoomIn": "Zoom In",
-    "zoomOut": "Zoom Out"
+    "zoomOut": "Zoom Out",
+    "preloading": "Preloading 360° High-Res Frames...",
+    "noFramesTitle": "360° view is not configured for this piece yet.",
+    "noFramesHint": "Our atelier will publish the interactive spin soon. Explore the gallery for detailed angles.",
+    "framesError": "360° frames could not be loaded. Check your connection and try again.",
+    "retry": "Retry"
   },
   "lpt": {
     "realtimeBadge": "Realtime Purchase",
