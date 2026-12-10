@@ -3,6 +3,16 @@
 All notable changes to MAISON are documented here. Per-version feature details
 also live in [`README.md`](./README.md#-version-history--changelog).
 
+## [1.3.53] — Shop Search Fetch Race Fixed
+
+### Fixed
+- **Stale responses can no longer overwrite newer results.** Each search
+  fetch now runs under its own `AbortController`: starting a new request
+  (page click, filter change) aborts the previous one, aborted requests
+  never touch state, and the loading flag is only cleared by the surviving
+  request. Rapid page clicks or filter changes on a slow network keep the
+  grid in sync with the selected page/filters.
+
 ## [1.3.52] — Shop Page/Limit Synced To URL
 
 ### Fixed
