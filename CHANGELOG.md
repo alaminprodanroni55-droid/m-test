@@ -3,6 +3,17 @@
 All notable changes to MAISON are documented here. Per-version feature details
 also live in [`README.md`](./README.md#-version-history--changelog).
 
+## [1.3.44] — Shop Rating Filter Requires Real Reviews
+
+### Fixed
+- **The shop's minimum-rating filter no longer matches review-less
+  products.** `executeScalableSearch` filtered only on the stored `rating`
+  column, so a product seeded with `rating: 5.0` but `reviewsCount: 0`
+  appeared under "4★+" — fabricated social proof. The filter now also
+  requires `reviewsCount > 0`, so it only matches products genuinely rated
+  by customers. As real reviews arrive, `/api/reviews` recomputes the
+  stored rating and products re-enter the filter automatically.
+
 ## [1.3.43] — Shop Cards Honest Zero-Review Rating
 
 ### Fixed
