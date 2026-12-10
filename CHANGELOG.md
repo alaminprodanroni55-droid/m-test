@@ -3,6 +3,29 @@
 All notable changes to MAISON are documented here. Per-version feature details
 also live in [`README.md`](./README.md#-version-history--changelog).
 
+## [1.3.37] — Digital Passport Fabricated-Data Fix
+
+### Fixed
+- **The Digital Passport no longer fabricates provenance.** Previously, a
+  product without a passport config (or with fields left empty) rendered a
+  fully invented certificate: a made-up manufacturing date, fictional
+  artisan names ("Cobbler Sofia Neri", "Horologist Lucas Dubois"), invented
+  factory locations, and a fake certification code impersonating a GOTS
+  credential (`GOTS-AUTHENTIC-…`).
+- The passport now renders **only admin-entered provenance values**:
+  - No config, disabled, or no details entered at all → the section is
+    hidden entirely (an empty certificate would be fabricated trust).
+  - Missing individual fields → those rows are omitted from the passport
+    card, the verified-provenance box and both certificate views (print +
+    screen) instead of being invented.
+  - The registration code falls back to an honest store-side reference
+    (`MSN-<SKU>` or `MSN-<id>`) — no fake certification claims.
+- **Admin save validation:** enabling the Digital Passport without at least
+  one provenance detail now blocks the save with a clear toast, plus a live
+  "Needs details" badge and warning in the product form.
+- The SHA-256 provenance hash remains a real computation over actual product
+  data and is unaffected.
+
 ## [1.3.36] — Spec Video Fallback Regression Fix
 
 ### Fixed

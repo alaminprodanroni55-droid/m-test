@@ -60,34 +60,34 @@ export function AtelierProductPassport({ product }: AtelierProductPassportProps)
   }, [product.passportConfig, product.id]);
 
   // Derive passport details from product category or custom config.
+  // Only admin-entered values are ever shown — no fabricated provenance.
+  // The registration code falls back to an honest store-side reference
+  // (SKU/product id) so the certificate stays structurally complete without
+  // implying a certification that was never issued.
   const passportDetails = useMemo(() => {
-    const isSneakers = product.category === "Sneakers";
-    const isAcoustics = product.category === "Acoustics";
-    const isTimepieces = product.category === "Timepieces";
+    const registrationCode =
+      customConfig?.certificationCode ||
+      (product.sku ? `MSN-${product.sku}` : `MSN-${product.id}`);
 
     return {
-      manufacturingDate: customConfig?.manufacturingDate || "May 14, 2026",
-      factoryLocation: customConfig?.factoryLocation || (
-        isSneakers ? `${brandName} Footwear Atelier #02, Naples, Italy` :
-        isAcoustics ? `Acoustic Tuning Lab, Geneva, Switzerland` :
-        isTimepieces ? `Horology Workshop, Kyoto, Japan` :
-        `${brandName} Main Atelier #04, Florence, Italy`
-      ),
-      masterArtisan: customConfig?.masterArtisan || (
-        isSneakers ? "Cobbler Sofia Neri" :
-        isAcoustics ? "Sound Eng. Pierre Blanc" :
-        isTimepieces ? "Horologist Lucas Dubois" :
-        "Artisan Alessandro Rossi"
-      ),
-      certificationCode: customConfig?.certificationCode || `GOTS-AUTHENTIC-${product.id * 8912}`,
-      sourcingOrigin: customConfig?.sourcingOrigin || (
-        isSneakers ? "Vulcanized Natural Rubber & Organic Canvas" :
-        isAcoustics ? "Surgical Alloys & Vegetable-Tanned Hides" :
-        isTimepieces ? "Medical Titanium & Sapphire Crystal" :
-        "Ethically Sourced Cashmere & Full-Grain Saddle Leather"
-      ),
+      manufacturingDate: customConfig?.manufacturingDate || "",
+      factoryLocation: customConfig?.factoryLocation || "",
+      masterArtisan: customConfig?.masterArtisan || "",
+      certificationCode: registrationCode,
+      sourcingOrigin: customConfig?.sourcingOrigin || "",
     };
-  }, [customConfig, product, brandName]);
+  }, [customConfig, product]);
+
+  // A passport with no admin-entered provenance has nothing to certify.
+  const hasProvenanceDetails = useMemo(
+    () => Boolean(
+      passportDetails.manufacturingDate ||
+      passportDetails.factoryLocation ||
+      passportDetails.masterArtisan ||
+      passportDetails.sourcingOrigin
+    ),
+    [passportDetails]
+  );
 
   // Per-language overrides for admin-entered passport values (edited under
   // Content Translations > Products). The provenance hash continues to use
@@ -103,8 +103,7 @@ export function AtelierProductPassport({ product }: AtelierProductPassportProps)
   useEffect(() => {
     async function computeRealHash() {
       try {
-        const payloadToHash = `${product.id}-${product.sku || "MSN"}-${product.title}-${passportDetails.manufacturingDate}-${passportDetails.factoryLocation}`;
-        const hash = await generateSHA256Hash(payloadToHash);
+        const payloadToHash = `${product.id}-${product.sku || "MSN"}-${product.title}-${passportDetails.manufacturingDate}-${passportDetails.factoryLocation}`;        const hash = await generateSHA256Hash(payloadToHash);
         setRealHash(hash);
       } catch (error) {
         console.error("[Passport] SHA-256 cryptographic computation error:", error);
@@ -144,8 +143,9 @@ export function AtelierProductPassport({ product }: AtelierProductPassportProps)
     }
   };
 
-  // If the passport is explicitly disabled, hide the entire component.
-  if (customConfig && customConfig.enabled === false) {
+  // Hide the entire passport when disabled, or when the admin never entered
+  // any provenance details — an empty certificate would be fabricated trust.
+  if (!customConfig || customConfig.enabled === false || !hasProvenanceDetails) {
     return null;
   }
 
@@ -245,19 +245,25 @@ export function AtelierProductPassport({ product }: AtelierProductPassportProps)
             </button>
           </div>
 
-          {/* Manufacturing date and atelier location */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 font-sans text-[10px] pt-1">
-            <div className="flex items-center gap-1.5 text-[var(--text)]">
-              <Calendar size={12} className="text-[var(--gold)] shrink-0" />
-              <span className="text-[var(--muted)]">{t("passport.made_label", "Made:")}</span>
-              <strong className="font-semibold">{displayDetails.manufacturingDate}</strong>
+          {/* Manufacturing date and atelier location — only admin-entered values */}
+          {(displayDetails.manufacturingDate || displayDetails.factoryLocation) && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 font-sans text-[10px] pt-1">
+              {displayDetails.manufacturingDate && (
+                <div className="flex items-center gap-1.5 text-[var(--text)]">
+                  <Calendar size={12} className="text-[var(--gold)] shrink-0" />
+                  <span className="text-[var(--muted)]">{t("passport.made_label", "Made:")}</span>
+                  <strong className="font-semibold">{displayDetails.manufacturingDate}</strong>
+                </div>
+              )}
+              {displayDetails.factoryLocation && (
+                <div className="flex items-center gap-1.5 text-[var(--text)] truncate">
+                  <MapPin size={12} className="text-[var(--gold)] shrink-0" />
+                  <span className="text-[var(--muted)]">{t("passport.atelier_label", "Atelier:")}</span>
+                  <strong className="font-semibold truncate">{displayDetails.factoryLocation.split(",")[0]}</strong>
+                </div>
+              )}
             </div>
-            <div className="flex items-center gap-1.5 text-[var(--text)] truncate">
-              <MapPin size={12} className="text-[var(--gold)] shrink-0" />
-              <span className="text-[var(--muted)]">{t("passport.atelier_label", "Atelier:")}</span>
-              <strong className="font-semibold truncate">{displayDetails.factoryLocation.split(",")[0]}</strong>
-            </div>
-          </div>
+          )}
         </div>
 
         {/* Verification controls and status */}
@@ -298,23 +304,27 @@ export function AtelierProductPassport({ product }: AtelierProductPassportProps)
                 </span>
               </div>
 
-              {/* Master artisan and factory location details */}
+              {/* Master artisan and factory location details — only admin-entered values */}
               <div className="space-y-3 text-xs text-[var(--text)] font-sans">
-                <div className="flex items-start gap-2.5">
-                  <UserCheck size={14} className="text-[var(--gold)] shrink-0 mt-0.5" />
-                  <div className="text-left">
-                    <span className="text-[8px] uppercase tracking-wider text-[var(--muted)] font-bold block">{t("passport.master_craftsman", "Master Craftsman")}</span>
-                    <span className="font-semibold">{displayDetails.masterArtisan}</span>
+                {displayDetails.masterArtisan && (
+                  <div className="flex items-start gap-2.5">
+                    <UserCheck size={14} className="text-[var(--gold)] shrink-0 mt-0.5" />
+                    <div className="text-left">
+                      <span className="text-[8px] uppercase tracking-wider text-[var(--muted)] font-bold block">{t("passport.master_craftsman", "Master Craftsman")}</span>
+                      <span className="font-semibold">{displayDetails.masterArtisan}</span>
+                    </div>
                   </div>
-                </div>
+                )}
 
-                <div className="flex items-start gap-2.5">
-                  <MapPin size={14} className="text-[var(--gold)] shrink-0 mt-0.5" />
-                  <div className="text-left">
-                    <span className="text-[8px] uppercase tracking-wider text-[var(--muted)] font-bold block">{t("passport.certified_origin", "Certified Origin")}</span>
-                    <span className="font-semibold">{displayDetails.factoryLocation}</span>
+                {displayDetails.factoryLocation && (
+                  <div className="flex items-start gap-2.5">
+                    <MapPin size={14} className="text-[var(--gold)] shrink-0 mt-0.5" />
+                    <div className="text-left">
+                      <span className="text-[8px] uppercase tracking-wider text-[var(--muted)] font-bold block">{t("passport.certified_origin", "Certified Origin")}</span>
+                      <span className="font-semibold">{displayDetails.factoryLocation}</span>
+                    </div>
                   </div>
-                </div>
+                )}
               </div>
 
               <button
@@ -379,15 +389,19 @@ export function AtelierProductPassport({ product }: AtelierProductPassportProps)
                     <strong className="font-mono text-xs font-bold text-[var(--gold)] block">{displayDetails.certificationCode}</strong>
                   </div>
 
-                  <div className="space-y-0.5">
-                    <span className="text-[7.5px] uppercase font-bold text-stone-400 tracking-wider block">{t("passport.manufacturing_date", "Manufacturing Date")}</span>
-                    <span className="font-semibold text-stone-200">{displayDetails.manufacturingDate}</span>
-                  </div>
+                  {displayDetails.manufacturingDate && (
+                    <div className="space-y-0.5">
+                      <span className="text-[7.5px] uppercase font-bold text-stone-400 tracking-wider block">{t("passport.manufacturing_date", "Manufacturing Date")}</span>
+                      <span className="font-semibold text-stone-200">{displayDetails.manufacturingDate}</span>
+                    </div>
+                  )}
 
-                  <div className="space-y-0.5">
-                    <span className="text-[7.5px] uppercase font-bold text-stone-400 tracking-wider block">{t("passport.master_craftsman", "Master Craftsman")}</span>
-                    <span className="font-semibold text-stone-200">{displayDetails.masterArtisan}</span>
-                  </div>
+                  {displayDetails.masterArtisan && (
+                    <div className="space-y-0.5">
+                      <span className="text-[7.5px] uppercase font-bold text-stone-400 tracking-wider block">{t("passport.master_craftsman", "Master Craftsman")}</span>
+                      <span className="font-semibold text-stone-200">{displayDetails.masterArtisan}</span>
+                    </div>
+                  )}
                 </div>
 
                 <div className="text-left space-y-1 bg-black/60 p-3 rounded-xl border border-stone-800 font-mono text-[8.5px]">
@@ -472,15 +486,19 @@ export function AtelierProductPassport({ product }: AtelierProductPassportProps)
                 <strong className="font-mono text-xs font-bold text-[#C5A880] block">{displayDetails.certificationCode}</strong>
               </div>
 
-              <div className="space-y-1">
-                <span className="text-[8px] uppercase font-bold text-stone-400 tracking-wider block">{t("passport.manufacturing_date", "Manufacturing Date")}</span>
-                <span className="font-semibold text-stone-200">{displayDetails.manufacturingDate}</span>
-              </div>
+              {displayDetails.manufacturingDate && (
+                <div className="space-y-1">
+                  <span className="text-[8px] uppercase font-bold text-stone-400 tracking-wider block">{t("passport.manufacturing_date", "Manufacturing Date")}</span>
+                  <span className="font-semibold text-stone-200">{displayDetails.manufacturingDate}</span>
+                </div>
+              )}
 
-              <div className="space-y-1">
-                <span className="text-[8px] uppercase font-bold text-stone-400 tracking-wider block">{t("passport.master_craftsman", "Master Craftsman")}</span>
-                <span className="font-semibold text-stone-200">{displayDetails.masterArtisan}</span>
-              </div>
+              {displayDetails.masterArtisan && (
+                <div className="space-y-1">
+                  <span className="text-[8px] uppercase font-bold text-stone-400 tracking-wider block">{t("passport.master_craftsman", "Master Craftsman")}</span>
+                  <span className="font-semibold text-stone-200">{displayDetails.masterArtisan}</span>
+                </div>
+              )}
             </div>
 
             <div className="text-left space-y-1 bg-black/80 p-4 rounded-2xl border border-stone-800 font-mono text-[9px]">
