@@ -78,6 +78,7 @@ export default function CheckoutClient() {
     cardlessProvider, cardlessKlarnaCount, setCardlessKlarnaCount,
     cardlessAfterpayCount, setCardlessAfterpayCount,
     activeGateways, setActiveGateways, selectedGatewayId, setSelectedGatewayId,
+    resetCheckoutForm,
     couponInput, appliedDiscount, setAppliedDiscount,
     setAppliedCouponLabel, setUserWalletBalance,
     useWalletCredits, userWalletBalance,
@@ -259,6 +260,14 @@ export default function CheckoutClient() {
     }
   }, [availablePaymentOptions, paymentMethod, setPaymentMethod]);
 
+  // Snap the MFS gateway selection when the admin removes the active one —
+  // the panel must never render a ghost selection.
+  useEffect(() => {
+    if (activeGateways.length > 0 && !activeGateways.some((g) => g.id === selectedGatewayId)) {
+      setSelectedGatewayId(activeGateways[0].id);
+    }
+  }, [activeGateways, selectedGatewayId, setSelectedGatewayId]);
+
   // Cardless split math. Coupons/wallet savings are distributed across
   // eligible and ineligible items proportionally, so each installment
   // reflects the *net* amount the customer actually owes.
@@ -378,6 +387,7 @@ export default function CheckoutClient() {
       // `sid` (webhook-settled anonymous payments) has no DB id client-side,
       // so the analytics event quotes the Stripe session id instead and the
       // generic confirmation message renders.
+      resetCheckoutForm();
       const pendingRaw = sessionStorage.getItem("maison_pending_order");
       sessionStorage.removeItem("maison_pending_order");
       const settledOrderId = searchParams.get("oid");
@@ -442,7 +452,7 @@ export default function CheckoutClient() {
     };
 
     void loadLiveCheckoutDetails();
-  }, [searchParams, setEmail, setPhone, setName, setAddress, setCity, setPostcode, setUserWalletBalance, clearCart]);
+  }, [searchParams, setEmail, setPhone, setName, setAddress, setCity, setPostcode, setUserWalletBalance, clearCart, resetCheckoutForm]);
 
   // Load the admin-configured custom gateways (MFS, bank wire, etc.).
   useEffect(() => {
@@ -748,8 +758,10 @@ export default function CheckoutClient() {
 
         // Clear the cart through the context so the in-memory state and the
         // storage sync both reset — a direct storage removal leaves the
-        // stale cart in memory for the sync effect to re-save.
+        // stale cart in memory for the sync effect to re-save. The checkout
+        // form is reset too: its details are already inside the order.
         clearCart();
+        resetCheckoutForm();
         setIsSuccess(true);
         window.scrollTo(0, 0);
 

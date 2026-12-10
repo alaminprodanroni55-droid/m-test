@@ -78,6 +78,8 @@ export interface CheckoutFormState {
   setUseWalletCredits: (value: boolean) => void;
   userWalletBalance: number;
   setUserWalletBalance: (value: number) => void;
+
+  resetCheckoutForm: () => void;
 }
 
 const INITIAL_STATE = {
@@ -111,8 +113,70 @@ const INITIAL_STATE = {
   userWalletBalance: 0,
 };
 
+// Session-scoped persistence: an accidental refresh mid-checkout must not
+// wipe the buyer's typed details (a direct cart-abandonment cause). Only
+// session-scoped data fields are kept — never gateways, wallet balance or
+// anything fetched — and the key dies with the browser session.
+const CHECKOUT_PERSIST_KEY = "maison_checkout_form";
+
+const PERSISTED_FIELDS = [
+  "step",
+  "email",
+  "phone",
+  "name",
+  "address",
+  "city",
+  "postcode",
+  "selectedRegionId",
+  "paymentMethod",
+  "senderNumber",
+  "trxId",
+  "proofImage",
+  "customerBankName",
+  "bankRefNo",
+  "bankSlipImage",
+  "selectedEmiBank",
+  "emiTenure",
+  "emiType",
+  "cardlessProvider",
+  "cardlessKlarnaCount",
+  "cardlessAfterpayCount",
+  "selectedGatewayId",
+  "couponInput",
+  "appliedDiscount",
+  "appliedCouponLabel",
+  "useWalletCredits",
+] as const;
+
+type CheckoutDataState = Omit<CheckoutFormState, `set${string}` | "resetCheckoutForm">;
+type PersistedShape = Partial<Pick<CheckoutDataState, (typeof PERSISTED_FIELDS)[number]>>;
+
+function loadPersistedCheckout(): PersistedShape {
+  if (typeof window === "undefined") return {};
+  try {
+    const raw = window.sessionStorage.getItem(CHECKOUT_PERSIST_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw) as Record<string, unknown>;
+    const restored: Record<string, unknown> = {};
+    for (const field of PERSISTED_FIELDS) {
+      if (parsed[field] !== undefined) restored[field] = parsed[field];
+    }
+    // Light validation so a corrupted or hand-edited key cannot break the form.
+    if (restored.step !== 1 && restored.step !== 2 && restored.step !== 3) restored.step = 1;
+    if (!["card", "mfs", "bank", "cod", "bnpl"].includes(String(restored.paymentMethod))) restored.paymentMethod = "card";
+    if (restored.emiType !== "auto_card" && restored.emiType !== "manual_cardless") restored.emiType = "auto_card";
+    if (restored.cardlessProvider !== "klarna" && restored.cardlessProvider !== "afterpay") restored.cardlessProvider = "klarna";
+    if (typeof restored.emiTenure !== "number" || !Number.isFinite(restored.emiTenure)) restored.emiTenure = 6;
+    if (typeof restored.appliedDiscount !== "number" || !Number.isFinite(restored.appliedDiscount)) restored.appliedDiscount = 0;
+    return restored as PersistedShape;
+  } catch {
+    return {};
+  }
+}
+
 export const useCheckoutStore = create<CheckoutFormState>((set) => ({
   ...INITIAL_STATE,
+  ...loadPersistedCheckout(),
 
   setStep: (step) => set({ step }),
   setEmail: (email) => set({ email }),
@@ -142,4 +206,26 @@ export const useCheckoutStore = create<CheckoutFormState>((set) => ({
   setAppliedCouponLabel: (appliedCouponLabel) => set({ appliedCouponLabel }),
   setUseWalletCredits: (useWalletCredits) => set({ useWalletCredits }),
   setUserWalletBalance: (userWalletBalance) => set({ userWalletBalance }),
+
+  resetCheckoutForm: () => {
+    if (typeof window !== "undefined") {
+      try {
+        window.sessionStorage.removeItem(CHECKOUT_PERSIST_KEY);
+      } catch {}
+    }
+    set({ ...INITIAL_STATE, activeGateways: useCheckoutStore.getState().activeGateways });
+  },
 }));
+
+// Keep the session mirror in sync after every state change.
+if (typeof window !== "undefined") {
+  useCheckoutStore.subscribe((state) => {
+    try {
+      const snapshot: Record<string, unknown> = {};
+      for (const field of PERSISTED_FIELDS) {
+        snapshot[field] = state[field];
+      }
+      window.sessionStorage.setItem(CHECKOUT_PERSIST_KEY, JSON.stringify(snapshot));
+    } catch {}
+  });
+}

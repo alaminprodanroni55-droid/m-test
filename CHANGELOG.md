@@ -3,6 +3,24 @@
 All notable changes to MAISON are documented here. Per-version feature details
 also live in [`README.md`](./README.md#-version-history--changelog).
 
+## [1.3.62] — Refresh-Proof Checkout Form
+
+### Added
+- **The checkout form survives an accidental refresh.** The typed details
+  (contact, shipping, payment fields, step position, applied coupon) now
+  persist in `sessionStorage` and are restored on reload — previously a
+  refresh at step 3 wiped everything and the buyer had to retype it all, a
+  direct cart-abandonment cause. The key is session-scoped (dies with the
+  browser session), validated on restore against corruption, and never
+  stores fetched data such as gateways or wallet balance.
+- The form resets automatically once the order succeeds, on both success
+  paths (standard and Stripe return).
+
+### Fixed
+- The MFS panel no longer renders a ghost gateway selection when the admin
+  deletes the selected gateway mid-checkout — the selection snaps to the
+  first active gateway.
+
 ## [1.3.61] — Stripe Purchase Conversion & Collision-Proof Order IDs
 
 ### Fixed
