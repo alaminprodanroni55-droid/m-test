@@ -3,6 +3,22 @@
 All notable changes to MAISON are documented here. Per-version feature details
 also live in [`README.md`](./README.md#-version-history--changelog).
 
+## [1.3.71] — Category Audit Pass 2: Canonical Category Resolution, Case-Insensitive Filters
+
+### Fixed
+- **Sitemap category URLs no longer land on empty shop pages.** The slug
+  round-trip was lossy: sitemap emits lowercase slugs (`sneakers`) and
+  hyphenated categories become spaced (`T-Shirts` → `t shirts`), while the
+  shop's category filter matched exactly and case-sensitively — so every
+  crawlable category URL filtered to zero products. The category route now
+  resolves the decoded slug against the live catalog's category names
+  (case-insensitive, hyphens and whitespace treated as equivalent) and
+  redirects with the canonical name, restoring the original casing. The
+  static demo catalog is only consulted when the database is unreachable.
+- **The shop category filter is now case-insensitive**
+  (`mode: "insensitive"`), so direct `/shop?category=...` links with
+  different casing still match the catalog.
+
 ## [1.3.70] — Category Route: Crash-Safe Slugs, White-Label Metadata, Category Sitemap
 
 ### Fixed
