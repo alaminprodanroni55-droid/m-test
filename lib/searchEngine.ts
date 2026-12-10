@@ -67,10 +67,15 @@ export async function executeScalableSearch(params: SearchQueryParams): Promise<
     });
   }
 
-  // Minimum rating filter.
+  // Minimum rating filter. Products with zero reviews are excluded even if
+  // their stored rating is seeded high — the filter promises real customer
+  // ratings, not defaults.
   if (params.minRating) {
     whereConditions.push({
-      rating: { gte: params.minRating },
+      AND: [
+        { rating: { gte: params.minRating } },
+        { reviewsCount: { gt: 0 } },
+      ],
     });
   }
 
