@@ -18,6 +18,9 @@ export function usePaymentMethodSettings(storeSettings: StoreSettings | null) {
   const [enableMfs, setEnableMfs] = useState(true);
   const [enableBankWire, setEnableBankWire] = useState(true);
   const [enableCod, setEnableCod] = useState(true);
+  const [bnplEmiBanksText, setBnplEmiBanksText] = useState(
+    "Maison Reserve Private Card\nApex Trust Commercial Bank\nContinental Sovereign Bank\nImperial Horizon Credit\nMetropolitan Global Reserve\nAtlantic Premier Credit"
+  );
 
   useEffect(() => {
     if (!storeSettings) return;
@@ -30,6 +33,19 @@ export function usePaymentMethodSettings(storeSettings: StoreSettings | null) {
     setEnableMfs(storeSettings.enableMfs !== false);
     setEnableBankWire(storeSettings.enableBankWire !== false);
     setEnableCod(storeSettings.enableCod !== false);
+    setBnplEmiBanksText(
+      (storeSettings.bnplEmiBanks && storeSettings.bnplEmiBanks.length > 0
+        ? storeSettings.bnplEmiBanks
+        : [
+            "Maison Reserve Private Card",
+            "Apex Trust Commercial Bank",
+            "Continental Sovereign Bank",
+            "Imperial Horizon Credit",
+            "Metropolitan Global Reserve",
+            "Atlantic Premier Credit",
+          ]
+      ).join("\n")
+    );
   }, [storeSettings]);
 
   const paymentMethodPayload = {
@@ -39,6 +55,7 @@ export function usePaymentMethodSettings(storeSettings: StoreSettings | null) {
     enableMfs,
     enableBankWire,
     enableCod,
+    bnplEmiBanks: bnplEmiBanksText,
   };
 
   return {
@@ -54,6 +71,8 @@ export function usePaymentMethodSettings(storeSettings: StoreSettings | null) {
     setEnableBankWire,
     enableCod,
     setEnableCod,
+    bnplEmiBanksText,
+    setBnplEmiBanksText,
     paymentMethodPayload,
   };
 }

@@ -3,11 +3,21 @@
 // installment math from the cardless split analysis.
 "use client";
 
-import React from "react";
+import React, { useEffect, useMemo } from "react";
 import { Sparkles, ShieldCheck, AlertCircle, Calendar, Check } from "lucide-react";
 import { useTranslation } from "@/context/LanguageContext";
+import { useProducts } from "@/context/ProductsContext";
 import { useCheckoutStore } from "@/stores/useCheckoutStore";
 import type { CardlessSplitMath } from "./types";
+
+const DEFAULT_EMI_BANKS = [
+  "Maison Reserve Private Card",
+  "Apex Trust Commercial Bank",
+  "Continental Sovereign Bank",
+  "Imperial Horizon Credit",
+  "Metropolitan Global Reserve",
+  "Atlantic Premier Credit",
+];
 
 interface BnplPanelProps {
   currency: string;
@@ -20,6 +30,7 @@ interface BnplPanelProps {
 
 export default function BnplPanel({ currency, availableEmiTenures, cardlessSplitMath, triggerHaptic, pricingSummary, whatsappNumber }: BnplPanelProps) {
   const { t } = useTranslation();
+  const { storeSettings } = useProducts();
   const {
     emiType, setEmiType,
     selectedEmiBank, setSelectedEmiBank,
@@ -27,6 +38,21 @@ export default function BnplPanel({ currency, availableEmiTenures, cardlessSplit
     cardlessProvider, setCardlessProvider,
     cardlessKlarnaCount, cardlessAfterpayCount,
   } = useCheckoutStore();
+
+  // Bank-card EMI issuers come from the admin settings; the bundled list is
+  // only a fallback so a fresh store never renders an empty selector.
+  const emiBankOptions = useMemo(() => {
+    const configured = storeSettings?.bnplEmiBanks;
+    return Array.isArray(configured) && configured.length > 0 ? configured : DEFAULT_EMI_BANKS;
+  }, [storeSettings]);
+
+  // Keep the selection inside the configured list — an admin edit or a stale
+  // persisted value must never leave the selector pointing at a missing bank.
+  useEffect(() => {
+    if (!emiBankOptions.includes(selectedEmiBank)) {
+      setSelectedEmiBank(emiBankOptions[0]);
+    }
+  }, [emiBankOptions, selectedEmiBank, setSelectedEmiBank]);
 
   return (
                     <div className="p-4 sm:p-6 bg-[var(--bg)]/80 border border-[var(--gold)]/40 rounded-3xl space-y-5 text-left font-sans animate-fadein shadow-sm">
@@ -77,12 +103,9 @@ export default function BnplPanel({ currency, availableEmiTenures, cardlessSplit
                                 onChange={(e) => setSelectedEmiBank(e.target.value)}
                                 className="w-full bg-[var(--card-bg)] border border-[var(--border)] rounded-xl px-3 py-2.5 text-xs font-semibold text-[var(--text)] focus:outline-none focus:border-[var(--gold)] cursor-pointer"
                               >
-                                <option value="Maison Reserve Private Card">Maison Reserve (Amex / Visa / MC)</option>
-                                <option value="Apex Trust Commercial Bank">Apex Trust Commercial Card</option>
-                                <option value="Continental Sovereign Bank">Continental Sovereign Bank</option>
-                                <option value="Imperial Horizon Credit">Imperial Horizon Credit</option>
-                                <option value="Metropolitan Global Reserve">Metropolitan Global Reserve</option>
-                                <option value="Atlantic Premier Credit">Atlantic Premier Credit</option>
+                                {emiBankOptions.map((bank) => (
+                                  <option key={bank} value={bank}>{bank}</option>
+                                ))}
                               </select>
                             </div>
 

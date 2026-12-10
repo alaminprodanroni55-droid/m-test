@@ -3,6 +3,19 @@
 All notable changes to MAISON are documented here. Per-version feature details
 also live in [`README.md`](./README.md#-version-history--changelog).
 
+## [1.3.60] — Admin-Configurable BNPL EMI Banks
+
+### Added
+- **The BNPL "Bank Card EMI" issuer list is now managed from the admin panel.**
+  Settings → Store Payment Methods Visibility Controller gained a
+  "BNPL / EMI Card Issuer Banks" editor (one bank per line, max 20, sanitized
+  server-side). The checkout EMI selector reads the configured list; the
+  bundled six-bank list is only a fallback for stores that never configured
+  one, and a stale persisted selection snaps to the first configured bank
+  instead of pointing at a missing option.
+- New `StoreSetting.bnplEmiBanks` JSONB column with migration
+  `20260101040000_bnpl_emi_banks`.
+
 ## [1.3.59] — Checkout Order Identity & Metadata Integrity
 
 ### Fixed

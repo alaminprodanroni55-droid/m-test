@@ -575,6 +575,10 @@ model StoreSetting {
   enableBankWire           Boolean? @default(true)
   enableCod                Boolean? @default(true)
 
+  // Admin-managed BNPL bank-card EMI issuer list shown at checkout.
+  // Shape: ["Maison Reserve Private Card", ...] (sanitized server-side).
+  bnplEmiBanks             Json?
+
   // Live Forex conversion and active ISO currency configuration
   currencyCode             String?  @default("USD")
   autoConvertRates         Boolean? @default(true)

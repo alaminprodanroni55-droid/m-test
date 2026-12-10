@@ -20,9 +20,11 @@ interface PaymentGatewaysSectionProps {
   setEnableBankWire: (val: boolean) => void;
   enableCod: boolean;
   setEnableCod: (val: boolean) => void;
+  bnplEmiBanksText: string;
+  setBnplEmiBanksText: (val: string) => void;
 }
 
-export default function PaymentGatewaysSection({ open, onToggle, enableOnlinePayment, setEnableOnlinePayment, onlinePaymentTitle, setOnlinePaymentTitle, onlinePaymentMethodsText, setOnlinePaymentMethodsText, enableMfs, setEnableMfs, enableBankWire, setEnableBankWire, enableCod, setEnableCod }: PaymentGatewaysSectionProps) {
+export default function PaymentGatewaysSection({ open, onToggle, enableOnlinePayment, setEnableOnlinePayment, onlinePaymentTitle, setOnlinePaymentTitle, onlinePaymentMethodsText, setOnlinePaymentMethodsText, enableMfs, setEnableMfs, enableBankWire, setEnableBankWire, enableCod, setEnableCod, bnplEmiBanksText, setBnplEmiBanksText }: PaymentGatewaysSectionProps) {
   return (
     <SettingsSection
       n={5}
@@ -125,6 +127,25 @@ export default function PaymentGatewaysSection({ open, onToggle, enableOnlinePay
                     className="accent-[var(--gold)] w-4 h-4 cursor-pointer"
                   />
                 </div>
+              </div>
+
+              {/* BNPL bank-card EMI issuer list shown at checkout */}
+              <div className="p-4 bg-[var(--bg)] border border-[var(--border)] rounded-xl space-y-2">
+                <div>
+                  <span className="text-xs font-bold text-[var(--text)] block">
+                    BNPL / EMI Card Issuer Banks
+                  </span>
+                  <span className="text-[9px] text-[var(--muted)]">
+                    Banks offered in the checkout &quot;Bank Card EMI&quot; selector. One name per line (max 20).
+                  </span>
+                </div>
+                <textarea
+                  value={bnplEmiBanksText}
+                  onChange={(e) => setBnplEmiBanksText(e.target.value)}
+                  rows={6}
+                  placeholder={"Maison Reserve Private Card\nApex Trust Commercial Bank"}
+                  className="w-full bg-[var(--card-bg)] border border-[var(--border)] rounded-lg px-3 py-2 text-xs text-[var(--text)] font-mono focus:outline-none focus:border-[var(--gold)] resize-y"
+                />
               </div>
     </SettingsSection>
   );
