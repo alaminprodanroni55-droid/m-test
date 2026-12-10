@@ -13,9 +13,10 @@ interface SuccessScreenProps {
   confirmedOrder: PlacedOrderSummary | null;
   whatsappNumber: string;
   cardlessWaUrl: string;
+  showAccountLink?: boolean;
 }
 
-export default function SuccessScreen({ confirmedOrder, whatsappNumber, cardlessWaUrl }: SuccessScreenProps) {
+export default function SuccessScreen({ confirmedOrder, whatsappNumber, cardlessWaUrl, showAccountLink = true }: SuccessScreenProps) {
   const { t } = useTranslation();
   const isCardless = confirmedOrder?.isCardlessEmi ?? false;
 
@@ -67,12 +68,14 @@ export default function SuccessScreen({ confirmedOrder, whatsappNumber, cardless
         )}
 
         <div className="flex flex-col sm:flex-row items-center gap-3 mt-8">
-          <Link 
-            href="/account" 
-            className="px-8 py-3.5 bg-[var(--gold)] text-black text-xs font-bold tracking-widest uppercase rounded-xl hover:bg-white transition-all shadow-md flex items-center gap-2"
-          >
-            <PackageCheck size={14} /> {t("checkout.success.viewAccount", "View in My Account")}
-          </Link>
+          {showAccountLink && (
+            <Link
+              href="/account"
+              className="px-8 py-3.5 bg-[var(--gold)] text-black text-xs font-bold tracking-widest uppercase rounded-xl hover:bg-white transition-all shadow-md flex items-center gap-2"
+            >
+              <PackageCheck size={14} /> {t("checkout.success.viewAccount", "View in My Account")}
+            </Link>
+          )}
           <Link 
             href="/shop" 
             className="px-8 py-3.5 border border-[var(--border)] hover:border-[var(--gold)] text-[var(--text)] text-xs font-bold tracking-widest uppercase rounded-xl transition-all hover:bg-[var(--card-bg)]"

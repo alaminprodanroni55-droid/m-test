@@ -25,6 +25,8 @@ export async function GET(request: Request) {
       return NextResponse.redirect(`${origin}/checkout?success=true`);
     }
 
+    let settledOrder: { id: string } | null = null;
+
     const session = await stripe.checkout.sessions.retrieve(sessionId);
 
     // Verify whether session is either paid or complete
@@ -43,7 +45,7 @@ export async function GET(request: Request) {
       const isAdmin = caller?.user?.role === "admin";
 
       if (isOwner || isAdmin) {
-        await settleStripeOrder(session);
+        settledOrder = await settleStripeOrder(session);
       } else {
         console.warn(
           `[Stripe Success] Settlement skipped for session ${sessionId}: caller is not bound to this checkout session`
@@ -53,7 +55,12 @@ export async function GET(request: Request) {
       console.warn(`[Stripe Success] Session retrieved but not settled: status=${session?.status}, payment_status=${session?.payment_status}`);
     }
 
-    return NextResponse.redirect(`${origin}/checkout?success=true`);
+    // Pass the canonical order ID back to the checkout so the confirmation
+    // screen and the purchase analytics quote the real database record.
+    if (settledOrder) {
+      return NextResponse.redirect(`${origin}/checkout?success=true&oid=${encodeURIComponent(settledOrder.id)}`);
+    }
+    return NextResponse.redirect(`${origin}/checkout?success=true&sid=${encodeURIComponent(sessionId)}`);
   } catch (error) {
     console.error("🚨 [Stripe Success Settlement Exception]:", error);
     return NextResponse.redirect(`${origin}/checkout?success=true`);
