@@ -279,7 +279,8 @@ export const TestimonialsSection: FC<TestimonialsSectionProps> = ({
     t("home.testimonials.title", "{brand} Stories & Testimonials").replace("{brand}", brandName);
 
   return (
-    <section className="py-16 md:py-20 px-4 md:px-8 max-w-7xl mx-auto w-full font-sans select-none overflow-hidden text-left animate-fadein">
+    <section className="w-full bg-[var(--card-bg)]/40 border-y border-[var(--border)]/40 font-sans select-none overflow-hidden text-left animate-fadein">
+      <div className={`max-w-7xl xl:max-w-[1440px] 2xl:max-w-[1520px] mx-auto px-4 md:px-8 xl:px-12 2xl:px-16 py-16 md:py-20`}>
       {/* Header and slider controls */}
       <div className="flex flex-col sm:flex-row justify-between items-center sm:items-end mb-8 sm:mb-10 gap-4">
         <div className="text-center sm:text-left">
@@ -459,6 +460,7 @@ export const TestimonialsSection: FC<TestimonialsSectionProps> = ({
           </div>,
           document.body
         )}
+      </div>
     </section>
   );
 };

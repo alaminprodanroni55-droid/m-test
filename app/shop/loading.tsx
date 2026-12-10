@@ -7,7 +7,7 @@ import { ProductGridSkeleton } from "@/components/SkeletonLoaders";
 
 export default function ShopLoading() {
   return (
-    <div className="min-h-screen bg-[var(--bg)] pt-24 pb-16 px-6 md:px-12 lg:px-20 max-w-7xl mx-auto font-sans">
+    <div className={`min-h-screen bg-[var(--bg)] pt-24 pb-16 max-w-7xl xl:max-w-[1440px] 2xl:max-w-[1520px] mx-auto px-4 md:px-8 xl:px-12 2xl:px-16 font-sans`}>
       <div className="text-center mb-10 animate-pulse">
         <div className="h-3 w-28 bg-[var(--border)] mx-auto rounded mb-3" />
         <div className="h-8 w-56 bg-[var(--border)] mx-auto rounded" />

@@ -390,7 +390,7 @@ export function Lookbook({
 
   return (
     <>
-      <section className="py-16 md:py-20 px-4 md:px-8 max-w-7xl mx-auto w-full select-none font-sans text-left animate-fadein">
+      <section className={`py-16 md:py-20 w-full max-w-7xl xl:max-w-[1440px] 2xl:max-w-[1520px] mx-auto px-4 md:px-8 xl:px-12 2xl:px-16 select-none font-sans text-left animate-fadein`}>
         
         {/* Header with Title and Directional Navigation Buttons */}
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-end mb-6 gap-4 border-b border-[var(--border)]/40 pb-6">

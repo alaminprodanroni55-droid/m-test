@@ -131,7 +131,7 @@ export function PressLogosSection({
   if (isLoading && logos.length === 0) {
     return (
       <section className="border-t border-[var(--border)]/40 bg-[var(--card-bg)]/20 py-10 w-full animate-pulse select-none font-sans">
-        <div className="max-w-7xl mx-auto px-4 text-center">
+        <div className={`max-w-7xl xl:max-w-[1440px] 2xl:max-w-[1520px] mx-auto px-4 md:px-8 xl:px-12 2xl:px-16 text-center`}>
           <div className="h-3 w-40 bg-[var(--border)]/50 rounded-full mx-auto mb-6" />
           <div className="flex justify-center items-center gap-10 opacity-30">
             <div className="h-8 w-28 bg-[var(--border)] rounded-xl" />
@@ -222,7 +222,7 @@ export function PressLogosSection({
         }
       `}</style>
 
-      <div className="max-w-7xl mx-auto px-4 md:px-8 text-center">
+      <div className={`max-w-7xl xl:max-w-[1440px] 2xl:max-w-[1520px] mx-auto px-4 md:px-8 xl:px-12 2xl:px-16 text-center`}>
         {/* Section header with play/pause control */}
         <div className="flex items-center justify-center gap-2 mb-6 sm:mb-8">
           <span className="font-sans text-[8.5px] sm:text-[9px] tracking-[0.4em] text-[var(--gold)] uppercase font-bold flex items-center gap-1.5">

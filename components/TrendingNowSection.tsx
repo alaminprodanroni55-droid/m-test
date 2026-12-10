@@ -129,7 +129,7 @@ export function TrendingNowSection({
       : t("home.trending.title", "Trending Now"));
 
   return (
-    <section className="py-16 md:py-20 px-4 md:px-8 max-w-7xl mx-auto w-full select-none font-sans text-left animate-fadein">
+    <section className={`py-16 md:py-20 w-full max-w-7xl xl:max-w-[1440px] 2xl:max-w-[1520px] mx-auto px-4 md:px-8 xl:px-12 2xl:px-16 select-none font-sans text-left animate-fadein`}>
       {/* Section header with decorative badge and title. */}
       <div className="text-center mb-12">
         <span className="font-sans text-[10px] tracking-[0.4em] text-[var(--gold)] uppercase block mb-3 font-bold flex items-center justify-center gap-1.5">

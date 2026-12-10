@@ -121,7 +121,7 @@ export const NewCollectionSection: FC<NewCollectionSectionProps> = ({
   if (allProducts.length === 0) return null;
 
   return (
-    <section className="py-16 md:py-20 px-4 md:px-8 max-w-7xl mx-auto w-full flex flex-col items-center select-none font-sans text-left animate-fadein">
+    <section className={`py-16 md:py-20 w-full flex flex-col items-center max-w-7xl xl:max-w-[1440px] 2xl:max-w-[1520px] mx-auto px-4 md:px-8 xl:px-12 2xl:px-16 select-none font-sans text-left animate-fadein`}>
       {/* Section header */}
       <div className="text-center mb-10">
         <span className="font-sans text-[10px] tracking-[0.4em] text-[var(--gold)] uppercase block mb-3 font-bold flex items-center justify-center gap-1.5">

@@ -269,7 +269,7 @@ export function CategoriesSection({
   if (displayCategoryCards.length === 0) return null;
 
   return (
-    <section className="pt-16 pb-8 px-4 md:px-8 max-w-7xl mx-auto w-full select-none font-sans text-left animate-fadein">
+    <section className={`pt-16 pb-8 w-full max-w-7xl xl:max-w-[1440px] 2xl:max-w-[1520px] mx-auto px-4 md:px-8 xl:px-12 2xl:px-16 select-none font-sans text-left animate-fadein`}>
       {/* Header with Title and Scroll Controls */}
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-end mb-6 gap-4">
         <div>

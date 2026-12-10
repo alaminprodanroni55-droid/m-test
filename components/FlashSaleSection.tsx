@@ -244,7 +244,7 @@ export function FlashSaleSection({
   if (flashProducts.length === 0) return null;
 
   return (
-    <section className="pt-12 pb-6 px-4 md:px-8 max-w-7xl mx-auto w-full select-none font-sans text-left animate-fadein">
+    <section className={`pt-12 pb-6 w-full max-w-7xl xl:max-w-[1440px] 2xl:max-w-[1520px] mx-auto px-4 md:px-8 xl:px-12 2xl:px-16 select-none font-sans text-left animate-fadein`}>
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 bg-[var(--card-bg)] border border-[var(--border)] rounded-[2.5rem] overflow-hidden p-6 md:p-10 shadow-sm relative">
         {/* Left column: branded banner and isolated countdown timer */}
         <div className="lg:col-span-4 flex flex-col justify-center items-center lg:items-start text-center lg:text-left border-b lg:border-b-0 lg:border-r border-[var(--border)]/60 pb-8 lg:pb-0 lg:pr-8">
