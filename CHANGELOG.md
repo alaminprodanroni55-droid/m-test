@@ -3,6 +3,17 @@
 All notable changes to MAISON are documented here. Per-version feature details
 also live in [`README.md`](./README.md#-version-history--changelog).
 
+## [1.3.77] — QuickView: No Fabricated Stock in the Default-Variant Fallback
+
+### Fixed
+- **The QuickView fallback variant no longer invents `stock: 35`.** When a
+  product has no parseable variants, the modal synthesized a "Default"
+  variant carrying a fabricated stock count of 35, which then rendered as
+  "In Stock (35 Available)". The fallback now omits stock, so the existing
+  honest resolution path takes over and the UI shows "Availability confirmed
+  at checkout" — matching the app's honest-stock semantics used everywhere
+  else.
+
 ## [1.3.76] — Wishlist Audit: Toast-Spam-Free Clear All, Honest Share
 
 ### Fixed
