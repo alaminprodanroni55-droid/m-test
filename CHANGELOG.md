@@ -3,6 +3,22 @@
 All notable changes to MAISON are documented here. Per-version feature details
 also live in [`README.md`](./README.md#-version-history--changelog).
 
+## [1.3.55] — Cart Honest Stock Completed & Localized Toasts
+
+### Fixed
+- **The last fabricated `35`-unit stock fallbacks are gone**: variant
+  switching (`updateCartItemVariant`) and bundle add (`addBundleToCart`) now
+  use the same honest `number | null` stock semantics — unknown stock never
+  grants an allowance, only verified stock blocks a switch or caps the
+  carried-over quantity.
+- **The hardcoded `L → +$10 / XL → +$20` size surcharges are removed.**
+  Catalog data (SKU/variant pricing) is now the single source of price;
+  nothing is injected into the cart price from hardcoded demo logic.
+- **All 8 remaining hardcoded-English toasts in the cart are localized**
+  (en/bn/ar): bundle stock limit, wishlist saved/removed, variant
+  out-of-stock, variant stock limit, merged-into-bag, selection-updated, and
+  the personalized-items lock notice.
+
 ## [1.3.54] — Cart Drawer Honest Stock & Clear Cart
 
 ### Fixed

@@ -1259,6 +1259,13 @@
     "subtotal": "المجموع الفرعي",
     "outOfStockWarning": "⚠️ بعض المنتجات نفدت من المخزون. يرجى إزالتها أو تحديثها للمتابعة.",
     "stockLimit": "متوفر فقط {count} قطعة في المخزون لهذا الاختيار.",
+    "addToCartOutOfStock": "\"{title}\" ({color}) غير متوفر حاليًا في المخزون.",
+    "bundleStockLimit": "متوفر فقط {count} قطعة في المخزون لـ\"{title}\" ({color}).",
+    "variantOutOfStock": "\"{title}\" ({color} · {size}) نفدت من المخزون.",
+    "variantStockLimit": "متوفر فقط {count} قطعة لـ{color} · {size}. يرجى تقليل الكمية.",
+    "variantMerged": "تم الدمج مع {color} · {size} الموجودة في الحقيبة.",
+    "selectionUpdated": "تم تحديث الاختيار إلى {color} · {size}.",
+    "personalizedLocked": "لا يمكن تعديل المنتجات المخصصة مباشرة من الحقيبة.",
     "checkoutBlocked": "تم إيقاف الدفع (نفدت الكمية)",
     "checkoutCta": "المتابعة إلى الدفع",
     "sslNote": "دفع مشفّر بـ SSL ومضمون على 256 بت",
@@ -1457,6 +1464,8 @@
     }
   },
   "wishlist": {
+    "removed": "تمت إزالة \"{title}\" من قائمة الرغبات المحفوظة.",
+    "saved": "تم حفظ \"{title}\" في قائمة رغباتك الخاصة.",
     "movedToBag": "تم نقل جميع المنتجات المحفوظة ({count}) إلى حقيبة التسوق!",
     "shareTitle": "قائمة رغباتي المنسقة في {store}",
     "shareText": "اطلع على قائمة رغباتي الفاخرة المنسقة في {store}!",
