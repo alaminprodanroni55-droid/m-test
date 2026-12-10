@@ -3,6 +3,31 @@
 All notable changes to MAISON are documented here. Per-version feature details
 also live in [`README.md`](./README.md#-version-history--changelog).
 
+## [1.3.61] — Stripe Purchase Conversion & Collision-Proof Order IDs
+
+### Fixed
+- **Live Stripe orders now fire the purchase conversion.** Card and
+  auto-EMI payments settled via Stripe never fired `trackPurchase`, so
+  GA4 / Meta Pixel missed the most important e-commerce conversion. The
+  checkout persists an order snapshot before the Stripe redirect, and the
+  success return restores it, quotes the canonical order ID minted by the
+  settlement route (`?oid=`) and fires the analytics event — with the
+  Stripe session id as fallback transaction id for webhook-settled
+  anonymous payments. One-shot query params are stripped afterwards so a
+  refresh cannot double-fire.
+- **The Stripe success screen now shows the real confirmation** (order ID,
+  items, totals) instead of the generic thank-you message.
+- **Order IDs are collision-proof.** The old `Date.now().slice(-5)` +
+  3-digit random scheme cycled its time slice every ~100 seconds with only
+  900 values — two concurrent orders could collide on the primary key and
+  fail the insert. A shared `generateOrderId()` (base36 time + 6
+  crypto-random characters) is now used by the client, `/api/orders` and
+  the Stripe settlement.
+- The "View in My Account" button is hidden for guest checkouts where the
+  customer has no account to view.
+- Submitting an MFS order after the admin deleted the selected gateway now
+  snaps to the first active gateway instead of writing "N/A" metadata.
+
 ## [1.3.60] — Admin-Configurable BNPL EMI Banks
 
 ### Added

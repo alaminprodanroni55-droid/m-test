@@ -8,6 +8,7 @@
 
 import { NextResponse, type NextRequest } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { generateOrderId } from "@/lib/orderId";
 import { OrderSchema } from "@/lib/validations";
 import { rateLimit, rateLimitResponse } from "@/lib/rate-limit";
 import { sendCustomerOrderEmail, sendAdminTelegramAlert } from "@/lib/notifications";
@@ -80,7 +81,7 @@ export async function POST(request: NextRequest) {
     }
 
     // Generate unique order ID
-    const uniqueId = `MS-${Date.now().toString().slice(-5)}-${Math.floor(100 + Math.random() * 900)}`;
+    const uniqueId = generateOrderId();
 
     // Execute atomic order persistence, inventory decrement, and wallet adjustment
     const newOrder = await prisma.$transaction(async (tx) => {

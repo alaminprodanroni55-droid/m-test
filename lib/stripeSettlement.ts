@@ -6,6 +6,7 @@ import type { ProductSKU, Variant } from "@/types/ecommerce";
 import type { Prisma } from "@prisma/client";
 import { revalidateTag } from "next/cache";
 import { buildOrderItemRecords, buildPaymentRecord } from "@/lib/orderRecords";
+import { generateOrderId } from "@/lib/orderId";
 
 interface StripeOrderItemSnapshot {
   id: number;
@@ -46,7 +47,7 @@ export async function settleStripeOrder(session: Stripe.Checkout.Session) {
     where: { id: "store-config-default" },
   });
   const storeName = storeSetting?.storeName || "Maison";
-  const uniqueOrderId = `MS-${Date.now().toString().slice(-5)}-${Math.floor(100 + Math.random() * 900)}`;
+  const uniqueOrderId = generateOrderId();
 
   let paymentLabel = "Stripe 256-Bit SSL Checkout";
   if (meta.paymentType === "AUTOMATED_BANK_EMI") {

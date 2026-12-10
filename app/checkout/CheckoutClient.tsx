@@ -19,6 +19,7 @@ import {
   ArrowLeft, ShoppingBag,
 } from "lucide-react";
 import { trackBeginCheckout, trackPurchase } from "@/lib/analytics";
+import { generateOrderId } from "@/lib/orderId";
 import { ApiError, postJson } from "@/lib/api/client";
 import {
   CheckoutSessionResponseSchema,
@@ -86,6 +87,7 @@ export default function CheckoutClient() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
   const [confirmedOrder, setConfirmedOrder] = useState<PlacedOrderSummary | null>(null);
+  const [hasPatronSession, setHasPatronSession] = useState(true);
 
   // Short vibration on supported mobile browsers; silently no-ops elsewhere.
   const triggerHaptic = useCallback(() => {
@@ -370,12 +372,53 @@ export default function CheckoutClient() {
       // the storage sync stay consistent — removing the storage key alone
       // leaves the stale cart in memory, which the sync effect re-saves.
       clearCart();
+
+      // Live Stripe return: restore the snapshot persisted before the
+      // redirect. `oid` is the canonical ID minted by the settlement route;
+      // `sid` (webhook-settled anonymous payments) has no DB id client-side,
+      // so the analytics event quotes the Stripe session id instead and the
+      // generic confirmation message renders.
+      const pendingRaw = sessionStorage.getItem("maison_pending_order");
+      sessionStorage.removeItem("maison_pending_order");
+      const settledOrderId = searchParams.get("oid");
+      const stripeSessionId = searchParams.get("sid");
+
+      if (pendingRaw) {
+        try {
+          const pendingSnapshot = JSON.parse(pendingRaw) as PlacedOrderSummary;
+          if (settledOrderId) {
+            setConfirmedOrder({ ...pendingSnapshot, orderId: settledOrderId });
+          }
+          trackPurchase({
+            transaction_id: settledOrderId || stripeSessionId || pendingSnapshot.orderId,
+            value: pendingSnapshot.totalAmount,
+            tax: pendingSnapshot.taxCost,
+            shipping: pendingSnapshot.shippingCost,
+            currency: pendingSnapshot.currency,
+            items: pendingSnapshot.items.map((i) => ({
+              item_id: String(i.id),
+              item_name: i.title,
+              price: i.price,
+              quantity: i.quantity,
+            })),
+          });
+        } catch (err) {
+          console.warn("[Checkout] Failed to restore pending order snapshot:", err);
+        }
+      }
+
+      // Strip the one-shot query params so a refresh cannot re-fire the
+      // purchase conversion.
+      if (typeof window !== "undefined") {
+        window.history.replaceState({}, "", "/checkout");
+      }
     }
 
     const loadLiveCheckoutDetails = async () => {
       try {
         const response = await fetch("/api/patron");
         if (response.ok) {
+          setHasPatronSession(true);
           const patron = await response.json();
           setEmail(patron.email || "");
           setPhone(patron.phone || "");
@@ -390,6 +433,8 @@ export default function CheckoutClient() {
             setCity(shippingAddr.city || "");
             setPostcode(shippingAddr.postcode || "");
           }
+        } else if (response.status === 401) {
+          setHasPatronSession(false);
         }
       } catch (err) {
         console.warn("[Checkout] Failed to pre-populate patron details:", err);
@@ -520,7 +565,13 @@ export default function CheckoutClient() {
     const structuredOrderItems = buildStructuredOrderItems(cart, freeGiftItem);
 
     const isCardlessSplitOrder = paymentMethod === "bnpl" && emiType === "manual_cardless";
-    const generatedOrderId = `MS-${Date.now().toString().slice(-5)}-${Math.floor(100 + Math.random() * 900)}`;
+    const generatedOrderId = generateOrderId();
+
+    // The admin may delete a gateway between selection and submission — snap
+    // to the first active one so invoice metadata never reads "N/A".
+    const effectiveGatewayId = activeGateways.some((g) => g.id === selectedGatewayId)
+      ? selectedGatewayId
+      : activeGateways[0]?.id || "";
 
     // Record granular discount breakdown and payment metadata for invoice transparency
     const paymentSummaryExtra = buildPaymentSummaryExtra({
@@ -529,7 +580,7 @@ export default function CheckoutClient() {
       couponCode: couponInput.trim().toUpperCase(),
       paymentMethod,
       activeGateways,
-      selectedGatewayId,
+      selectedGatewayId: effectiveGatewayId,
       senderNumber,
       trxId,
       proofImage,
@@ -636,6 +687,12 @@ export default function CheckoutClient() {
 
         // Live Stripe session — redirect the browser to the hosted page.
         if (!stripeData.isDemo) {
+          // Persist the order snapshot so the success return can render the
+          // real confirmation screen and fire the purchase conversion —
+          // the cart is gone by then, so it cannot be recomputed.
+          try {
+            sessionStorage.setItem("maison_pending_order", JSON.stringify(orderSnapshot));
+          } catch {}
           window.location.href = stripeData.url;
           return;
         }
@@ -742,6 +799,7 @@ export default function CheckoutClient() {
         confirmedOrder={confirmedOrder}
         whatsappNumber={whatsappNumber}
         cardlessWaUrl={cardlessWaUrl}
+        showAccountLink={hasPatronSession}
       />
     );
   }
