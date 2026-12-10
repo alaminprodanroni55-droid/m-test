@@ -10,6 +10,7 @@ import { prisma } from "@/lib/prisma";
 import GoogleProvider from "next-auth/providers/google";
 import CredentialsProvider from "next-auth/providers/credentials";
 import { verifyPassword } from "@/lib/password";
+import { rateLimitByIdentifier } from "@/lib/rate-limit";
 import { DEMO_MODE_ENABLED } from "@/lib/demo-guard";
 import { getGoogleAuthConfig } from "@/lib/secure-settings";
 
@@ -92,6 +93,16 @@ function buildProviders(google?: { clientId: string; clientSecret: string }) {
         }
 
         const cleanEmail = credentials.email.trim().toLowerCase();
+
+        // Per-account throttle: the middleware already caps attempts per IP,
+        // so an attacker rotating IPs cannot brute-force a single account.
+        // Every authorize call consumes one token (10 per 15 minutes).
+        const throttle = await rateLimitByIdentifier("loginEmail", cleanEmail);
+        if (!throttle.success) {
+          throw new Error(
+            "Too many login attempts for this account. Please try again in a few minutes."
+          );
+        }
 
         // Look up the user by email in the database.
         const user = await prisma.user.findUnique({

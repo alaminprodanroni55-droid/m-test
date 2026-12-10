@@ -19,6 +19,18 @@ jest.mock("@/lib/prisma", () => ({
   prisma: {},
 }));
 
+// lib/auth (pulled in through requireAdmin) now imports the rate limiter,
+// whose Upstash dependency ships ESM that jsdom Jest cannot parse. The
+// login throttle itself is covered by the rateLimit unit tests.
+jest.mock("@/lib/rate-limit", () => ({
+  rateLimitByIdentifier: jest.fn().mockResolvedValue({
+    success: true,
+    limit: 10,
+    remaining: 9,
+    reset: new Date(0),
+  }),
+}));
+
 jest.mock("next-auth/providers/credentials", () => ({
   __esModule: true,
   default: (config: Record<string, unknown>) => ({ type: "credentials", ...config }),

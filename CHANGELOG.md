@@ -3,6 +3,19 @@
 All notable changes to MAISON are documented here. Per-version feature details
 also live in [`README.md`](./README.md#-version-history--changelog).
 
+## [1.3.68] — Account Audit Pass 3: Per-Account Login Throttle
+
+### Fixed
+- **Credentials login now throttles per account, not just per IP.** The
+  middleware already capped `/api/auth/callback/credentials` at 5 requests
+  per 60 seconds per IP, but an attacker rotating IPs could still send
+  unlimited password guesses against one account. The credentials
+  provider now consumes a shared Redis-backed (with in-memory fallback)
+  token per authorize call — 10 attempts per email per 15 minutes — and
+  rejects further attempts with a clear retry message until the window
+  resets. Registered as a new `loginEmail` limiter alongside the existing
+  per-IP `login` limit.
+
 ## [1.3.67] — Account Audit Pass 2: Same-Origin Login Redirects, Honest Registration Toast, Localized Demo Access
 
 ### Fixed
