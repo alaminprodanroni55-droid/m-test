@@ -72,6 +72,30 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
           priority: 0.7,
         }));
 
+  // Category collection pages (/category/<slug>) redirect to the filtered
+  // shop; listing them gives search engines crawlable entry points per
+  // category. Static fallback only when the database is unreachable — an
+  // intentionally emptied catalog must not resurrect demo categories.
+  let categoryNames: string[] = [];
+  try {
+    const grouped = await prisma.product.groupBy({ by: ["category"] });
+    categoryNames = grouped
+      .map((g) => (g.category || "").trim())
+      .filter((c): c is string => c.length > 0);
+  } catch (e) {
+    console.warn("[Sitemap] Failed to fetch categories from database:", e);
+    categoryNames = Array.from(
+      new Set(PRODUCTS_DATA.map((p) => (p.category || "").trim()).filter(Boolean))
+    );
+  }
+
+  const categoryUrls: MetadataRoute.Sitemap = categoryNames.map((category) => ({
+    url: `${baseUrl}/category/${encodeURIComponent(category.toLowerCase().replace(/\s+/g, "-"))}`,
+    lastModified: new Date(),
+    changeFrequency: "weekly",
+    priority: 0.7,
+  }));
+
   // Combine all routes into a single array to serve as the complete sitemap.
-  return [...staticRoutes, ...productUrls, ...blogUrls];
+  return [...staticRoutes, ...productUrls, ...blogUrls, ...categoryUrls];
 }
