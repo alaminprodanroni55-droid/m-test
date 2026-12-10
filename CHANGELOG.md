@@ -3,6 +3,19 @@
 All notable changes to MAISON are documented here. Per-version feature details
 also live in [`README.md`](./README.md#-version-history--changelog).
 
+## [1.3.58] — Checkout Actually Clears The Cart
+
+### Fixed
+- **The cart is now truly emptied after a successful order.** Both success
+  paths (Stripe `?success=true` return and `/api/orders` completion) only
+  removed the `maison_cart` storage key while the in-memory cart state kept
+  every ordered item — so the bag still showed the just-ordered products,
+  and the storage-sync effect re-saved them on the next cart change. Both
+  paths now call `clearCart()`, resetting state and storage together.
+- The free-gift tier-3 threshold in checkout is clamped to a positive
+  number (same sanitization as the cart tier config), so a misconfigured
+  store setting can never unlock the gift for every order.
+
 ## [1.3.57] — Cart Tier Config Sanitized
 
 ### Fixed
