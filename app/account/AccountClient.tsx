@@ -231,6 +231,14 @@ export default function AccountClient({
     }
   }, [status, initialProfile, initialOrders.length, language, searchParams]);
 
+  // A revoked session (password changed elsewhere) surfaces as an
+  // authenticated status with an empty user — clean up with a real sign-out.
+  useEffect(() => {
+    if (status === "authenticated" && session && !session.user?.id) {
+      signOut({ callbackUrl: "/account" });
+    }
+  }, [status, session]);
+
   // Guard against SSR/CSR mismatch before we know the session state.
   if (!mounted) {
     return (
@@ -417,8 +425,9 @@ export default function AccountClient({
     });
   };
 
-  // Set-new-password mode, entered from the emailed reset link.
-  if (status === "unauthenticated" && !session && resetToken) {
+  // Set-new-password mode, entered from the emailed reset link — reachable
+  // whether or not a session cookie happens to exist.
+  if (resetToken) {
     return (
       <div className="min-h-screen bg-[var(--bg)] flex items-center justify-center px-6 font-sans">
         <div className="w-full max-w-md bg-[var(--card-bg)] border border-[var(--border)] rounded-3xl p-6 md:p-8 shadow-xl text-center">

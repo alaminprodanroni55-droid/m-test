@@ -21,7 +21,7 @@ import { getGoogleAuthConfig } from "@/lib/secure-settings";
 const AUTH_USER_CACHE_TTL_MS = 30_000;
 const authUserCache = new Map<
   string,
-  { data: { role: string | null; status: string; image: string | null }; expiresAt: number }
+  { data: { role: string | null; status: string; image: string | null; sessionVersion: number }; expiresAt: number }
 >();
 
 async function getCachedAuthUser(id: string) {
@@ -31,7 +31,7 @@ async function getCachedAuthUser(id: string) {
   }
   const user = await prisma.user.findUnique({
     where: { id },
-    select: { role: true, status: true, image: true },
+    select: { role: true, status: true, image: true, sessionVersion: true },
   });
   if (!user) return null;
   const entry = { data: user, expiresAt: Date.now() + AUTH_USER_CACHE_TTL_MS };
@@ -207,9 +207,26 @@ export const authOptions: NextAuthOptions = {
         token.id = user.id;
         token.role = user.role || "user";
         token.picture = user.image;
+        // Snapshot the account's session version at sign-in. A password
+        // change bumps the stored version, and the mismatch below invalidates
+        // every session issued before it.
+        const signedIn = await prisma.user.findUnique({
+          where: { id: user.id },
+          select: { sessionVersion: true },
+        });
+        token.sessionVersion = signedIn?.sessionVersion ?? 0;
       }
       if (trigger === "update" && session?.image) {
         token.picture = session.image;
+      }
+      // Every session read re-runs this callback: a version mismatch means
+      // the password changed after this session was issued — mark it revoked
+      // so the session callback and the middleware both refuse it.
+      if (typeof token.id === "string" && typeof token.sessionVersion === "number") {
+        const live = await getCachedAuthUser(token.id);
+        if (live && live.sessionVersion !== token.sessionVersion) {
+          token.sessionRevoked = true;
+        }
       }
       return token;
     },
@@ -220,6 +237,11 @@ export const authOptions: NextAuthOptions = {
     // for the JWT to expire, while authenticated requests skip a DB round
     // trip on every session read.
     async session({ session, token }) {
+      if (token.sessionRevoked) {
+        // Empty session: API guards see no user id, and the storefront
+        // client detects the shape and forces a clean sign-out.
+        return {} as typeof session;
+      }
       if (session.user) {
         session.user.id = token.id;
 

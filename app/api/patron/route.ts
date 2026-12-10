@@ -136,9 +136,11 @@ export async function PUT(request: Request) {
     if (validData.phone !== undefined) updatePayload.phone = validData.phone;
     if (validData.image !== undefined) updatePayload.image = validData.image;
 
-    // If a password is provided, hash it securely before updating.
+    // If a password is provided, hash it securely before updating and bump
+    // the session version so every other session for this account dies.
     if (validData.password) {
       updatePayload.passwordHash = await hashPassword(validData.password);
+      updatePayload.sessionVersion = { increment: 1 };
     }
 
     const updatedUser = await prisma.user.update({
