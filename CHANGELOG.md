@@ -3,6 +3,11 @@
 All notable changes to MAISON are documented here. Per-version feature details
 also live in [`README.md`](./README.md#-version-history--changelog).
 
+## [1.3.98] — UGC Gallery Localized Tile Alt Text
+
+### Fixed
+- Grid tile images use the localized `home.ugc.styleAlt` key (already present in en/bn/ar) instead of hardcoded English alt text, matching the modal image.
+
 ## [1.3.97] — Home Audit Pass 14: UGC Gallery Catalog Pricing
 
 ### Fixed
