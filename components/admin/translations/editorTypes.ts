@@ -52,6 +52,7 @@ export interface StoreSettingRow {
   faqPageConfig?: unknown;
   contactPageConfig?: unknown;
   privacyPageConfig?: unknown;
+  termsPageConfig?: unknown;
   translations?: LocalizedTranslations | string | null;
 }
 

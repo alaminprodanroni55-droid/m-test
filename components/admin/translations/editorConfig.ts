@@ -22,6 +22,7 @@ const MODEL_ENTITIES: Array<{ model: TranslatableModel; key: string; label: stri
   { model: "faqPage", key: "faqPage", label: "FAQ Page", fields: TRANSLATABLE_FIELDS.faqPage },
   { model: "contactPage", key: "contactPage", label: "Contact Page", fields: TRANSLATABLE_FIELDS.contactPage },
   { model: "privacyPage", key: "privacyPage", label: "Privacy Page", fields: TRANSLATABLE_FIELDS.privacyPage },
+  { model: "termsPage", key: "termsPage", label: "Terms Page", fields: TRANSLATABLE_FIELDS.termsPage },
 ];
 
 const EDITABLE_LANGUAGES = CONTENT_LANGUAGES.filter((l) => l !== "en");
@@ -66,6 +67,9 @@ const FIELD_LABELS: Record<string, string> = {
   privacyKicker: "Privacy Page — Kicker",
   privacyTitle: "Privacy Page — Title",
   privacySectionsConfig: "Privacy Page — Policy Sections",
+  termsKicker: "Terms Page — Kicker",
+  termsTitle: "Terms Page — Title",
+  termsSectionsConfig: "Terms Page — Policy Sections",
   designerNote: "Designer Note / Quote",
   description: "Description",
   question: "Question",
