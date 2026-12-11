@@ -3,6 +3,14 @@
 All notable changes to MAISON are documented here. Per-version feature details
 also live in [`README.md`](./README.md#-version-history--changelog).
 
+## [1.3.85] — Home Audit Pass 3b: Curated Categories Polish
+
+### Fixed
+- Tab switches now reset the gold scroll-progress bar to 0% instead of keeping the previous track's stale position.
+- Hardened the scroll-progress rAF callback against unmount races (no more `current!` null-deref path).
+- Filter pills expose their selected state to assistive tech via `aria-pressed` (All + per-category).
+- Empty/missing product images no longer break `next/image`: cards prefer the first non-empty product image per category and fall back to a brand gradient placeholder.
+
 ## [1.3.84] — Home Audit Pass 3: Curated Categories Fixes
 
 ### Fixed
