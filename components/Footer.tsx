@@ -10,10 +10,9 @@ import { ApiError, postJson } from "@/lib/api/client";
 import { NewsletterResponseSchema } from "@/lib/api/schemas";
 import type { NewsletterRequest } from "@/lib/api/schemas";
 import type { FC} from "react";
-import React, { useState, useEffect, useMemo, useCallback } from "react";
+import React, { useState, useMemo, useCallback } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { useTheme } from "next-themes";
 import { FooterTrustStrip } from "./FooterTrustStrip";
 import { useProducts } from "@/context/ProductsContext";
 import { useFeedback } from "@/context/FeedbackContext";
@@ -21,7 +20,6 @@ import { useTranslation } from "@/context/LanguageContext";
 import { Facebook, Instagram, Twitter, Youtube, Linkedin, Lock } from "lucide-react";
 import type { StoreSettings } from "@/types/ecommerce";
 import { localizeText, localizeFooterNav } from "@/lib/i18n-content";
-import { DEMO_PAYMENT_BADGES } from "@/lib/demoData";
 import SmartImage from "@/components/ui/SmartImage";
 
 interface SocialLinkItem {
@@ -58,7 +56,7 @@ function renderSocialIcon(
   isImageBroken: boolean,
   onImageError: () => void
 ) {
-  if (item.iconUrl && item.iconUrl.trim().startsWith("http") && !isImageBroken) {
+  if (item.iconUrl && item.iconUrl.trim() && !isImageBroken) {
     return (
       <div className="relative w-4 h-4 shrink-0 flex items-center justify-center">
         <SmartImage
@@ -126,7 +124,7 @@ function renderPaymentLogo(
   isImageBroken: boolean,
   onImageError: () => void
 ) {
-  if (item.logoUrl && item.logoUrl.trim().startsWith("http") && !isImageBroken) {
+  if (item.logoUrl && item.logoUrl.trim() && !isImageBroken) {
     return (
       <SmartImage
         src={item.logoUrl}
@@ -222,12 +220,10 @@ export const Footer: FC<FooterProps> = ({ storeSettings: propStoreSettings }) =>
   const { storeSettings: contextStoreSettings } = useProducts();
   const { showToast } = useFeedback();
   const { t, language } = useTranslation();
-  const { resolvedTheme: _resolvedTheme } = useTheme();
 
   // Hydrate from server props; fallback to context.
   const storeSettings = propStoreSettings || contextStoreSettings;
 
-  const [_mounted, setMounted] = useState(false);
   const [email, setEmail] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [logoError, setLogoError] = useState(false);
@@ -241,10 +237,6 @@ export const Footer: FC<FooterProps> = ({ storeSettings: propStoreSettings }) =>
         navigator.vibrate(15);
       } catch {}
     }
-  }, []);
-
-  useEffect(() => {
-    setMounted(true);
   }, []);
 
   const brandName = storeSettings?.storeName || "MAISON";
@@ -290,12 +282,16 @@ export const Footer: FC<FooterProps> = ({ storeSettings: propStoreSettings }) =>
   }, [storeSettings, brandName, t, language]);
 
   // Resolve social links from store settings; fallback to individual URL fields.
+  // Entries without a URL are dropped — a dead "#" icon helps no one.
   const socialList = useMemo<SocialLinkItem[]>(() => {
+    const withUrl = (list: SocialLinkItem[]) =>
+      list.filter((item) => item && typeof item.url === "string" && item.url.trim());
+
     const rawSocialConfig = storeSettings?.socialLinksConfig;
     if (rawSocialConfig) {
       try {
         const parsed = typeof rawSocialConfig === "string" ? JSON.parse(rawSocialConfig) : rawSocialConfig;
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed as SocialLinkItem[];
+        if (Array.isArray(parsed) && parsed.length > 0) return withUrl(parsed as SocialLinkItem[]);
       } catch {}
     }
 
@@ -303,20 +299,25 @@ export const Footer: FC<FooterProps> = ({ storeSettings: propStoreSettings }) =>
     if (storeSettings?.facebookUrl) fallback.push({ name: "Facebook", url: storeSettings.facebookUrl });
     if (storeSettings?.instagramUrl) fallback.push({ name: "Instagram", url: storeSettings.instagramUrl });
     if (storeSettings?.twitterUrl) fallback.push({ name: "Twitter / X", url: storeSettings.twitterUrl });
-    return fallback;
+    return withUrl(fallback);
   }, [storeSettings]);
 
-  // Resolve payment badges from store settings with centralized US/Global fallbacks
+  // Resolve payment badges from store settings only. An unconfigured or
+  // intentionally emptied list renders nothing — fabricated gateway claims
+  // (Visa, PayPal, Klarna, …) must never appear without admin configuration.
   const paymentList = useMemo<PaymentBadgeItem[]>(() => {
     const rawPaymentConfig = storeSettings?.paymentBadgesConfig;
     if (rawPaymentConfig) {
       try {
         const parsed = typeof rawPaymentConfig === "string" ? JSON.parse(rawPaymentConfig) : rawPaymentConfig;
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed as PaymentBadgeItem[];
+        if (Array.isArray(parsed)) {
+          return (parsed as PaymentBadgeItem[]).filter(
+            (p) => p && (p.name || p.badgeText || p.logoUrl)
+          );
+        }
       } catch {}
     }
-
-    return DEMO_PAYMENT_BADGES as PaymentBadgeItem[];
+    return [];
   }, [storeSettings]);
 
   // Handles newsletter subscription form submission.
@@ -441,7 +442,7 @@ export const Footer: FC<FooterProps> = ({ storeSettings: propStoreSettings }) =>
               {socialList.map((item: SocialLinkItem, idx: number) => (
                 <a
                   key={idx}
-                  href={item.url || "#"}
+                  href={item.url}
                   target="_blank"
                   rel="noopener noreferrer"
                   onClick={triggerHaptic}
@@ -532,7 +533,8 @@ export const Footer: FC<FooterProps> = ({ storeSettings: propStoreSettings }) =>
         </div>
       </div>
 
-      {/* Secure payment methods with official vector badges */}
+      {/* Secure payment methods with official vector badges (only when configured) */}
+      {paymentList.length > 0 && (
       <div className="max-w-7xl mx-auto border-t border-[var(--border)]/30 mt-12 pt-6 flex flex-col sm:flex-row items-center justify-between gap-4">
         <div className="flex items-center gap-2 text-[10px] sm:text-xs uppercase font-bold text-[var(--muted)] tracking-wider">
           <Lock size={14} className="text-green-500 shrink-0" />
@@ -550,7 +552,6 @@ export const Footer: FC<FooterProps> = ({ storeSettings: propStoreSettings }) =>
               key={idx}
               role="listitem"
               onClick={triggerHaptic}
-              tabIndex={0}
               className="px-3 py-1.5 sm:px-3.5 sm:py-2 bg-[var(--bg)] border border-[var(--border)] hover:border-[var(--gold)]/60 rounded-xl text-[10px] sm:text-xs font-mono font-black uppercase tracking-wider text-[var(--text)] shadow-sm flex items-center justify-center gap-1.5 transition-all duration-300 select-none cursor-default min-h-[32px] sm:min-h-[36px]"
               title={t("footer.secureGatewayTitle", "Secure {name} Gateway").replace("{name}", p.name)}
             >
@@ -563,10 +564,11 @@ export const Footer: FC<FooterProps> = ({ storeSettings: propStoreSettings }) =>
           ))}
         </div>
       </div>
+      )}
 
       {/* Bottom copyright and legal policy bar (WCAG AAA semantic architecture) */}
       <div className="max-w-7xl mx-auto border-t border-[var(--border)]/20 mt-6 pt-6 flex flex-col md:flex-row justify-between items-center gap-4 text-[10px] text-[var(--muted)] uppercase tracking-widest font-sans font-light">
-        <span className="text-center md:text-left leading-relaxed">
+        <span className="text-center md:text-left leading-relaxed" suppressHydrationWarning>
           © {new Date().getFullYear()} <strong className="font-semibold text-[var(--text)]">{brandName}</strong>. {copyrightText}
         </span>
 
