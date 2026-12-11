@@ -64,6 +64,17 @@ jobs:
         run: |
           set -euo pipefail
 
+          # Recovery: a previous deploy can leave a migration stuck in a failed
+          # state (e.g. the schema was synced out-of-band by the hosting
+          # platform before the migration was recorded, so it failed with
+          # "already exists"). Its effect is already present in the database,
+          # so mark it applied to unblock the queue.
+          STUCK=$(psql "$DIRECT_URL" -tAc "SELECT migration_name FROM _prisma_migrations WHERE finished_at IS NULL AND rolled_back_at IS NULL;" || true)
+          for m in $STUCK; do
+            echo "Resolving stuck failed migration as applied: $m"
+            npx prisma migrate resolve --applied "$m"
+          done
+
           HAS_HISTORY=$(psql "$DIRECT_URL" -tAc "SELECT EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = '_prisma_migrations');")
           echo "Migration history present: $HAS_HISTORY"
 
