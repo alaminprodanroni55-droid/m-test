@@ -11,7 +11,7 @@
 import React, { useState, Suspense } from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { ShieldCheck, LayoutDashboard, ArrowLeft, Palette, ChevronDown, ShoppingBag, Package, Users, Ruler, Truck, Tag, MessageSquare, BookOpen, Settings, Image as ImageIcon, Camera, Sparkles, HelpCircle, Award, Landmark, BarChart2, Menu as MenuIcon, Mail, Video, Layers, LayoutTemplate, Building2, Star, Bell, LifeBuoy, Languages } from "lucide-react";
+import { ShieldCheck, LayoutDashboard, ArrowLeft, Palette, ChevronDown, ShoppingBag, Package, Users, Ruler, Truck, Tag, MessageSquare, BookOpen, Settings, Image as ImageIcon, Camera, Sparkles, HelpCircle, Award, Landmark, BarChart2, Menu as MenuIcon, Mail, Video, Layers, LayoutTemplate, Building2, Star, Bell, LifeBuoy, Languages, FileText } from "lucide-react";
 import AdminThemeToggle from "./AdminThemeToggle";
 import { useProducts } from "@/context/ProductsContext";
 import { AdminSupportModal } from "@/components/admin/AdminSupportModal";
@@ -133,6 +133,9 @@ function AdminSidebarNav({ onNavClick }: { onNavClick?: () => void }) {
         <div className="flex flex-col gap-1">
           <Link href="/admin?tab=waitlist" onClick={onNavClick} className={navClass(isTabActive("waitlist"))}>
             <Bell size={14} /> Priority Waitlist
+          </Link>
+          <Link href="/admin?tab=pages" onClick={onNavClick} className={navClass(isTabActive("pages"))}>
+            <FileText size={14} /> Page Manager
           </Link>
           <Link href="/admin?tab=reviews" onClick={onNavClick} className={navClass(isTabActive("reviews"))}>
             <Star size={14} /> Reviews &amp; Ratings
