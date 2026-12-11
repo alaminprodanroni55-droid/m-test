@@ -13,7 +13,7 @@ import { useTranslation } from "@/context/LanguageContext";
 import { localizeText } from "@/lib/i18n-content";
 import type { Product, Variant } from "@/types/ecommerce";
 import { findMatchingSKU } from "@/lib/cartCalculations";
-import { DEMO_LOOKBOOK } from "@/lib/demoData";
+import { useModalKeyboard } from "@/components/header/useModalKeyboard";
 import { CurtainReveal } from "@/components/CurtainReveal";
 import { KineticTitle } from "@/components/KineticTitle";
 
@@ -68,28 +68,15 @@ export function Lookbook({
 
   const [isClient, setIsClient] = useState(false);
 
-  // Initialize lookbook collection from props or local storage cache
-  const [looks, setLooks] = useState<LookbookItem[]>(() => {
-    if (initialLooks && initialLooks.length > 0) return initialLooks;
-    if (typeof window !== "undefined") {
-      const cached = localStorage.getItem("maison_cached_looks");
-      if (cached) {
-        try {
-          const parsed = JSON.parse(cached);
-          if (Array.isArray(parsed) && parsed.length > 0) return parsed;
-        } catch (e) {
-          console.warn("[Lookbook] Failed to parse cached lookbook data:", e);
-        }
-      }
-    }
-    return DEMO_LOOKBOOK as LookbookItem[];
-  });
+  // Honest data source: only server-provided looks or the live API fetch —
+  // no demo looks and no stale localStorage cache are ever displayed.
+  const [looks, setLooks] = useState<LookbookItem[]>(() =>
+    initialLooks && initialLooks.length > 0 ? initialLooks : []
+  );
 
-  const [isLoading, setIsLoading] = useState<boolean>(() => {
-    if (initialLooks && initialLooks.length > 0) return false;
-    if (typeof window !== "undefined" && localStorage.getItem("maison_cached_looks")) return false;
-    return true;
-  });
+  const [isLoading, setIsLoading] = useState<boolean>(
+    () => !(initialLooks && initialLooks.length > 0)
+  );
 
   const [selectedLook, setSelectedLook] = useState<LookbookItem | null>(null);
   const [activeCategory, setActiveCategory] = useState<string>("All");
@@ -102,9 +89,11 @@ export function Lookbook({
 
   // Horizontal scroll tracking and mouse drag states
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
+  const modalRef = useRef<HTMLDivElement | null>(null);
   const [scrollProgress, setScrollProgress] = useState<number>(0);
   const [isMouseDown, setIsMouseDown] = useState(false);
   const [hasMoved, setHasMoved] = useState(false);
+  const [hasOverflow, setHasOverflow] = useState(false);
   const startXRef = useRef<number>(0);
   const scrollLeftRef = useRef<number>(0);
 
@@ -121,25 +110,13 @@ export function Lookbook({
     setIsClient(true);
   }, []);
 
-  // Keyboard accessibility: ESC to dismiss modal
-  useEffect(() => {
-    if (!selectedLook) return;
-
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setSelectedLook(null);
-    };
-
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [selectedLook]);
+  // Keyboard accessibility: ESC to dismiss + Tab focus trap inside the modal
+  useModalKeyboard(!!selectedLook, () => setSelectedLook(null), modalRef);
 
   // Sync with initial looks props
   useEffect(() => {
     if (initialLooks && initialLooks.length > 0) {
       setLooks(initialLooks);
-      if (typeof window !== "undefined") {
-        localStorage.setItem("maison_cached_looks", JSON.stringify(initialLooks));
-      }
       setIsLoading(false);
     }
   }, [initialLooks]);
@@ -155,9 +132,6 @@ export function Lookbook({
           const data = await res.json();
           if (Array.isArray(data) && data.length > 0) {
             setLooks(data);
-            if (typeof window !== "undefined") {
-              localStorage.setItem("maison_cached_looks", JSON.stringify(data));
-            }
           }
         }
       } catch (err) {
@@ -198,6 +172,17 @@ export function Lookbook({
       setScrollProgress(current);
     }
   }, []);
+
+  // The gold progress bar only makes sense when the track can actually scroll.
+  useEffect(() => {
+    const checkOverflow = () => {
+      const el = scrollContainerRef.current;
+      if (el) setHasOverflow(el.scrollWidth > el.clientWidth + 1);
+    };
+    checkOverflow();
+    window.addEventListener("resize", checkOverflow);
+    return () => window.removeEventListener("resize", checkOverflow);
+  }, [filteredLooks.length]);
 
   // Smooth scroll buttons by direction
   const scrollByDirection = (dir: "left" | "right") => {
@@ -259,10 +244,6 @@ export function Lookbook({
         if (typeof matchedSku.stock === "number") {
           stock = Number(matchedSku.stock);
         }
-      } else {
-        const sClean = sizeVal.trim().toUpperCase();
-        if (sClean === "L") price += 10;
-        else if (sClean === "XL") price += 20;
       }
 
       return {
@@ -530,13 +511,15 @@ export function Lookbook({
           })}
         </div>
 
-        {/* Dynamic Horizontal Progress Bar */}
-        <div className="w-full max-w-xs mx-auto h-1.5 bg-[var(--border)]/60 rounded-full overflow-hidden mt-2 shadow-inner">
-          <div
-            style={{ width: `${Math.min(100, Math.max(10, scrollProgress))}%` }}
-            className="h-full bg-gradient-to-r from-[var(--gold)] to-amber-500 rounded-full transition-all duration-150 ease-out shadow-[0_0_8px_rgba(197,168,128,0.5)]"
-          />
-        </div>
+        {/* Dynamic Horizontal Progress Bar (hidden when the track cannot scroll) */}
+        {hasOverflow && (
+          <div className="w-full max-w-xs mx-auto h-1.5 bg-[var(--border)]/60 rounded-full overflow-hidden mt-2 shadow-inner">
+            <div
+              style={{ width: `${Math.min(100, Math.max(0, scrollProgress))}%` }}
+              className="h-full bg-gradient-to-r from-[var(--gold)] to-amber-500 rounded-full transition-all duration-150 ease-out shadow-[0_0_8px_rgba(197,168,128,0.5)]"
+            />
+          </div>
+        )}
       </section>
 
       {/* Outfit Set Modal (Portaled directly to document.body) */}
@@ -548,6 +531,7 @@ export function Lookbook({
             onClick={() => setSelectedLook(null)}
           >
             <div
+              ref={modalRef}
               className="bg-[var(--card-bg)] border border-[var(--gold)]/40 rounded-3xl max-w-4xl w-full max-h-[90vh] overflow-y-auto no-scrollbar shadow-2xl relative text-left"
               onClick={(e) => e.stopPropagation()}
             >
@@ -649,11 +633,11 @@ export function Lookbook({
                                   </span>
 
                                   {isSoldOut ? (
-                                    <span className="text-[7.5px] font-bold text-red-500 uppercase bg-red-500/10 px-1.5 py-0.2 rounded">
+                                    <span className="text-[7.5px] font-bold text-red-500 uppercase bg-red-500/10 px-1.5 py-[2px] rounded">
                                       {t("home.lookbook.outOfStock", "Out of Stock")}
                                     </span>
                                   ) : (
-                                    <span className="text-[7.5px] font-bold text-green-600 uppercase bg-green-500/10 px-1.5 py-0.2 rounded">
+                                    <span className="text-[7.5px] font-bold text-green-600 uppercase bg-green-500/10 px-1.5 py-[2px] rounded">
                                       {t("home.lookbook.inStockCount", "{count} In Stock").replace("{count}", String(itemData.stock))}
                                     </span>
                                   )}
