@@ -77,11 +77,11 @@ function makeFetch(settings: unknown, faqList?: unknown) {
   });
 }
 
-async function openFooterTab(settings: unknown) {
+async function openStoreTab(settings: unknown, tabName: string, waitText: string) {
   global.fetch = makeFetch(settings) as unknown as typeof fetch;
   render(<TranslationsTab />);
-  fireEvent.click(screen.getByRole("button", { name: "Store Sections" }));
-  await screen.findAllByText("Universal Store Trust Badges");
+  fireEvent.click(screen.getByRole("button", { name: tabName }));
+  await screen.findAllByText(waitText);
 }
 
 describe("TranslationsTab store trust badges persistence", () => {
@@ -98,7 +98,7 @@ describe("TranslationsTab store trust badges persistence", () => {
         ]),
       },
     };
-    await openFooterTab(settingsRow(saved));
+    await openStoreTab(settingsRow(saved), "Trust Badges", "Universal Store Trust Badges");
 
     expect(screen.getByDisplayValue("নিশ্চিত চেকআউট")).toBeInTheDocument();
     expect(screen.getByDisplayValue("২৫৬-বিট এনক্রিপ্টেড")).toBeInTheDocument();
@@ -116,7 +116,7 @@ describe("TranslationsTab store trust badges persistence", () => {
         ]),
       },
     };
-    await openFooterTab(settingsRow(saved));
+    await openStoreTab(settingsRow(saved), "Header Navigation", "Header & Mobile Navigation (With Sub-Menus)");
 
     expect(screen.getByDisplayValue("আমাদের গল্প")).toBeInTheDocument();
     expect(screen.getByDisplayValue("সংগ্রহ")).toBeInTheDocument();
@@ -147,7 +147,7 @@ describe("TranslationsTab store trust badges persistence", () => {
   });
 
   it("exposes video banner title/subtitle/button fields with base text placeholders", async () => {
-    await openFooterTab(settingsRow({}));
+    await openStoreTab(settingsRow({}), "Video Banner", "Video Banner Title");
 
     expect(screen.getAllByText("Video Banner Title").length).toBe(2);
     expect(screen.getAllByText("Video Banner Subtitle").length).toBe(2);
@@ -195,7 +195,7 @@ describe("TranslationsTab store trust badges persistence", () => {
   });
 
   it("saves typed Bengali badge labels for both languages, preserving ids and icons", async () => {
-    await openFooterTab(settingsRow({}));
+    await openStoreTab(settingsRow({}), "Trust Badges", "Universal Store Trust Badges");
 
     const bnTitle = screen.getAllByPlaceholderText("Guaranteed Checkout")[0];
     fireEvent.change(bnTitle, { target: { value: "নিশ্চিত চেকআউট" } });
@@ -204,7 +204,7 @@ describe("TranslationsTab store trust badges persistence", () => {
     await waitFor(() => expect(putCalls.length).toBe(2));
 
     const bnCall = putCalls.find((c) => c.language === "bn")!;
-    expect(bnCall.model).toBe("storeSetting");
+    expect(bnCall.model).toBe("trustBadges");
     const parsed = JSON.parse(bnCall.values.trustBadgesConfig);
     expect(parsed[0].label).toBe("নিশ্চিত চেকআউট");
     expect(parsed[0].id).toBe("secure");

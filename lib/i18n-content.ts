@@ -40,9 +40,14 @@ export type LocalizedTranslations = Partial<
   Record<Exclude<ContentLanguage, "en">, LocalizedTranslationEntry>
 >;
 
-// Whitelists the text fields an administrator may translate per model.
+// Whitelists the text fields an administrator may translate per model. The
+// singleton store settings row is split into one translation model per
+// storefront section (footerConfig, headerNav, trustBadges, videoBanner,
+// aboutPage) so each section gets its own Content Translations tab; they all
+// write into the same `translations` JSON column. `storeSetting` is kept as
+// a legacy alias covering every section field.
 export const TRANSLATABLE_FIELDS: Record<
-  "heroSlide" | "blogPost" | "product" | "storeSetting" | "lookbook" | "faq",
+  "heroSlide" | "blogPost" | "product" | "storeSetting" | "lookbook" | "faq" | "footerConfig" | "headerNav" | "trustBadges" | "videoBanner" | "aboutPage",
   string[]
 > = {
   heroSlide: ["title", "subtitle", "ctaText"],
@@ -50,10 +55,28 @@ export const TRANSLATABLE_FIELDS: Record<
   product: ["title", "details", "care", "richDetails", "tabs", "mamTitle", "mamQuote", "customTrustBadges", "passport"],
   lookbook: ["title", "description", "designerNote"],
   faq: ["question", "answer"],
+  footerConfig: ["footerBrandDesc", "footerCopyrightText", "footerNavConfig"],
+  headerNav: ["headerNavConfig"],
+  trustBadges: ["trustBadgesConfig"],
+  videoBanner: ["craftsmanshipTitle", "craftsmanshipSubtitle", "craftsmanshipCtaText"],
+  aboutPage: ["aboutEstablished", "aboutStoryTitle", "aboutHeroImageAlt", "aboutRootsKicker", "aboutRootsTitle", "aboutRootsP1", "aboutRootsP2", "aboutPillarsConfig"],
   storeSetting: ["footerBrandDesc", "footerCopyrightText", "footerNavConfig", "headerNavConfig", "trustBadgesConfig", "craftsmanshipTitle", "craftsmanshipSubtitle", "craftsmanshipCtaText", "aboutEstablished", "aboutStoryTitle", "aboutHeroImageAlt", "aboutRootsKicker", "aboutRootsTitle", "aboutRootsP1", "aboutRootsP2", "aboutPillarsConfig"],
 };
 
 export type TranslatableModel = keyof typeof TRANSLATABLE_FIELDS;
+
+// Translation models that resolve to the singleton store settings row. They
+// share one `translations` column, so writes must merge per-field instead of
+// replacing the whole language entry (a section save must never erase
+// another section's overrides).
+export const STORE_SETTING_TRANSLATION_MODELS: ReadonlySet<TranslatableModel> = new Set([
+  "storeSetting",
+  "footerConfig",
+  "headerNav",
+  "trustBadges",
+  "videoBanner",
+  "aboutPage",
+]);
 
 // Whitelists submitted translation values for a model: unknown fields are
 // dropped and strings are trimmed plus length-capped. Cleared (empty) strings

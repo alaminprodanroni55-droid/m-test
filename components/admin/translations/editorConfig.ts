@@ -14,7 +14,11 @@ const MODEL_ENTITIES: Array<{ model: TranslatableModel; key: string; label: stri
   { model: "product", key: "product", label: "Products", fields: TRANSLATABLE_FIELDS.product },
   { model: "lookbook", key: "lookbook", label: "Maison Lookbook", fields: TRANSLATABLE_FIELDS.lookbook },
   { model: "faq", key: "faq", label: "FAQ", fields: TRANSLATABLE_FIELDS.faq },
-  { model: "storeSetting", key: "storeSetting", label: "Store Sections", fields: TRANSLATABLE_FIELDS.storeSetting },
+  { model: "footerConfig", key: "footerConfig", label: "Footer", fields: TRANSLATABLE_FIELDS.footerConfig },
+  { model: "headerNav", key: "headerNav", label: "Header Navigation", fields: TRANSLATABLE_FIELDS.headerNav },
+  { model: "trustBadges", key: "trustBadges", label: "Trust Badges", fields: TRANSLATABLE_FIELDS.trustBadges },
+  { model: "videoBanner", key: "videoBanner", label: "Video Banner", fields: TRANSLATABLE_FIELDS.videoBanner },
+  { model: "aboutPage", key: "aboutPage", label: "About Page", fields: TRANSLATABLE_FIELDS.aboutPage },
 ];
 
 const EDITABLE_LANGUAGES = CONTENT_LANGUAGES.filter((l) => l !== "en");
