@@ -125,11 +125,17 @@ export function CategoriesSection({
 
       const mainData = catMap.get(mainName)!;
       mainData.totalCount += 1;
+      if (!mainData.coverImage && p.image) {
+        mainData.coverImage = p.image;
+      }
 
       if (subName) {
         const existingSub = mainData.subCategories.find((s) => s.subName.toLowerCase() === subName.toLowerCase());
         if (existingSub) {
           existingSub.count += 1;
+          if (!existingSub.coverImage && p.image) {
+            existingSub.coverImage = p.image;
+          }
         } else {
           mainData.subCategories.push({
             subName,
@@ -214,7 +220,9 @@ export function CategoriesSection({
   const handleScroll = useCallback(() => {
     if (!categoryScrollRef.current) return;
     requestAnimationFrame(() => {
-      const { scrollLeft, scrollWidth, clientWidth } = categoryScrollRef.current!;
+      const el = categoryScrollRef.current;
+      if (!el) return;
+      const { scrollLeft, scrollWidth, clientWidth } = el;
       const maxScroll = scrollWidth - clientWidth;
       if (maxScroll > 0) {
         setCategoryScrollProgress(Math.min(100, Math.max(0, (scrollLeft / maxScroll) * 100)));
@@ -231,6 +239,12 @@ export function CategoriesSection({
       behavior: "smooth",
     });
   };
+
+  const selectCategoryTab = useCallback((tab: string) => {
+    triggerHaptic();
+    setSelectedCategoryTab(tab);
+    setCategoryScrollProgress(0);
+  }, [triggerHaptic]);
 
   // Mouse drag event listeners for desktop track scrolling
   const handleMouseDown = (e: React.MouseEvent<HTMLDivElement>) => {
@@ -322,10 +336,8 @@ export function CategoriesSection({
         <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-2 text-left px-1">
           <button
             type="button"
-            onClick={() => {
-              triggerHaptic();
-              setSelectedCategoryTab("All");
-            }}
+            onClick={() => selectCategoryTab("All")}
+            aria-pressed={selectedCategoryTab === "All"}
             className={`px-4 py-2 text-[9.5px] uppercase tracking-widest font-bold rounded-full border transition-all cursor-pointer whitespace-nowrap active:scale-95 shadow-sm ${
               selectedCategoryTab === "All"
                 ? "border-[var(--gold)] bg-[var(--gold)] text-black font-black scale-105"
@@ -343,10 +355,8 @@ export function CategoriesSection({
               <button
                 key={mainName}
                 type="button"
-                onClick={() => {
-                  triggerHaptic();
-                  setSelectedCategoryTab(mainName);
-                }}
+                onClick={() => selectCategoryTab(mainName)}
+                aria-pressed={selectedCategoryTab === mainName}
                 className={`px-4 py-2 text-[9.5px] uppercase tracking-widest font-bold rounded-full border transition-all cursor-pointer whitespace-nowrap flex items-center gap-1.5 active:scale-95 shadow-sm ${
                   selectedCategoryTab === mainName
                     ? "border-[var(--gold)] bg-[var(--gold)] text-black font-black scale-105"
@@ -411,14 +421,21 @@ export function CategoriesSection({
                 delay={(idx % 4) * 0.12}
                 className="absolute inset-0 w-full h-full"
               >
-                <Image
-                  src={cat.image}
-                  alt={cat.title}
-                  fill
-                  draggable={false}
-                  sizes="(max-width: 640px) 250px, (max-width: 1024px) 280px, 320px"
-                  className="object-cover group-hover:scale-105 transition-transform duration-[1500ms]"
-                />
+                {cat.image ? (
+                  <Image
+                    src={cat.image}
+                    alt={cat.title}
+                    fill
+                    draggable={false}
+                    sizes="(max-width: 640px) 250px, (max-width: 1024px) 280px, 320px"
+                    className="object-cover group-hover:scale-105 transition-transform duration-[1500ms]"
+                  />
+                ) : (
+                  <div
+                    aria-hidden="true"
+                    className="w-full h-full bg-gradient-to-br from-[var(--card-bg)] via-[var(--border)]/30 to-[var(--gold)]/10 group-hover:scale-105 transition-transform duration-[1500ms]"
+                  />
+                )}
               </CurtainReveal>
 
               {/* Information Overlay */}
