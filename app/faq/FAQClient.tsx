@@ -15,9 +15,11 @@ import type { FAQItem } from "@/components/FAQAccordion";
 
 interface FAQClientProps {
   initialFaqs?: FAQItem[];
+  kicker?: string;
+  title?: string;
 }
 
-export default function FAQClient({ initialFaqs }: FAQClientProps) {
+export default function FAQClient({ initialFaqs, kicker, title }: FAQClientProps) {
   const { t, language } = useTranslation();
 
   // Admin-configured FAQs only — no fabricated defaults; the live API fetch
@@ -100,10 +102,10 @@ export default function FAQClient({ initialFaqs }: FAQClientProps) {
         {/* Page Header */}
         <header className="text-center mb-16">
           <span className="font-sans text-[10px] tracking-[0.4em] text-[var(--gold)] uppercase block mb-3 font-bold">
-            {t("faq.kicker", "Frequently Asked Questions")}
+            {kicker || t("faq.kicker", "Frequently Asked Questions")}
           </span>
           <h1 className="text-3xl md:text-4xl font-normal font-serif text-[var(--text)] tracking-wide">
-            {t("faq.title", "Care & Support Directory")}
+            {title || t("faq.title", "Care & Support Directory")}
           </h1>
           <div className="w-10 h-0.5 bg-[var(--gold)] mt-4 mx-auto" aria-hidden="true" />
         </header>

@@ -21,6 +21,7 @@ import { STORE_SETTING_TRANSLATION_MODELS } from "@/lib/i18n-content";
 import { parseRichBlocks, toRichBlocks, toCustomTabs } from "@/lib/richBlockTranslations";
 import en from "@/locales/en.json";
 import { parseAboutPageConfig } from "@/lib/about-page";
+import { parseFaqPageConfig } from "@/lib/faq-page";
 import type {
   HeroSlideRow,
   BlogRow,
@@ -53,6 +54,14 @@ import {
 // LanguageContext's own en fallback).
 const aboutEnDefault = (key: string, fallback: string): string => {
   const section = (en as { about?: Record<string, string> }).about;
+  const value = section?.[key];
+  return typeof value === "string" && value.trim() ? value : fallback;
+};
+
+// Same pattern for the FAQ page header: resolves the designed English default
+// directly from the static dictionary, independent of the language context.
+const faqEnDefault = (key: string, fallback: string): string => {
+  const section = (en as { faq?: Record<string, string> }).faq;
   const value = section?.[key];
   return typeof value === "string" && value.trim() ? value : fallback;
 };
@@ -187,6 +196,18 @@ const TranslationsTab: FC = () => {
     };
   }, [activeModel, selectedItem]);
 
+  // Effective FAQ page English base: the admin-configured Page Manager header
+  // when set, otherwise the designed English defaults, so translators always
+  // see the exact text they are overriding.
+  const baseFaqValues = useMemo<Record<string, string>>(() => {
+    if (activeModel !== "faqPage") return {} as Record<string, string>;
+    const cfg = parseFaqPageConfig((selectedItem as StoreSettingRow | undefined)?.faqPageConfig);
+    return {
+      faqKicker: cfg.kicker || faqEnDefault("kicker", "Frequently Asked Questions"),
+      faqTitle: cfg.title || faqEnDefault("title", "Care & Support Directory"),
+    };
+  }, [activeModel, selectedItem]);
+
   const baseValues = useMemo(() => {
     if (!selectedItem) return {} as Record<string, string>;
     const record = selectedItem as unknown as Record<string, unknown>;
@@ -220,8 +241,11 @@ const TranslationsTab: FC = () => {
     if (activeModel === "aboutPage") {
       Object.assign(values, baseAboutValues);
     }
+    if (activeModel === "faqPage") {
+      Object.assign(values, baseFaqValues);
+    }
     return values;
-  }, [selectedItem, activeModel, entity.fields, baseAboutValues]);
+  }, [selectedItem, activeModel, entity.fields, baseAboutValues, baseFaqValues]);
 
 
   // Effective About pillars base: the Page Manager pillars when configured,

@@ -1,10 +1,12 @@
 // components/admin/PagesTab.tsx
 // This client component is the Page Manager: a single admin surface for
-// editing static page content (About, with Contact/FAQ/Privacy structured to
-// follow). About page copy is stored in the StoreSetting.aboutPageConfig JSON
-// column; fields left empty fall back to the locale dictionary defaults on
-// the storefront, and bn/ar overrides are handled centrally via the
-// Translations tab ("Store Sections").
+// editing static page content (About and FAQ, with Contact/Privacy structured
+// to follow). About page copy is stored in the StoreSetting.aboutPageConfig
+// JSON column and the FAQ page header in StoreSetting.faqPageConfig; fields
+// left empty fall back to the locale dictionary defaults on the storefront,
+// and bn/ar overrides are handled centrally via the Translations tab ("Store
+// Sections"). FAQ questions/answers are the same admin-managed `Faq` records
+// shown on the storefront /faq page and homepage FAQ section.
 
 "use client";
 
@@ -19,6 +21,7 @@ import {
   Upload,
   Loader2,
   Info,
+  HelpCircle,
   Anchor,
   ShieldCheck,
   Compass,
@@ -37,7 +40,9 @@ import {
 } from "lucide-react";
 import { useFeedback } from "@/context/FeedbackContext";
 import { confirmAction } from "@/lib/confirm";
+import { useAdminFaq } from "@/hooks/admin/useAdminFaq";
 import type { AboutPillar } from "@/lib/about-page";
+import { parseFaqPageConfig } from "@/lib/faq-page";
 
 const PILLAR_ICONS: Record<string, LucideIcon> = {
   Anchor,
@@ -67,7 +72,7 @@ interface ManagedPage {
 const MANAGED_PAGES: ManagedPage[] = [
   { id: "about", label: "About Us", enabled: true },
   { id: "contact", label: "Contact", enabled: false },
-  { id: "faq", label: "FAQ", enabled: false },
+  { id: "faq", label: "FAQ", enabled: true },
   { id: "privacy", label: "Privacy Policy", enabled: false },
 ];
 
@@ -95,13 +100,39 @@ const EMPTY_ABOUT: AboutFormState = {
   pillars: [],
 };
 
+interface FaqFormState {
+  kicker: string;
+  title: string;
+}
+
+const EMPTY_FAQ: FaqFormState = {
+  kicker: "",
+  title: "",
+};
+
 export default function PagesTab() {
   const { showToast, showConfirm } = useFeedback();
   const [activePage, setActivePage] = useState("about");
   const [about, setAbout] = useState<AboutFormState>(EMPTY_ABOUT);
+  const [faq, setFaq] = useState<FaqFormState>(EMPTY_FAQ);
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [isUploadingHero, setIsUploadingHero] = useState(false);
+
+  // FAQ Q&A management shares the exact same admin-managed `Faq` records as
+  // the dedicated FAQ dashboard tab (and therefore the storefront /faq page
+  // and homepage FAQ section).
+  const {
+    faqList,
+    setFaqList,
+    isLoadingFaq,
+    newFaqQuestion,
+    setNewFaqQuestion,
+    newFaqAnswer,
+    setNewFaqAnswer,
+    handleCreateFaq,
+    handleDeleteFaq,
+  } = useAdminFaq({ active: activePage === "faq" });
 
   useEffect(() => {
     const loadConfig = async () => {
@@ -137,6 +168,8 @@ export default function PagesTab() {
             rootsP2: str("rootsP2"),
             pillars,
           });
+          const faqCfg = parseFaqPageConfig(data.faqPageConfig);
+          setFaq({ kicker: faqCfg.kicker || "", title: faqCfg.title || "" });
         }
       } catch {
         showToast("Could not load page content.", "error");
@@ -212,29 +245,60 @@ export default function PagesTab() {
     });
   };
 
+  const updateFaqField = (field: keyof FaqFormState, value: string) =>
+    setFaq((prev) => ({ ...prev, [field]: value }));
+
+  // Reorders FAQ Q&A entries optimistically, then persists the full desired
+  // ordering via PATCH /api/faq (one transaction server-side).
+  const handleMoveFaqItem = async (idx: number, direction: "up" | "down") => {
+    const targetIdx = direction === "up" ? idx - 1 : idx + 1;
+    if (targetIdx < 0 || targetIdx >= faqList.length) return;
+    const next = [...faqList];
+    [next[idx], next[targetIdx]] = [next[targetIdx], next[idx]];
+    setFaqList(next);
+    try {
+      const res = await fetch("/api/faq", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ items: next.map((item, i) => ({ id: item.id, order: i })) }),
+      });
+      if (!res.ok) showToast("Could not save the new question order.", "error");
+    } catch {
+      showToast("Connection error while reordering questions.", "error");
+    }
+  };
+
   const handleSave = async () => {
     setIsSaving(true);
     try {
+      const payload: Record<string, string> = {};
+      if (activePage === "about") {
+        payload.aboutPageConfig = JSON.stringify({
+          established: about.established.trim(),
+          storyTitle: about.storyTitle.trim(),
+          heroImageUrl: about.heroImageUrl.trim(),
+          heroImageAlt: about.heroImageAlt.trim(),
+          rootsKicker: about.rootsKicker.trim(),
+          rootsTitle: about.rootsTitle.trim(),
+          rootsP1: about.rootsP1.trim(),
+          rootsP2: about.rootsP2.trim(),
+          pillars: about.pillars.map((p) => ({
+            icon: p.icon,
+            title: (p.title || "").trim(),
+            body: (p.body || "").trim(),
+          })),
+        });
+      } else if (activePage === "faq") {
+        payload.faqPageConfig = JSON.stringify({
+          kicker: faq.kicker.trim(),
+          title: faq.title.trim(),
+        });
+      }
+
       const res = await fetch("/api/admin/settings", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          aboutPageConfig: JSON.stringify({
-            established: about.established.trim(),
-            storyTitle: about.storyTitle.trim(),
-            heroImageUrl: about.heroImageUrl.trim(),
-            heroImageAlt: about.heroImageAlt.trim(),
-            rootsKicker: about.rootsKicker.trim(),
-            rootsTitle: about.rootsTitle.trim(),
-            rootsP1: about.rootsP1.trim(),
-            rootsP2: about.rootsP2.trim(),
-            pillars: about.pillars.map((p) => ({
-              icon: p.icon,
-              title: (p.title || "").trim(),
-              body: (p.body || "").trim(),
-            })),
-          }),
-        }),
+        body: JSON.stringify(payload),
       });
       if (res.ok) {
         showToast("Page content saved. The storefront updates on next load.", "success");
@@ -308,7 +372,7 @@ export default function PagesTab() {
           <Loader2 size={14} className="animate-spin" /> Loading page content...
         </div>
       ) : (
-        activePage === "about" && (
+        activePage === "about" ? (
           <div className="space-y-6">
             <div className="flex items-start gap-2 bg-[var(--gold)]/5 border border-[var(--gold)]/20 rounded-xl p-3.5">
               <Info size={14} className="text-[var(--gold)] shrink-0 mt-0.5" />
@@ -543,7 +607,142 @@ export default function PagesTab() {
               )}
             </div>
           </div>
-        )
+        ) : activePage === "faq" ? (
+          <div className="space-y-6">
+            <div className="flex items-start gap-2 bg-[var(--gold)]/5 border border-[var(--gold)]/20 rounded-xl p-3.5">
+              <Info size={14} className="text-[var(--gold)] shrink-0 mt-0.5" />
+              <p className="text-[11px] text-[var(--muted)] font-light leading-relaxed">
+                The questions and answers below are the same admin-managed entries shown on the storefront
+                <span className="text-[var(--gold)] font-semibold"> /faq page </span>
+                and the homepage FAQ section. Bengali and Arabic overrides for the header are managed in the
+                <span className="text-[var(--gold)] font-semibold"> Translations &rarr; FAQ Page </span>
+                editor, and per-question translations in
+                <span className="text-[var(--gold)] font-semibold"> Translations &rarr; FAQ</span>.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+              <div>
+                <label className={labelClass}>FAQ Kicker (top badge)</label>
+                <input
+                  type="text"
+                  value={faq.kicker}
+                  onChange={(e) => updateFaqField("kicker", e.target.value)}
+                  placeholder="Frequently Asked Questions"
+                  className={inputClass}
+                />
+              </div>
+              <div>
+                <label className={labelClass}>FAQ Page Title</label>
+                <input
+                  type="text"
+                  value={faq.title}
+                  onChange={(e) => updateFaqField("title", e.target.value)}
+                  placeholder="Care & Support Directory"
+                  className={inputClass}
+                />
+              </div>
+            </div>
+
+            <div className="border-t border-[var(--border)]/40 pt-5">
+              <div className="mb-3">
+                <label className={labelClass + " mb-0"}>Questions & Answers</label>
+                <p className="text-[10px] text-[var(--muted)] font-light">
+                  Published live to the /faq page and the homepage FAQ section. Reorder with the arrows.
+                </p>
+              </div>
+
+              <form onSubmit={handleCreateFaq} className="bg-[var(--bg)] border border-[var(--border)] rounded-2xl p-4 space-y-3 mb-4">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  <div>
+                    <label className={labelClass}>Question</label>
+                    <input
+                      type="text"
+                      required
+                      value={newFaqQuestion}
+                      onChange={(e) => setNewFaqQuestion(e.target.value)}
+                      placeholder="e.g., What are your shipping options?"
+                      className={inputClass}
+                    />
+                  </div>
+                  <div>
+                    <label className={labelClass}>Answer</label>
+                    <textarea
+                      rows={2}
+                      required
+                      value={newFaqAnswer}
+                      onChange={(e) => setNewFaqAnswer(e.target.value)}
+                      placeholder="Provide the full answer..."
+                      className={`${inputClass} resize-none`}
+                    />
+                  </div>
+                </div>
+                <button
+                  type="submit"
+                  className="px-4 py-2.5 bg-[var(--bg)] hover:bg-[var(--gold)] text-[var(--gold)] hover:text-black border border-[var(--gold)]/40 text-[9px] font-bold uppercase tracking-wider rounded-xl transition-all cursor-pointer active:scale-95 shadow-sm flex items-center gap-1.5"
+                >
+                  <Plus size={13} /> Add Question
+                </button>
+              </form>
+
+              {isLoadingFaq ? (
+                <div className="flex items-center gap-2 text-xs text-[var(--muted)] py-6 justify-center">
+                  <Loader2 size={14} className="animate-spin" /> Loading questions...
+                </div>
+              ) : faqList.length === 0 ? (
+                <p className="text-[11px] text-[var(--muted)] font-light italic py-3">
+                  No questions configured yet — the storefront /faq page shows its empty state until one is added.
+                </p>
+              ) : (
+                <div className="space-y-3">
+                  {faqList.map((item, idx) => (
+                    <div
+                      key={item.id}
+                      className="bg-[var(--bg)] border border-[var(--border)] rounded-2xl p-4 flex items-start justify-between gap-3"
+                    >
+                      <div className="min-w-0">
+                        <span className="flex items-center gap-2 text-[10px] uppercase tracking-wider text-[var(--muted)] font-bold mb-1">
+                          <HelpCircle size={13} className="text-[var(--gold)]" />
+                          Question {idx + 1}
+                        </span>
+                        <p className="text-xs text-[var(--text)] font-semibold leading-snug break-words">{item.question}</p>
+                        <p className="text-[11px] text-[var(--muted)] font-light leading-relaxed mt-1 break-words">{item.answer}</p>
+                      </div>
+                      <div className="flex items-center gap-1 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => void handleMoveFaqItem(idx, "up")}
+                          disabled={idx === 0}
+                          className="p-1.5 rounded-lg border border-[var(--border)] text-[var(--muted)] hover:text-[var(--gold)] hover:border-[var(--gold)]/40 disabled:opacity-30 cursor-pointer transition-all"
+                          aria-label="Move question up"
+                        >
+                          <ArrowUp size={12} />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void handleMoveFaqItem(idx, "down")}
+                          disabled={idx === faqList.length - 1}
+                          className="p-1.5 rounded-lg border border-[var(--border)] text-[var(--muted)] hover:text-[var(--gold)] hover:border-[var(--gold)]/40 disabled:opacity-30 cursor-pointer transition-all"
+                          aria-label="Move question down"
+                        >
+                          <ArrowDown size={12} />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteFaq(item.id)}
+                          className="p-1.5 rounded-lg border border-[var(--border)] text-[var(--muted)] hover:text-red-500 hover:border-red-500/40 cursor-pointer transition-all"
+                          aria-label="Delete question"
+                        >
+                          <Trash2 size={12} />
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        ) : null
       )}
     </div>
   );
