@@ -49,6 +49,7 @@ export interface StoreSettingRow {
   headerNavConfig?: unknown;
   trustBadgesConfig?: unknown;
   aboutPageConfig?: unknown;
+  faqPageConfig?: unknown;
   translations?: LocalizedTranslations | string | null;
 }
 

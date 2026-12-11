@@ -1,9 +1,10 @@
 // app/api/faq/route.ts
 // This API endpoint manages frequently asked questions (FAQs) displayed on the
 // support page. It provides a public GET endpoint to retrieve all FAQs ordered
-// by their display order, and admin-protected POST and DELETE endpoints for
-// creating and removing FAQ items. FAQs are only ever real admin-configured
-// content — nothing is ever seeded or fabricated for the storefront.
+// by their display order, and admin-protected POST, PATCH (reorder), and
+// DELETE endpoints for managing FAQ items. FAQs are only ever real
+// admin-configured content — nothing is ever seeded or fabricated for the
+// storefront.
 
 import { NextResponse } from "next/server";
 import { z } from "zod";
@@ -50,6 +51,39 @@ export async function POST(request: Request) {
     return NextResponse.json(newFaq);
   } catch (error) {
     return handleApiError(error, "Create FAQ");
+  }
+}
+
+// PATCH handler: reorders FAQ items in one atomic transaction. Admin only.
+// Accepts the full desired ordering ({ items: [{ id, order }] }) so a drag or
+// move always converges on the exact sequence shown in the admin UI.
+const FaqReorderSchema = z.object({
+  items: z
+    .array(
+      z.object({
+        id: z.string().min(1),
+        order: z.coerce.number().int().nonnegative(),
+      })
+    )
+    .min(1),
+});
+
+export async function PATCH(request: Request) {
+  const session = await getServerSession(authOptions);
+  if (!session || session.user.role !== "admin") {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  try {
+    const body = FaqReorderSchema.parse(await request.json());
+    await prisma.$transaction(
+      body.items.map((item) =>
+        prisma.faq.update({ where: { id: item.id }, data: { order: item.order } })
+      )
+    );
+    return NextResponse.json({ success: true });
+  } catch (error) {
+    return handleApiError(error, "Reorder FAQs");
   }
 }
 

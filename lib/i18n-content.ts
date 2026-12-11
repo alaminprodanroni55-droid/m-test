@@ -30,6 +30,8 @@ export const FIELD_LENGTH_LIMITS: Record<string, number> = {
   headerNavConfig: 20000,
   trustBadgesConfig: 20000,
   aboutPillarsConfig: 20000,
+  faqKicker: 200,
+  faqTitle: 300,
 };
 
 export function fieldLengthLimit(field: string): number {
@@ -47,7 +49,7 @@ export type LocalizedTranslations = Partial<
 // write into the same `translations` JSON column. `storeSetting` is kept as
 // a legacy alias covering every section field.
 export const TRANSLATABLE_FIELDS: Record<
-  "heroSlide" | "blogPost" | "product" | "storeSetting" | "lookbook" | "faq" | "footerConfig" | "headerNav" | "trustBadges" | "videoBanner" | "aboutPage",
+  "heroSlide" | "blogPost" | "product" | "storeSetting" | "lookbook" | "faq" | "footerConfig" | "headerNav" | "trustBadges" | "videoBanner" | "aboutPage" | "faqPage",
   string[]
 > = {
   heroSlide: ["title", "subtitle", "ctaText"],
@@ -60,7 +62,8 @@ export const TRANSLATABLE_FIELDS: Record<
   trustBadges: ["trustBadgesConfig"],
   videoBanner: ["craftsmanshipTitle", "craftsmanshipSubtitle", "craftsmanshipCtaText"],
   aboutPage: ["aboutEstablished", "aboutStoryTitle", "aboutHeroImageAlt", "aboutRootsKicker", "aboutRootsTitle", "aboutRootsP1", "aboutRootsP2", "aboutPillarsConfig"],
-  storeSetting: ["footerBrandDesc", "footerCopyrightText", "footerNavConfig", "headerNavConfig", "trustBadgesConfig", "craftsmanshipTitle", "craftsmanshipSubtitle", "craftsmanshipCtaText", "aboutEstablished", "aboutStoryTitle", "aboutHeroImageAlt", "aboutRootsKicker", "aboutRootsTitle", "aboutRootsP1", "aboutRootsP2", "aboutPillarsConfig"],
+  faqPage: ["faqKicker", "faqTitle"],
+  storeSetting: ["footerBrandDesc", "footerCopyrightText", "footerNavConfig", "headerNavConfig", "trustBadgesConfig", "craftsmanshipTitle", "craftsmanshipSubtitle", "craftsmanshipCtaText", "aboutEstablished", "aboutStoryTitle", "aboutHeroImageAlt", "aboutRootsKicker", "aboutRootsTitle", "aboutRootsP1", "aboutRootsP2", "aboutPillarsConfig", "faqKicker", "faqTitle"],
 };
 
 export type TranslatableModel = keyof typeof TRANSLATABLE_FIELDS;
@@ -76,6 +79,7 @@ export const STORE_SETTING_TRANSLATION_MODELS: ReadonlySet<TranslatableModel> = 
   "trustBadges",
   "videoBanner",
   "aboutPage",
+  "faqPage",
 ]);
 
 // Whitelists submitted translation values for a model: unknown fields are

@@ -19,6 +19,7 @@ const MODEL_ENTITIES: Array<{ model: TranslatableModel; key: string; label: stri
   { model: "trustBadges", key: "trustBadges", label: "Trust Badges", fields: TRANSLATABLE_FIELDS.trustBadges },
   { model: "videoBanner", key: "videoBanner", label: "Video Banner", fields: TRANSLATABLE_FIELDS.videoBanner },
   { model: "aboutPage", key: "aboutPage", label: "About Page", fields: TRANSLATABLE_FIELDS.aboutPage },
+  { model: "faqPage", key: "faqPage", label: "FAQ Page", fields: TRANSLATABLE_FIELDS.faqPage },
 ];
 
 const EDITABLE_LANGUAGES = CONTENT_LANGUAGES.filter((l) => l !== "en");
@@ -53,6 +54,8 @@ const FIELD_LABELS: Record<string, string> = {
   aboutRootsP1: "About Page — Roots Paragraph 1",
   aboutRootsP2: "About Page — Roots Paragraph 2",
   aboutPillarsConfig: "About Page — Brand Pillars",
+  faqKicker: "FAQ Page — Kicker",
+  faqTitle: "FAQ Page — Title",
   designerNote: "Designer Note / Quote",
   description: "Description",
   question: "Question",
