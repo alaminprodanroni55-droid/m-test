@@ -171,8 +171,7 @@ export const FooterTrustStrip: FC<FooterTrustStripProps> = ({
               key={badge.id || idx}
               role="listitem"
               onClick={triggerHaptic}
-              tabIndex={0}
-              className="flex flex-col items-center gap-2 group p-2 rounded-2xl transition-all duration-300 hover:bg-[var(--card-bg)]/50 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--gold)]/50 cursor-default"
+              className="flex flex-col items-center gap-2 group p-2 rounded-2xl transition-all duration-300 hover:bg-[var(--card-bg)]/50 cursor-default"
             >
               {/* Icon or dark-mode optimized Next.js image for custom logos */}
               <div className="group-hover:scale-110 transition-transform duration-300 flex items-center justify-center min-h-[28px]">

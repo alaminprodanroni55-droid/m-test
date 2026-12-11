@@ -3,6 +3,26 @@
 All notable changes to MAISON are documented here. Per-version feature details
 also live in [`README.md`](./README.md#-version-history--changelog).
 
+## [1.3.81] — Footer Audit Pass: Honest Payment Badges, Link Hygiene, Cleanup
+
+### Fixed
+- **No fabricated payment gateways.** When `paymentBadgesConfig` is not
+  configured — or intentionally emptied — the footer no longer renders the
+  demo badge set (Visa, Mastercard, Amex, Apple Pay, Google Pay, PayPal,
+  Klarna, Stripe) claiming support the store may not offer. Badges render
+  only from the admin configuration; the whole payment row hides otherwise.
+- **No dead social icons.** Social entries without a URL are dropped from the
+  footer instead of rendering a clickable "#" that does nothing.
+- **Custom icon/logo URLs may be relative.** The `http`-prefix guard on social
+  icons and payment logos is gone — admin-configured `/uploads/…` paths now
+  render their image instead of falling back to a vector or two-letter text.
+- **Keyboard cleanup:** non-interactive payment badges and trust badges no
+  longer carry `tabIndex={0}`, removing pointless focus stops.
+- **Dead code removed:** the never-read `_mounted` state/effect and unused
+  `useTheme` import in Footer.
+- **Copyright year is hydration-safe** (`suppressHydrationWarning`) so a New
+  Year server/client boundary cannot cause a mismatch warning.
+
 ## [1.3.80] — Header Audit Pass 2: Minor Polish
 
 ### Fixed
