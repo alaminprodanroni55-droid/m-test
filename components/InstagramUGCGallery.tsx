@@ -253,7 +253,7 @@ export const InstagramUGCGallery: FC<InstagramUGCGalleryProps> = ({
             >
               <Image
                 src={item.image}
-                alt={`${item.username}'s style`}
+                alt={t("home.ugc.styleAlt", "{username}'s style").replace("{username}", item.username)}
                 fill
                 sizes="(max-width: 768px) 50vw, 16.67vw"
                 className="object-cover group-hover:scale-105 transition-transform duration-700"
