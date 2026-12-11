@@ -1,7 +1,7 @@
 // components/CategoriesSection.tsx
 "use client";
 
-import React, { useState, useRef, useMemo, useCallback } from "react";
+import React, { useState, useRef, useMemo, useCallback, useEffect } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { ChevronLeft, ChevronRight, ArrowRight, Sparkles, FolderOpen } from "lucide-react";
@@ -57,6 +57,7 @@ export function CategoriesSection({
 
   const [selectedCategoryTab, setSelectedCategoryTab] = useState<string>("All");
   const [categoryScrollProgress, setCategoryScrollProgress] = useState<number>(0);
+  const [hasOverflow, setHasOverflow] = useState<boolean>(false);
 
   // Mouse drag-to-scroll interaction states
   const [isMouseDown, setIsMouseDown] = useState(false);
@@ -255,6 +256,17 @@ export function CategoriesSection({
     setIsMouseDown(false);
   };
 
+  // The gold progress bar only makes sense when the track can actually scroll.
+  useEffect(() => {
+    const checkOverflow = () => {
+      const el = categoryScrollRef.current;
+      if (el) setHasOverflow(el.scrollWidth > el.clientWidth + 1);
+    };
+    checkOverflow();
+    window.addEventListener("resize", checkOverflow);
+    return () => window.removeEventListener("resize", checkOverflow);
+  }, [displayCategoryCards.length]);
+
   // Accessible keyboard arrow navigation
   const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
     if (e.key === "ArrowLeft") {
@@ -290,7 +302,7 @@ export function CategoriesSection({
             type="button"
             onClick={() => scrollByDirection("left")}
             className="border border-[var(--border)] hover:border-[var(--gold)] hover:text-[var(--gold)] text-[var(--text)] w-9 h-9 rounded-full flex items-center justify-center cursor-pointer transition-all active:scale-95 bg-[var(--card-bg)] shadow-sm"
-            aria-label="Scroll categories left"
+            aria-label={t("home.scrollLeftAria", "Scroll categories left")}
           >
             <ChevronLeft size={16} />
           </button>
@@ -298,7 +310,7 @@ export function CategoriesSection({
             type="button"
             onClick={() => scrollByDirection("right")}
             className="border border-[var(--border)] hover:border-[var(--gold)] hover:text-[var(--gold)] text-[var(--text)] w-9 h-9 rounded-full flex items-center justify-center cursor-pointer transition-all active:scale-95 bg-[var(--card-bg)] shadow-sm"
-            aria-label="Scroll categories right"
+            aria-label={t("home.scrollRightAria", "Scroll categories right")}
           >
             <ChevronRight size={16} />
           </button>
@@ -344,7 +356,7 @@ export function CategoriesSection({
                 <span>{mainName}</span>
                 {subCount > 0 && (
                   <span
-                    className={`px-1.5 py-0.2 rounded-full text-[8px] font-mono ${
+                    className={`px-1.5 py-[3px] rounded-full text-[8px] font-mono ${
                       selectedCategoryTab === mainName
                         ? "bg-black/20 text-black font-bold"
                         : "bg-[var(--gold)]/10 text-[var(--gold)]"
@@ -370,7 +382,7 @@ export function CategoriesSection({
         onMouseLeave={handleMouseUpOrLeave}
         onKeyDown={handleKeyDown}
         role="region"
-        aria-label="Curated categories carousel track"
+        aria-label={t("home.carouselAria", "Curated categories carousel track")}
         className={`flex overflow-x-auto scroll-smooth gap-4 md:gap-6 pb-6 no-scrollbar snap-x snap-mandatory px-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--gold)]/50 rounded-3xl ${
           isMouseDown ? "cursor-grabbing select-none" : "cursor-grab"
         }`}
@@ -440,11 +452,11 @@ export function CategoriesSection({
                         }}
                         className="pointer-events-auto inline-flex items-center gap-1.5 text-[9.5px] uppercase tracking-wider text-[var(--gold)] font-bold hover:text-white transition-colors cursor-pointer"
                       >
-                        <FolderOpen size={12} /> Explore {cat.subCount} Sub-Categories ➔
+                        <FolderOpen size={12} /> {t("home.subCategoriesExplore", "Explore {count} Sub-Categories ➔").replace("{count}", String(cat.subCount))}
                       </button>
                     ) : (
                       <span className="inline-flex items-center gap-1.5 text-[10px] uppercase tracking-wider text-white/90 group-hover:text-[var(--gold)] font-bold transition-colors">
-                        Shop Collection <ArrowRight size={11} />
+                        {t("home.shopCollectionCard", "Shop Collection")} <ArrowRight size={11} />
                       </span>
                     )}
                   </div>
@@ -455,13 +467,15 @@ export function CategoriesSection({
         ))}
       </div>
 
-      {/* Smooth Gold Progress Indicator */}
-      <div className="w-full max-w-xs mx-auto h-1.5 bg-[var(--border)]/60 rounded-full overflow-hidden mt-1 shadow-inner">
-        <div
-          style={{ width: `${categoryScrollProgress}%` }}
-          className="h-full bg-gradient-to-r from-[var(--gold)] to-amber-500 rounded-full transition-all duration-150 ease-out shadow-[0_0_8px_rgba(197,168,128,0.5)]"
-        />
-      </div>
+      {/* Smooth Gold Progress Indicator (hidden when the track cannot scroll) */}
+      {hasOverflow && (
+        <div className="w-full max-w-xs mx-auto h-1.5 bg-[var(--border)]/60 rounded-full overflow-hidden mt-1 shadow-inner">
+          <div
+            style={{ width: `${categoryScrollProgress}%` }}
+            className="h-full bg-gradient-to-r from-[var(--gold)] to-amber-500 rounded-full transition-all duration-150 ease-out shadow-[0_0_8px_rgba(197,168,128,0.5)]"
+          />
+        </div>
+      )}
     </section>
   );
 }
