@@ -43,6 +43,7 @@ import { confirmAction } from "@/lib/confirm";
 import { useAdminFaq } from "@/hooks/admin/useAdminFaq";
 import type { AboutPillar } from "@/lib/about-page";
 import { parseFaqPageConfig } from "@/lib/faq-page";
+import { parseContactPageConfig } from "@/lib/contact-page";
 
 const PILLAR_ICONS: Record<string, LucideIcon> = {
   Anchor,
@@ -71,7 +72,7 @@ interface ManagedPage {
 
 const MANAGED_PAGES: ManagedPage[] = [
   { id: "about", label: "About Us", enabled: true },
-  { id: "contact", label: "Contact", enabled: false },
+  { id: "contact", label: "Contact", enabled: true },
   { id: "faq", label: "FAQ", enabled: true },
   { id: "privacy", label: "Privacy Policy", enabled: false },
 ];
@@ -110,11 +111,28 @@ const EMPTY_FAQ: FaqFormState = {
   title: "",
 };
 
+interface ContactFormState {
+  kicker: string;
+  title: string;
+  atelierHeading: string;
+  hoursValue: string;
+  formTitle: string;
+}
+
+const EMPTY_CONTACT: ContactFormState = {
+  kicker: "",
+  title: "",
+  atelierHeading: "",
+  hoursValue: "",
+  formTitle: "",
+};
+
 export default function PagesTab() {
   const { showToast, showConfirm } = useFeedback();
   const [activePage, setActivePage] = useState("about");
   const [about, setAbout] = useState<AboutFormState>(EMPTY_ABOUT);
   const [faq, setFaq] = useState<FaqFormState>(EMPTY_FAQ);
+  const [contact, setContact] = useState<ContactFormState>(EMPTY_CONTACT);
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [isUploadingHero, setIsUploadingHero] = useState(false);
@@ -170,6 +188,14 @@ export default function PagesTab() {
           });
           const faqCfg = parseFaqPageConfig(data.faqPageConfig);
           setFaq({ kicker: faqCfg.kicker || "", title: faqCfg.title || "" });
+          const contactCfg = parseContactPageConfig(data.contactPageConfig);
+          setContact({
+            kicker: contactCfg.kicker || "",
+            title: contactCfg.title || "",
+            atelierHeading: contactCfg.atelierHeading || "",
+            hoursValue: contactCfg.hoursValue || "",
+            formTitle: contactCfg.formTitle || "",
+          });
         }
       } catch {
         showToast("Could not load page content.", "error");
@@ -248,6 +274,9 @@ export default function PagesTab() {
   const updateFaqField = (field: keyof FaqFormState, value: string) =>
     setFaq((prev) => ({ ...prev, [field]: value }));
 
+  const updateContactField = (field: keyof ContactFormState, value: string) =>
+    setContact((prev) => ({ ...prev, [field]: value }));
+
   // Reorders FAQ Q&A entries optimistically, then persists the full desired
   // ordering via PATCH /api/faq (one transaction server-side).
   const handleMoveFaqItem = async (idx: number, direction: "up" | "down") => {
@@ -292,6 +321,14 @@ export default function PagesTab() {
         payload.faqPageConfig = JSON.stringify({
           kicker: faq.kicker.trim(),
           title: faq.title.trim(),
+        });
+      } else if (activePage === "contact") {
+        payload.contactPageConfig = JSON.stringify({
+          kicker: contact.kicker.trim(),
+          title: contact.title.trim(),
+          atelierHeading: contact.atelierHeading.trim(),
+          hoursValue: contact.hoursValue.trim(),
+          formTitle: contact.formTitle.trim(),
         });
       }
 
@@ -605,6 +642,72 @@ export default function PagesTab() {
                   })}
                 </div>
               )}
+            </div>
+          </div>
+        ) : activePage === "contact" ? (
+          <div className="space-y-6">
+            <div className="flex items-start gap-2 bg-[var(--gold)]/5 border border-[var(--gold)]/20 rounded-xl p-3.5">
+              <Info size={14} className="text-[var(--gold)] shrink-0 mt-0.5" />
+              <p className="text-[11px] text-[var(--muted)] font-light leading-relaxed">
+                The concierge email, phone, and address come from the store settings (edit them in the
+                <span className="text-[var(--gold)] font-semibold"> Settings </span>
+                tab). Bengali and Arabic overrides for every field below are managed in the
+                <span className="text-[var(--gold)] font-semibold"> Translations &rarr; Contact Page </span>
+                editor. Leave any field empty to keep the built-in default copy.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+              <div>
+                <label className={labelClass}>Contact Kicker (top badge)</label>
+                <input
+                  type="text"
+                  value={contact.kicker}
+                  onChange={(e) => updateContactField("kicker", e.target.value)}
+                  placeholder="Client Services & Support"
+                  className={inputClass}
+                />
+              </div>
+              <div>
+                <label className={labelClass}>Contact Page Title</label>
+                <input
+                  type="text"
+                  value={contact.title}
+                  onChange={(e) => updateContactField("title", e.target.value)}
+                  placeholder="Boutique Correspondence"
+                  className={inputClass}
+                />
+              </div>
+              <div>
+                <label className={labelClass}>Info Card Heading {"({store} = store name)"}</label>
+                <input
+                  type="text"
+                  value={contact.atelierHeading}
+                  onChange={(e) => updateContactField("atelierHeading", e.target.value)}
+                  placeholder="{store} Atelier"
+                  className={inputClass}
+                />
+              </div>
+              <div>
+                <label className={labelClass}>Concierge Hours</label>
+                <input
+                  type="text"
+                  value={contact.hoursValue}
+                  onChange={(e) => updateContactField("hoursValue", e.target.value)}
+                  placeholder="Mon – Fri: 9:00 AM – 6:00 PM EST"
+                  className={inputClass}
+                />
+              </div>
+              <div className="md:col-span-2">
+                <label className={labelClass}>Form Heading</label>
+                <input
+                  type="text"
+                  value={contact.formTitle}
+                  onChange={(e) => updateContactField("formTitle", e.target.value)}
+                  placeholder="Send Private Correspondence"
+                  className={inputClass}
+                />
+              </div>
             </div>
           </div>
         ) : activePage === "faq" ? (

@@ -580,6 +580,7 @@ model StoreSetting {
   craftsmanshipCtaLink   String?  @default("/about")
   aboutPageConfig        Json?
   faqPageConfig          Json?
+  contactPageConfig      Json?
   statsConfig            Json?
   cartProgressBarConfig  Json?
   productBadgesConfig    Json?

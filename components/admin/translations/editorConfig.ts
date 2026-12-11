@@ -20,6 +20,7 @@ const MODEL_ENTITIES: Array<{ model: TranslatableModel; key: string; label: stri
   { model: "videoBanner", key: "videoBanner", label: "Video Banner", fields: TRANSLATABLE_FIELDS.videoBanner },
   { model: "aboutPage", key: "aboutPage", label: "About Page", fields: TRANSLATABLE_FIELDS.aboutPage },
   { model: "faqPage", key: "faqPage", label: "FAQ Page", fields: TRANSLATABLE_FIELDS.faqPage },
+  { model: "contactPage", key: "contactPage", label: "Contact Page", fields: TRANSLATABLE_FIELDS.contactPage },
 ];
 
 const EDITABLE_LANGUAGES = CONTENT_LANGUAGES.filter((l) => l !== "en");
@@ -56,6 +57,11 @@ const FIELD_LABELS: Record<string, string> = {
   aboutPillarsConfig: "About Page — Brand Pillars",
   faqKicker: "FAQ Page — Kicker",
   faqTitle: "FAQ Page — Title",
+  contactKicker: "Contact Page — Kicker",
+  contactTitle: "Contact Page — Title",
+  contactAtelierHeading: "Contact Page — Info Card Heading",
+  contactHoursValue: "Contact Page — Concierge Hours",
+  contactFormTitle: "Contact Page — Form Heading",
   designerNote: "Designer Note / Quote",
   description: "Description",
   question: "Question",
