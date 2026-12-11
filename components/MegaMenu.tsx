@@ -116,6 +116,29 @@ export function MegaMenu({
     return top10ProductsOfCategory[0];
   }, [top10ProductsOfCategory, hoveredProductId]);
 
+  // Real product count of the active category (the middle pane lists only a
+  // top-10 slice, so its length must never be shown as the category total).
+  const activeCategoryCount = useMemo(() => {
+    const match = top10Categories.find((cat) => cat.name === currentActiveCategory);
+    return match ? match.count : top10ProductsOfCategory.length;
+  }, [top10Categories, currentActiveCategory, top10ProductsOfCategory.length]);
+
+  // Free-shipping threshold from the admin-configured cart progress tiers,
+  // mirroring the cart ProgressBar and Atelier AI Curator.
+  const conciergeThreshold = useMemo(() => {
+    const config = storeSettings?.cartProgressBarConfig;
+    if (config) {
+      try {
+        const parsed = typeof config === "string" ? JSON.parse(config) : config;
+        const tier1 = Number(parsed?.tier1);
+        if (Number.isFinite(tier1) && tier1 > 0) return tier1;
+      } catch (_e) {
+        // Malformed config falls through to the default threshold.
+      }
+    }
+    return 150;
+  }, [storeSettings?.cartProgressBarConfig]);
+
   // Reset the hovered product to the first product when the category changes.
   useEffect(() => {
     if (top10ProductsOfCategory.length > 0) {
@@ -291,7 +314,7 @@ export function MegaMenu({
                 <div>
                   <div className="flex justify-between items-center mb-3 pb-2 border-b border-[var(--border)]/40">
                     <span className="text-[10px] uppercase tracking-widest text-[var(--gold)] font-bold truncate">
-                      {t("megaMenu.categoryItems", "{category} Items ({count})").replace("{category}", currentActiveCategory).replace("{count}", String(top10ProductsOfCategory.length))}
+                      {t("megaMenu.categoryItems", "{category} Items ({count})").replace("{category}", currentActiveCategory).replace("{count}", String(activeCategoryCount))}
                     </span>
                     <span className="text-[8px] text-[var(--muted)] font-mono">
                       {t("megaMenu.hoverToPreview", "Hover to preview image")}
@@ -319,7 +342,7 @@ export function MegaMenu({
                               className="flex items-center gap-3 min-w-0 flex-1"
                               onClick={() => setIsOpen(false)}
                             >
-                              <div className="relative w-11 h-13 rounded-xl overflow-hidden border border-[var(--border)] shrink-0 bg-black shadow-inner">
+                              <div className="relative w-11 h-12 rounded-xl overflow-hidden border border-[var(--border)] shrink-0 bg-black shadow-inner">
                                 <Image
                                   src={p.image}
                                   alt={p.title}
@@ -375,7 +398,7 @@ export function MegaMenu({
                   onClick={() => setIsOpen(false)}
                   className="text-[9px] uppercase tracking-wider font-bold text-[var(--gold)] hover:underline block pt-3 border-t border-[var(--border)]/40 text-center mt-2"
                 >
-                  {t("megaMenu.viewAllCategoryProducts", "View All {category} Products ({count}) ➔").replace("{category}", currentActiveCategory).replace("{count}", String(top10ProductsOfCategory.length))}
+                  {t("megaMenu.viewAllCategoryProducts", "View All {category} Products ({count}) ➔").replace("{category}", currentActiveCategory).replace("{count}", String(activeCategoryCount))}
                 </Link>
               </div>
 
@@ -444,12 +467,12 @@ export function MegaMenu({
                       onClick={() => setIsOpen(false)}
                       className="w-full py-2.5 bg-[var(--gold)] hover:bg-black text-black hover:text-[var(--gold)] font-sans text-[9px] font-bold tracking-widest uppercase rounded-xl transition-all flex items-center justify-center gap-1.5 shadow-md active:scale-95 border border-transparent hover:border-[var(--gold)] text-center"
                     >
-                      <Eye size={12} /> View Masterpiece Details ➔
+                      <Eye size={12} /> {t("megaMenu.viewDetails", "View Masterpiece Details ➔")}
                     </Link>
                   </div>
                 ) : (
                   <div className="flex items-center justify-center h-full text-xs text-[var(--muted)]">
-                    Hover over a product to inspect
+                    {t("megaMenu.hoverToInspect", "Hover over a product to inspect")}
                   </div>
                 )}
               </div>
@@ -461,15 +484,15 @@ export function MegaMenu({
           <div className="border-t border-[var(--border)] px-4 py-2.5 md:px-6 md:py-3 flex items-center justify-between bg-[var(--bg)]/40 text-[8.5px] md:text-[9.5px] uppercase tracking-wider text-[var(--muted)] font-mono shrink-0">
             <span className="flex items-center gap-1.5 truncate">
               <Sparkles size={11} className="text-[var(--gold)] shrink-0" />
-              <span>Complimentary insured express concierge delivery over {currency}150</span>
+              <span>{t("megaMenu.conciergeDelivery", "Complimentary insured express concierge delivery over {amount}").replace("{amount}", `${currency}${conciergeThreshold.toLocaleString()}`)}</span>
             </span>
 
-            <Link 
-              href="/contact" 
-              className="font-bold text-[var(--gold)] hover:underline shrink-0 ml-2" 
+            <Link
+              href="/contact"
+              className="font-bold text-[var(--gold)] hover:underline shrink-0 ml-2"
               onClick={() => setIsOpen(false)}
             >
-              Concierge Desk ➔
+              {t("megaMenu.conciergeDesk", "Concierge Desk ➔")}
             </Link>
           </div>
         </div>

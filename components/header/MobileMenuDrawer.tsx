@@ -4,7 +4,7 @@
 
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useCallback, useRef } from "react";
 import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
@@ -12,6 +12,7 @@ import { X, ChevronDown, User, UserCheck } from "lucide-react";
 import { useTranslation } from "@/context/LanguageContext";
 import { useProducts } from "@/context/ProductsContext";
 import { LanguageSelector } from "@/components/LanguageSelector";
+import { useModalKeyboard } from "./useModalKeyboard";
 import { triggerHaptic } from "./haptics";
 import type { DynamicHeaderLink } from "./types";
 
@@ -30,6 +31,13 @@ export default function MobileMenuDrawer({ mobileMenuOpen, setMobileMenuOpen, li
   const { storeSettings } = useProducts();
 
   const [openMobileSubMenus, setOpenMobileSubMenus] = useState<Record<number, boolean>>({});
+  const drawerPanelRef = useRef<HTMLDivElement>(null);
+
+  const closeDrawer = useCallback(() => {
+    setMobileMenuOpen(false);
+  }, [setMobileMenuOpen]);
+
+  useModalKeyboard(mobileMenuOpen, closeDrawer, drawerPanelRef);
 
   const mobileNav = (href: string, openInNewTab?: boolean) => {
     setMobileMenuOpen(false);
@@ -49,6 +57,7 @@ export default function MobileMenuDrawer({ mobileMenuOpen, setMobileMenuOpen, li
         onClick={() => setMobileMenuOpen(false)}
       >
         <div
+          ref={drawerPanelRef}
           className={`fixed top-0 left-0 bottom-0 w-4/5 max-w-sm bg-[var(--card-bg)] text-[var(--text)] p-6 shadow-2xl transition-transform duration-300 ease-out flex flex-col justify-between overflow-y-auto no-scrollbar select-none ${
             mobileMenuOpen ? "translate-x-0" : "-translate-x-full"
           }`}
