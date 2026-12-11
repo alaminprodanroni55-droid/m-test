@@ -54,6 +54,7 @@ export interface StoreSettingRow {
   privacyPageConfig?: unknown;
   termsPageConfig?: unknown;
   refundPageConfig?: unknown;
+  uiStringOverrides?: unknown;
   translations?: LocalizedTranslations | string | null;
 }
 

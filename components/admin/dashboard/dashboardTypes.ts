@@ -16,4 +16,4 @@ export type TabType =
   | "gateways" | "stats_config" | "nav_config" | "newsletter_config"
   | "craftsmanship" | "layout_builder" | "trust_badges" | "footer_config"
   | "outlets" | "reviews" | "qa" | "analytics_config" | "waitlist" | "translations"
-  | "pages";
+  | "pages" | "ui_strings";

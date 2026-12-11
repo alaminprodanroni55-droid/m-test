@@ -41,6 +41,7 @@ export const LayoutBuilderTab = dynamic(() => import("@/components/admin/LayoutB
 export const TrustBadgesTab = dynamic(() => import("@/components/admin/TrustBadgesTab"), { ssr: false, loading: () => <TabSkeleton /> });
 export const FooterConfigTab = dynamic(() => import("@/components/admin/FooterConfigTab"), { ssr: false, loading: () => <TabSkeleton /> });
 export const PagesTab = dynamic(() => import("@/components/admin/PagesTab"), { ssr: false, loading: () => <TabSkeleton /> });
+export const UiStringsTab = dynamic(() => import("@/components/admin/UiStringsTab"), { ssr: false, loading: () => <TabSkeleton /> });
 export const OutletsTab = dynamic(() => import("@/components/admin/OutletsTab"), { ssr: false, loading: () => <TabSkeleton /> });
 export const ReviewsTab = dynamic(() => import("@/components/admin/ReviewsTab"), { ssr: false, loading: () => <TabSkeleton /> });
 export const QATab = dynamic(() => import("@/components/admin/QATab"), { ssr: false, loading: () => <TabSkeleton /> });
