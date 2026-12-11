@@ -38,7 +38,6 @@ export const NewCollectionSection: FC<NewCollectionSectionProps> = ({
 
   const allProducts = propProducts || contextProducts;
   const storeSettings = propStoreSettings || contextStoreSettings;
-  const _brandName = storeSettings?.storeName || "Maison";
 
   // Dynamic title and subtitle from props, store settings, or the locale dictionaries.
   const displayTitle = title || storeSettings?.newCollectionTitle || t("home.newCollection.title", "New Collection");
@@ -73,13 +72,14 @@ export const NewCollectionSection: FC<NewCollectionSectionProps> = ({
     return ["All", ...Array.from(catSet)];
   }, [allProducts]);
 
-  // Filters products based on the selected category.
+  // Filters products based on the selected category (exact main-name match,
+  // so "Home" never pulls in "Home Office" or "Home Decor" products).
   const filteredProducts = useMemo(() => {
     if (activeCategory === "All") return allProducts;
     const target = activeCategory.toLowerCase().trim();
     return allProducts.filter((p) => {
-      const rawCat = (p.category || "").toLowerCase().trim();
-      return rawCat.includes(target);
+      const mainName = (p.category || "").split(/[\/➔]/)[0].toLowerCase().trim();
+      return mainName === target;
     });
   }, [allProducts, activeCategory]);
 
@@ -146,6 +146,7 @@ export const NewCollectionSection: FC<NewCollectionSectionProps> = ({
                 key={cat}
                 type="button"
                 onClick={() => handleCategoryChange(cat)}
+                aria-pressed={isSelected}
                 className={`px-4 py-2 rounded-full text-[9.5px] uppercase font-bold tracking-wider transition-all cursor-pointer whitespace-nowrap shrink-0 active:scale-95 shadow-sm ${
                   isSelected
                     ? "bg-[var(--gold)] text-black font-black scale-105"
