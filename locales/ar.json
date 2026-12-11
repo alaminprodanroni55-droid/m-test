@@ -682,7 +682,12 @@
     "verified_app": "تطبيق PWA آمن وموثق 100%"
   },
   "press": {
-    "title": "الشركاء المميزون والرسميون"
+    "title": "الشركاء المميزون والرسميون",
+    "readFeature": "اقرأ المقال عن {name}",
+    "pauseAria": "إيقاف حركة شركاء الصحافة",
+    "resumeAria": "استئناف حركة شركاء الصحافة",
+    "pauseTitle": "إيقاف",
+    "resumeTitle": "تشغيل"
   },
   "home": {
     "categoriesTitle": "فئات مختارة",

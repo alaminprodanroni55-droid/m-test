@@ -682,7 +682,12 @@
     "verified_app": "100% Insured & Verified PWA Web App"
   },
   "press": {
-    "title": "Featured In & Official Partners"
+    "title": "Featured In & Official Partners",
+    "readFeature": "Read feature on {name}",
+    "pauseAria": "Pause press partners animation",
+    "resumeAria": "Resume press partners animation",
+    "pauseTitle": "Pause",
+    "resumeTitle": "Play"
   },
   "home": {
     "categoriesTitle": "Curated Categories",

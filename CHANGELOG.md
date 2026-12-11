@@ -3,6 +3,20 @@
 All notable changes to MAISON are documented here. Per-version feature details
 also live in [`README.md`](./README.md#-version-history--changelog).
 
+## [1.3.83] — Home Audit Pass 2: Press Logos Fixes
+
+### Fixed
+- **An intentionally emptied press list renders nothing.** Empty arrays from
+  the server, API, or cache are honored instead of resurrecting stale cached
+  or demo press logos (fabricated "Featured In" claims like Vogue/GQ/Forbes);
+  the DB-outage demo fallback (server-provided) still works.
+- **Dead loading skeleton removed** — the skeleton branch could never render
+  (the logo list is never empty during load).
+- **Pause button keeps working.** Hover-pause is now handled purely in CSS;
+  the explicit pause no longer resets when the mouse leaves the marquee.
+- **Press chrome is translated** — link tooltip and pause/resume labels (new
+  `press.*` keys, en/bn/ar).
+
 ## [1.3.82] — Home Audit Pass 1: Hero Slider Fixes
 
 ### Fixed
