@@ -266,6 +266,16 @@ export async function PATCH(request: Request) {
           return body.privacyPageConfig ?? Prisma.JsonNull;
         })(),
       }),
+      ...(body.termsPageConfig !== undefined && {
+        termsPageConfig: (() => {
+          if (typeof body.termsPageConfig === "string") {
+            const trimmed = body.termsPageConfig.trim();
+            if (!trimmed) return Prisma.JsonNull;
+            try { return JSON.parse(trimmed); } catch { return Prisma.JsonNull; }
+          }
+          return body.termsPageConfig ?? Prisma.JsonNull;
+        })(),
+      }),
       ...(body.categoryCustomConfig !== undefined && {
         categoryCustomConfig: (() => {
           if (typeof body.categoryCustomConfig === "string") {
