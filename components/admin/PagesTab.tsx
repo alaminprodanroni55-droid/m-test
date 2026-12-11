@@ -1,8 +1,10 @@
 // components/admin/PagesTab.tsx
 // This client component is the Page Manager: a single admin surface for
-// editing static page content (About and FAQ, with Contact/Privacy structured
-// to follow). About page copy is stored in the StoreSetting.aboutPageConfig
-// JSON column and the FAQ page header in StoreSetting.faqPageConfig; fields
+// editing static page content (About, Contact, FAQ, and Privacy). About page
+// copy is stored in the StoreSetting.aboutPageConfig JSON column, the FAQ
+// page header in StoreSetting.faqPageConfig, Contact display copy in
+// StoreSetting.contactPageConfig, and the Privacy policy (header plus
+// flexible sections) in StoreSetting.privacyPageConfig; fields
 // left empty fall back to the locale dictionary defaults on the storefront,
 // and bn/ar overrides are handled centrally via the Translations tab ("Store
 // Sections"). FAQ questions/answers are the same admin-managed `Faq` records
@@ -44,6 +46,7 @@ import { useAdminFaq } from "@/hooks/admin/useAdminFaq";
 import type { AboutPillar } from "@/lib/about-page";
 import { parseFaqPageConfig } from "@/lib/faq-page";
 import { parseContactPageConfig } from "@/lib/contact-page";
+import { parsePrivacyPageConfig, type PrivacySection } from "@/lib/privacy-page";
 
 const PILLAR_ICONS: Record<string, LucideIcon> = {
   Anchor,
@@ -74,7 +77,7 @@ const MANAGED_PAGES: ManagedPage[] = [
   { id: "about", label: "About Us", enabled: true },
   { id: "contact", label: "Contact", enabled: true },
   { id: "faq", label: "FAQ", enabled: true },
-  { id: "privacy", label: "Privacy Policy", enabled: false },
+  { id: "privacy", label: "Privacy Policy", enabled: true },
 ];
 
 interface AboutFormState {
@@ -127,12 +130,25 @@ const EMPTY_CONTACT: ContactFormState = {
   formTitle: "",
 };
 
+interface PrivacyFormState {
+  kicker: string;
+  title: string;
+  sections: PrivacySection[];
+}
+
+const EMPTY_PRIVACY: PrivacyFormState = {
+  kicker: "",
+  title: "",
+  sections: [],
+};
+
 export default function PagesTab() {
   const { showToast, showConfirm } = useFeedback();
   const [activePage, setActivePage] = useState("about");
   const [about, setAbout] = useState<AboutFormState>(EMPTY_ABOUT);
   const [faq, setFaq] = useState<FaqFormState>(EMPTY_FAQ);
   const [contact, setContact] = useState<ContactFormState>(EMPTY_CONTACT);
+  const [privacy, setPrivacy] = useState<PrivacyFormState>(EMPTY_PRIVACY);
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [isUploadingHero, setIsUploadingHero] = useState(false);
@@ -195,6 +211,15 @@ export default function PagesTab() {
             atelierHeading: contactCfg.atelierHeading || "",
             hoursValue: contactCfg.hoursValue || "",
             formTitle: contactCfg.formTitle || "",
+          });
+          const privacyCfg = parsePrivacyPageConfig(data.privacyPageConfig);
+          setPrivacy({
+            kicker: privacyCfg.kicker || "",
+            title: privacyCfg.title || "",
+            sections: (privacyCfg.sections || []).map((s) => ({
+              title: s.title || "",
+              body: s.body || "",
+            })),
           });
         }
       } catch {
@@ -277,6 +302,51 @@ export default function PagesTab() {
   const updateContactField = (field: keyof ContactFormState, value: string) =>
     setContact((prev) => ({ ...prev, [field]: value }));
 
+  const updatePrivacyField = (field: "kicker" | "title", value: string) =>
+    setPrivacy((prev) => ({ ...prev, [field]: value }));
+
+  const handleAddPrivacySection = () => {
+    setPrivacy((prev) => ({
+      ...prev,
+      sections: [...prev.sections, { title: "New Section", body: "" }],
+    }));
+  };
+
+  const handleDeletePrivacySection = (idx: number) => {
+    const label = privacy.sections[idx]?.title || `Section #${idx + 1}`;
+    const remove = () => {
+      setPrivacy((prev) => ({ ...prev, sections: prev.sections.filter((_, i) => i !== idx) }));
+      showToast(`Policy section "${label}" deleted.`, "info");
+    };
+    if (showConfirm) {
+      showConfirm({
+        title: `Delete Section: ${label}?`,
+        message: "This removes the section from the Privacy Policy page. Save to persist the change.",
+        onConfirm: remove,
+      });
+    } else if (confirmAction(`Delete policy section "${label}"?`)) {
+      remove();
+    }
+  };
+
+  const handleMovePrivacySection = (idx: number, direction: "up" | "down") => {
+    const targetIdx = direction === "up" ? idx - 1 : idx + 1;
+    if (targetIdx < 0 || targetIdx >= privacy.sections.length) return;
+    setPrivacy((prev) => {
+      const sections = [...prev.sections];
+      [sections[idx], sections[targetIdx]] = [sections[targetIdx], sections[idx]];
+      return { ...prev, sections };
+    });
+  };
+
+  const handleUpdatePrivacySection = (idx: number, field: keyof PrivacySection, value: string) => {
+    setPrivacy((prev) => {
+      const sections = [...prev.sections];
+      sections[idx] = { ...sections[idx], [field]: value };
+      return { ...prev, sections };
+    });
+  };
+
   // Reorders FAQ Q&A entries optimistically, then persists the full desired
   // ordering via PATCH /api/faq (one transaction server-side).
   const handleMoveFaqItem = async (idx: number, direction: "up" | "down") => {
@@ -329,6 +399,15 @@ export default function PagesTab() {
           atelierHeading: contact.atelierHeading.trim(),
           hoursValue: contact.hoursValue.trim(),
           formTitle: contact.formTitle.trim(),
+        });
+      } else if (activePage === "privacy") {
+        payload.privacyPageConfig = JSON.stringify({
+          kicker: privacy.kicker.trim(),
+          title: privacy.title.trim(),
+          sections: privacy.sections.map((s) => ({
+            title: (s.title || "").trim(),
+            body: (s.body || "").trim(),
+          })),
         });
       }
 
@@ -708,6 +787,133 @@ export default function PagesTab() {
                   className={inputClass}
                 />
               </div>
+            </div>
+          </div>
+        ) : activePage === "privacy" ? (
+          <div className="space-y-6">
+            <div className="flex items-start gap-2 bg-[var(--gold)]/5 border border-[var(--gold)]/20 rounded-xl p-3.5">
+              <Info size={14} className="text-[var(--gold)] shrink-0 mt-0.5" />
+              <p className="text-[11px] text-[var(--muted)] font-light leading-relaxed">
+                Edit the policy header and its sections here. Section bodies support the
+                <span className="text-[var(--gold)] font-semibold"> {"{brand}"} </span>
+                and
+                <span className="text-[var(--gold)] font-semibold"> {"{email}"} </span>
+                placeholders ({'{email}'} renders as a mailto link using the store support email). Bengali and Arabic
+                overrides for every field are managed in the
+                <span className="text-[var(--gold)] font-semibold"> Translations &rarr; Privacy Page </span>
+                editor. Leave everything empty to keep the built-in default policy.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+              <div>
+                <label className={labelClass}>Privacy Kicker (top badge)</label>
+                <input
+                  type="text"
+                  value={privacy.kicker}
+                  onChange={(e) => updatePrivacyField("kicker", e.target.value)}
+                  placeholder="Privacy & Compliance Directory"
+                  className={inputClass}
+                />
+              </div>
+              <div>
+                <label className={labelClass}>Privacy Page Title</label>
+                <input
+                  type="text"
+                  value={privacy.title}
+                  onChange={(e) => updatePrivacyField("title", e.target.value)}
+                  placeholder="Privacy Policy"
+                  className={inputClass}
+                />
+              </div>
+            </div>
+
+            <div className="border-t border-[var(--border)]/40 pt-5">
+              <div className="flex items-center justify-between mb-3 gap-3">
+                <div>
+                  <label className={labelClass + " mb-0"}>Policy Sections</label>
+                  <p className="text-[10px] text-[var(--muted)] font-light">
+                    Add, remove, reorder, or rewrite the numbered policy sections. An empty list keeps the four designed default sections.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleAddPrivacySection}
+                  className="px-4 py-2.5 bg-[var(--bg)] hover:bg-[var(--gold)] text-[var(--gold)] hover:text-black border border-[var(--gold)]/40 text-[9px] font-bold uppercase tracking-wider rounded-xl transition-all cursor-pointer active:scale-95 shadow-sm flex items-center gap-1.5 shrink-0"
+                >
+                  <Plus size={13} /> Add Section
+                </button>
+              </div>
+
+              {privacy.sections.length === 0 ? (
+                <p className="text-[11px] text-[var(--muted)] font-light italic py-3">
+                  No custom sections configured — the storefront shows the four designed default policy sections.
+                </p>
+              ) : (
+                <div className="space-y-4">
+                  {privacy.sections.map((section, idx) => (
+                    <div
+                      key={idx}
+                      className="bg-[var(--bg)] border border-[var(--border)] rounded-2xl p-4 space-y-3"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[10px] uppercase tracking-wider text-[var(--muted)] font-bold">
+                          Section {idx + 1}
+                        </span>
+                        <div className="flex items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() => handleMovePrivacySection(idx, "up")}
+                            disabled={idx === 0}
+                            className="p-1.5 rounded-lg border border-[var(--border)] text-[var(--muted)] hover:text-[var(--gold)] hover:border-[var(--gold)]/40 disabled:opacity-30 cursor-pointer transition-all"
+                            aria-label="Move section up"
+                          >
+                            <ArrowUp size={12} />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleMovePrivacySection(idx, "down")}
+                            disabled={idx === privacy.sections.length - 1}
+                            className="p-1.5 rounded-lg border border-[var(--border)] text-[var(--muted)] hover:text-[var(--gold)] hover:border-[var(--gold)]/40 disabled:opacity-30 cursor-pointer transition-all"
+                            aria-label="Move section down"
+                          >
+                            <ArrowDown size={12} />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDeletePrivacySection(idx)}
+                            className="p-1.5 rounded-lg border border-[var(--border)] text-[var(--muted)] hover:text-red-500 hover:border-red-500/40 cursor-pointer transition-all"
+                            aria-label="Delete section"
+                          >
+                            <Trash2 size={12} />
+                          </button>
+                        </div>
+                      </div>
+
+                      <div>
+                        <label className={labelClass}>Title</label>
+                        <input
+                          type="text"
+                          value={section.title || ""}
+                          onChange={(e) => handleUpdatePrivacySection(idx, "title", e.target.value)}
+                          placeholder="1. Information Collection"
+                          className={inputClass}
+                        />
+                      </div>
+                      <div>
+                        <label className={labelClass}>Body</label>
+                        <textarea
+                          rows={4}
+                          value={section.body || ""}
+                          onChange={(e) => handleUpdatePrivacySection(idx, "body", e.target.value)}
+                          placeholder="We collect personal details such as your name, email address..."
+                          className={`${inputClass} resize-none`}
+                        />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           </div>
         ) : activePage === "faq" ? (

@@ -581,6 +581,7 @@ model StoreSetting {
   aboutPageConfig        Json?
   faqPageConfig          Json?
   contactPageConfig      Json?
+  privacyPageConfig      Json?
   statsConfig            Json?
   cartProgressBarConfig  Json?
   productBadgesConfig    Json?
