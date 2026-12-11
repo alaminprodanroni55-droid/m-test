@@ -1586,22 +1586,7 @@
   "faq": {
     "kicker": "Frequently Asked Questions",
     "title": "Care & Support Directory",
-    "categories": {
-      "delivery": "Concierge & Delivery",
-      "returns": "Easy Returns Directory"
-    },
-    "delivery": {
-      "q1": "Is worldwide insured delivery complimentary?",
-      "a1": "Yes, {brand} provides complimentary worldwide insured express shipping on all qualifying orders exceeding {currency}150. For orders below {currency}150, standard shipping rates are calculated during checkout.",
-      "q2": "How long does custom boutique shipping take?",
-      "a2": "Standard express delivery averages 2-3 business days within primary regions, and 4-6 business days for international transit."
-    },
-    "returns": {
-      "q1": "What is your return/exchange policy?",
-      "a1": "We offer easy complimentary return collections within 14 days of shipment arrival. All items must bear their unique registry tags and be returned in unworn, original packaging.",
-      "q2": "How do I book a complimentary return pickup?",
-      "a2": "Navigate to your Account Dashboard under 'Orders', locate the delivered item, and select 'Complimentary Return' to automatically summon a courier agent."
-    }
+    "empty": "No questions have been published yet. Please check back soon."
   },
   "legal": {
     "terms": {
