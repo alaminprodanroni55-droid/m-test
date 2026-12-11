@@ -66,6 +66,7 @@
   },
   "product": {
     "add_to_bag": "Add to Shopping Bag",
+    "soldOut": "Sold Out",
     "buy_now": "Buy It Now",
     "in_stock": "In Stock",
     "out_of_stock": "Out of Stock",

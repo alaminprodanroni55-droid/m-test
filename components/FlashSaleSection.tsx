@@ -157,11 +157,19 @@ export function FlashSaleSection({
     }
   }, []);
 
-  // Filters and caps flash sale products to a maximum of 15 items.
+  // Filters flash sale products, ranks the deepest discounts first, and caps
+  // at 15 items for performance.
   // Aggregates total stock from SKUs or variants to compute the "claimed" percentage.
   const flashProducts: FlashProduct[] = useMemo(() => {
+    const discountPct = (p: Product): number => {
+      const oldPrice = Number(p.oldPrice) || 0;
+      const price = Number(p.price) || 0;
+      return oldPrice > price && price > 0 ? (oldPrice - price) / oldPrice : 0;
+    };
+
     const raw = products
       .filter((p) => p.isFlashSale === true)
+      .sort((a, b) => discountPct(b) - discountPct(a))
       .slice(0, 15); // Cap at 15 products for performance.
 
     return raw.map((p) => {

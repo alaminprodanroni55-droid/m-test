@@ -62,6 +62,20 @@ export const ProductCard: FC<ProductCardProps> = ({ product, priority = false })
 
   const isWishlisted = isInWishlist(item.id);
 
+  // Sold-out detection: only when explicit stock data exists, so catalog
+  // entries without stock fields are never falsely disabled. Missing stock
+  // on an entry that does carry stock data counts as depleted.
+  const isSoldOut = useMemo<boolean>(() => {
+    const skus = item.skus && Array.isArray(item.skus) ? item.skus : [];
+    const vars = item.variants && Array.isArray(item.variants) ? item.variants : [];
+    const hasStockData =
+      skus.some((s) => s.stock !== undefined && s.stock !== null) ||
+      vars.some((v) => v.stock !== undefined && v.stock !== null);
+    if (!hasStockData) return false;
+    if (skus.length > 0) return skus.reduce((sum, s) => sum + (Number(s.stock) || 0), 0) <= 0;
+    return vars.reduce((sum, v) => sum + (Number(v.stock) || 0), 0) <= 0;
+  }, [item.skus, item.variants]);
+
   // Matches the selected variant color to a SKU in the product's SKU matrix
   const matchingSKU = useMemo<ProductSKU | null>(() => {
     if (!item.skus || !Array.isArray(item.skus) || item.skus.length === 0) {
@@ -159,6 +173,7 @@ export const ProductCard: FC<ProductCardProps> = ({ product, priority = false })
   const handleAddToCart = (e: React.MouseEvent<HTMLButtonElement>): void => {
     e.stopPropagation();
     e.preventDefault();
+    if (isSoldOut) return;
     addToCart(item, currentVariant, defaultSize, true, activePrice, activePrice);
     setAdded(true);
     setTimeout(() => setAdded(false), 2000);
@@ -344,13 +359,19 @@ export const ProductCard: FC<ProductCardProps> = ({ product, priority = false })
           <button
             type="button"
             onClick={handleAddToCart}
+            disabled={isSoldOut}
+            aria-disabled={isSoldOut}
             className={`w-full py-2 md:py-3 px-1 sm:px-2 md:px-3 font-sans text-[7.5px] min-[360px]:text-[8px] sm:text-[9px] md:text-xs font-semibold tracking-normal min-[360px]:tracking-wider md:tracking-widest uppercase border flex items-center justify-center gap-1 md:gap-1.5 transition-all duration-300 whitespace-nowrap overflow-hidden ${
-              added
+              isSoldOut
+                ? "bg-[var(--border)]/40 border-[var(--border)] text-[var(--muted)] cursor-not-allowed"
+                : added
                 ? "bg-[var(--gold)] border-[var(--gold)] text-[var(--black)]"
                 : "bg-transparent border-[var(--border)] text-[var(--gold)] hover:bg-[var(--gold)] hover:text-[var(--black)] hover:border-[var(--gold)]"
             }`}
           >
-            {added ? (
+            {isSoldOut ? (
+              <>{t("product.soldOut", "Sold Out")}</>
+            ) : added ? (
               <>✓ {t("product.added", "Added")}</>
             ) : (
               <>
