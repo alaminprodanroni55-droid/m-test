@@ -3,6 +3,14 @@
 All notable changes to MAISON are documented here. Per-version feature details
 also live in [`README.md`](./README.md#-version-history--changelog).
 
+## [1.3.93] — Home Audit Pass 11: Stats Counter Fixes
+
+### Fixed
+- No fabricated counters: the stats API returns an empty list when no admin has configured `statsConfig`, and the section renders nothing on the storefront instead of showing invented "50,000+ VIP Patrons / $100M+ Escrow" claims. The admin configuration tab still receives the default list as a starter template, and the hybrid VIP Patrons logic (configured base + real registered-user count) is unchanged.
+- Removed the stale `maison_cached_stats` localStorage cache — the section renders only server-provided or live API data.
+- Removed the unused `_hasAnimatedRef` and the `useStableCallback` import it belonged to.
+- Stat cards are no longer keyboard-focusable (`tabIndex={0}` removed from non-interactive elements); the sr-only full-value text remains for screen readers.
+
 ## [1.3.92] — Home Audit Pass 10: New Collection Fixes
 
 ### Fixed

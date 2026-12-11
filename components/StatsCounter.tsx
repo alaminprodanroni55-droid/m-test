@@ -1,7 +1,8 @@
 // components/StatsCounter.tsx
 // Displays animated statistics counters for brand provenance metrics such as
-// patron count, delivery reach, secure escrow, and heritage years. Supports
-// live API updates, localStorage caching, and reduced motion preferences.
+// patron count, delivery reach, secure escrow, and heritage years. Renders
+// only admin-configured or live API data (no fabricated defaults) and
+// respects reduced motion preferences.
 
 "use client";
 
@@ -10,7 +11,6 @@ import { useEffect, useRef, useState, useCallback } from "react";
 import { Users, Globe, ShieldCheck, Clock, Sparkles, Award } from "lucide-react";
 import { useTranslation } from "@/context/LanguageContext";
 
-import { useStableCallback } from "@/hooks/useStableCallback";
 export interface StatItem {
   id: string;
   value: number | string;
@@ -23,13 +23,6 @@ interface StatsCounterProps {
   initialStats?: StatItem[];
   className?: string;
 }
-
-const DEFAULT_STATS: StatItem[] = [
-  { id: "stat-1", value: 50000, label: "VIP Patrons", prefix: "", suffix: "+" },
-  { id: "stat-2", value: 120, label: "Countries Delivered", prefix: "", suffix: "+" },
-  { id: "stat-3", value: 100, label: "Secure Escrow", prefix: "$", suffix: "M+" },
-  { id: "stat-4", value: 30, label: "Years of Heritage", prefix: "", suffix: "+" },
-];
 
 // Returns a suitable icon based on the stat label or index.
 function getStatIcon(label: string, idx: number) {
@@ -53,17 +46,15 @@ export const StatsCounter: FC<StatsCounterProps> = ({
   initialStats,
   className = "",
 }) => {
-  // Initializes stats from props or safe defaults; cached values load after
-  // mount so server and client render from the same initial state.
-  const [stats, setStats] = useState<StatItem[]>(() => {
-    if (initialStats && initialStats.length > 0) return initialStats;
-    return DEFAULT_STATS;
-  });
+  // Initializes stats from server-provided props only — no fabricated
+  // defaults; the live API fetch fills in configured counters after mount.
+  const [stats, setStats] = useState<StatItem[]>(() =>
+    initialStats && initialStats.length > 0 ? initialStats : []
+  );
 
   const [counts, setCounts] = useState<Record<string, number>>({});
   const [isVisible, setIsVisible] = useState<boolean>(false);
   const [prefersReducedMotion, setPrefersReducedMotion] = useState<boolean>(false);
-  const _hasAnimatedRef = useRef<boolean>(false);
 
   const sectionRef = useRef<HTMLElement | null>(null);
   const { t } = useTranslation();
@@ -89,36 +80,14 @@ export const StatsCounter: FC<StatsCounterProps> = ({
     }
   }, []);
 
-  // Applies the most recent cached stats after mount without causing a
-  // hydration mismatch on the initial paint.
-  const applyCachedStats = useStableCallback(() => {
-    if (initialStats && initialStats.length > 0) return;
-    try {
-      const cached = localStorage.getItem("maison_cached_stats");
-      if (cached) {
-        const parsed = JSON.parse(cached);
-        if (Array.isArray(parsed) && parsed.length > 0) setStats(parsed);
-      }
-    } catch (e) {
-      console.warn("[StatsCounter] Error parsing cached counter metrics:", e);
-    }
-  });
-
-  useEffect(() => {
-    applyCachedStats();
-  }, [applyCachedStats]);
-
-  // Syncs with initial stats from props and updates localStorage cache.
+  // Syncs with initial stats from props.
   useEffect(() => {
     if (initialStats && initialStats.length > 0) {
       setStats(initialStats);
-      if (typeof window !== "undefined") {
-        localStorage.setItem("maison_cached_stats", JSON.stringify(initialStats));
-      }
     }
   }, [initialStats]);
 
-  // Fetches live statistics from the API and updates cache.
+  // Fetches live statistics from the API.
   useEffect(() => {
     const fetchLiveStats = async () => {
       try {
@@ -129,12 +98,9 @@ export const StatsCounter: FC<StatsCounterProps> = ({
           if (Array.isArray(data) && data.length > 0) {
             const validData = data.map((item: Record<string, unknown>, idx: number) => ({
               ...item,
-              value: Number(item.value) >= 0 ? Number(item.value) : DEFAULT_STATS[idx]?.value || 0,
+              value: Number(item.value) >= 0 ? Number(item.value) : 0,
             }));
             setStats(validData as StatItem[]);
-            if (typeof window !== "undefined") {
-              localStorage.setItem("maison_cached_stats", JSON.stringify(validData));
-            }
           }
         }
       } catch (err) {
@@ -219,6 +185,8 @@ export const StatsCounter: FC<StatsCounterProps> = ({
     };
   }, [isVisible, stats, prefersReducedMotion, triggerHaptic]);
 
+  if (stats.length === 0) return null;
+
   return (
     <section
       ref={sectionRef}
@@ -238,7 +206,6 @@ export const StatsCounter: FC<StatsCounterProps> = ({
             return (
               <div
                 key={stat.id || idx}
-                tabIndex={0}
                 className="flex flex-col items-center group p-3 rounded-2xl transition-all duration-300 hover:bg-[var(--card-bg)]/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--gold)]/50"
               >
                 <span className="sr-only">{fullFormattedText}</span>

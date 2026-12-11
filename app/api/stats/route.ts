@@ -55,7 +55,7 @@ export async function GET(request: Request) {
       where: { id: DEFAULT_ID },
     });
 
-    let stats: AdminStatItem[] = DEFAULT_STATS;
+    let stats: AdminStatItem[] = [];
 
     if (setting?.statsConfig) {
       try {
@@ -70,8 +70,15 @@ export async function GET(request: Request) {
           stats = parsed.counters;
         }
       } catch {
-        stats = DEFAULT_STATS;
+        stats = [];
       }
+    }
+
+    // Unconfigured counters are never fabricated for the public storefront —
+    // it renders nothing until the admin configures them. The admin
+    // configuration tab still receives the default list as a starter template.
+    if (stats.length === 0 && forAdminConfig) {
+      stats = DEFAULT_STATS;
     }
 
     // Query genuine registered user count from the database
