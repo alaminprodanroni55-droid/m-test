@@ -238,6 +238,7 @@ export interface StoreSettings {
   paymentBadgesConfig?: string;
   aboutPageConfig?: string;
   faqPageConfig?: string;
+  contactPageConfig?: string;
 
   // Dynamic gateway visibility and helper descriptor properties
   enableOnlinePayment?: boolean;

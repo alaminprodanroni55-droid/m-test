@@ -22,6 +22,7 @@ import { parseRichBlocks, toRichBlocks, toCustomTabs } from "@/lib/richBlockTran
 import en from "@/locales/en.json";
 import { parseAboutPageConfig } from "@/lib/about-page";
 import { parseFaqPageConfig } from "@/lib/faq-page";
+import { parseContactPageConfig } from "@/lib/contact-page";
 import type {
   HeroSlideRow,
   BlogRow,
@@ -64,6 +65,20 @@ const faqEnDefault = (key: string, fallback: string): string => {
   const section = (en as { faq?: Record<string, string> }).faq;
   const value = section?.[key];
   return typeof value === "string" && value.trim() ? value : fallback;
+};
+
+// Same pattern for the Contact page header and display copy. The contact
+// dictionary is nested, so keys may be dotted paths (e.g. "info.hoursValue").
+const contactEnDefault = (key: string, fallback: string): string => {
+  let node: unknown = (en as { contact?: unknown }).contact;
+  for (const part of key.split(".")) {
+    if (typeof node !== "object" || node === null) {
+      node = undefined;
+      break;
+    }
+    node = (node as Record<string, unknown>)[part];
+  }
+  return typeof node === "string" && node.trim() ? node : fallback;
 };
 
 const isStoreSettingsModel = (m: TranslatableModel): boolean => STORE_SETTING_TRANSLATION_MODELS.has(m);
@@ -208,6 +223,22 @@ const TranslationsTab: FC = () => {
     };
   }, [activeModel, selectedItem]);
 
+  // Effective Contact page English base: the admin-configured Page Manager
+  // copy when set, otherwise the designed English defaults, so translators
+  // always see the exact text they are overriding.
+  const baseContactValues = useMemo<Record<string, string>>(() => {
+    if (activeModel !== "contactPage") return {} as Record<string, string>;
+    const cfg = parseContactPageConfig((selectedItem as StoreSettingRow | undefined)?.contactPageConfig);
+    const brandName = (selectedItem as StoreSettingRow | undefined)?.storeName || "Maison";
+    return {
+      contactKicker: cfg.kicker || contactEnDefault("kicker", "Client Services & Support"),
+      contactTitle: cfg.title || contactEnDefault("title", "Boutique Correspondence"),
+      contactAtelierHeading: (cfg.atelierHeading || contactEnDefault("atelier", "{store} Atelier")).replace("{store}", brandName),
+      contactHoursValue: cfg.hoursValue || contactEnDefault("info.hoursValue", "Mon – Fri: 9:00 AM – 6:00 PM EST"),
+      contactFormTitle: cfg.formTitle || contactEnDefault("form.title", "Send Private Correspondence"),
+    };
+  }, [activeModel, selectedItem]);
+
   const baseValues = useMemo(() => {
     if (!selectedItem) return {} as Record<string, string>;
     const record = selectedItem as unknown as Record<string, unknown>;
@@ -244,8 +275,11 @@ const TranslationsTab: FC = () => {
     if (activeModel === "faqPage") {
       Object.assign(values, baseFaqValues);
     }
+    if (activeModel === "contactPage") {
+      Object.assign(values, baseContactValues);
+    }
     return values;
-  }, [selectedItem, activeModel, entity.fields, baseAboutValues, baseFaqValues]);
+  }, [selectedItem, activeModel, entity.fields, baseAboutValues, baseFaqValues, baseContactValues]);
 
 
   // Effective About pillars base: the Page Manager pillars when configured,

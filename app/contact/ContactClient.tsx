@@ -19,9 +19,21 @@ import type { StoreSettings } from "@/types/ecommerce";
 
 interface ContactClientProps {
   initialStoreSettings?: StoreSettings | null;
+  kicker?: string;
+  title?: string;
+  atelierHeading?: string;
+  hoursValue?: string;
+  formTitle?: string;
 }
 
-export default function ContactClient({ initialStoreSettings }: ContactClientProps) {
+export default function ContactClient({
+  initialStoreSettings,
+  kicker,
+  title,
+  atelierHeading,
+  hoursValue,
+  formTitle,
+}: ContactClientProps) {
   const { showToast } = useFeedback();
   const { storeSettings: contextSettings } = useProducts();
   const { t } = useTranslation();
@@ -134,10 +146,10 @@ export default function ContactClient({ initialStoreSettings }: ContactClientPro
         <div className="text-center mb-16">
           <span className="font-sans text-[10px] tracking-[0.4em] text-[var(--gold)] uppercase block mb-3 font-bold flex items-center justify-center gap-1.5">
             <Sparkles size={11} className="text-[var(--gold)] animate-pulse" />
-            {t("contact.kicker", "Client Services & Support")}
+            {kicker || t("contact.kicker", "Client Services & Support")}
           </span>
           <h1 className="text-3xl md:text-5xl font-normal font-serif text-[var(--text)] tracking-wide">
-            {t("contact.title", "Boutique Correspondence")}
+            {title || t("contact.title", "Boutique Correspondence")}
           </h1>
           <div className="w-12 h-0.5 bg-[var(--gold)] mt-4 mx-auto" />
         </div>
@@ -148,7 +160,7 @@ export default function ContactClient({ initialStoreSettings }: ContactClientPro
           <div className="md:col-span-4 flex flex-col gap-6">
             <div className="bg-[var(--card-bg)] border border-[var(--border)] rounded-3xl p-6 md:p-8 flex flex-col gap-6 text-left shadow-sm">
               <h2 className="font-serif text-lg text-[var(--text)] font-semibold pb-3 border-b border-[var(--border)]/60 flex items-center justify-between">
-                <span>{t("contact.atelier", "{store} Atelier").replace("{store}", brandName)}</span>
+                <span>{atelierHeading || t("contact.atelier", "{store} Atelier").replace("{store}", brandName)}</span>
                 <span className="w-2 h-2 rounded-full bg-green-500 animate-pulse" />
               </h2>
 
@@ -172,7 +184,7 @@ export default function ContactClient({ initialStoreSettings }: ContactClientPro
                     { icon: Mail, label: t("contact.info.email", "Concierge Email"), value: storeSettings?.supportEmail || "support@maison.com" },
                     { icon: Phone, label: t("contact.info.phone", "Private Line"), value: storeSettings?.contactPhone || "+1 (555) 019-2834" },
                     { icon: MapPin, label: t("contact.info.address", "Atelier Address"), value: storeSettings?.storeAddress || "123 Luxury Ave, Suite 100" },
-                    { icon: Clock, label: t("contact.info.hours", "Concierge Hours"), value: t("contact.info.hoursValue", "Mon – Fri: 9:00 AM – 6:00 PM EST") },
+                    { icon: Clock, label: t("contact.info.hours", "Concierge Hours"), value: hoursValue || t("contact.info.hoursValue", "Mon – Fri: 9:00 AM – 6:00 PM EST") },
                   ].map(({ icon: Icon, label, value }) => (
                     <div key={label} className="flex items-start gap-3.5 group">
                       <div className="p-2.5 rounded-xl bg-[var(--gold)]/10 text-[var(--gold)] shrink-0 border border-[var(--gold)]/20 group-hover:scale-110 group-hover:bg-[var(--gold)]/20 transition-all">
@@ -192,7 +204,7 @@ export default function ContactClient({ initialStoreSettings }: ContactClientPro
           {/* Right column: contact form */}
           <div className="md:col-span-8 bg-[var(--card-bg)] border border-[var(--border)] rounded-3xl p-6 md:p-10 shadow-sm relative overflow-hidden text-left">
             <h2 className="font-serif text-xl font-semibold text-[var(--text)] mb-6 pb-3 border-b border-[var(--border)]/60 flex items-center justify-between">
-              <span>{t("contact.form.title", "Send Private Correspondence")}</span>
+              <span>{formTitle || t("contact.form.title", "Send Private Correspondence")}</span>
               <span className="text-[8px] font-mono uppercase tracking-widest text-[var(--muted)]">{t("contact.form.ticketLabel", "Direct Desk Ticket")}</span>
             </h2>
 

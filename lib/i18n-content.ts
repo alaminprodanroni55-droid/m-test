@@ -32,6 +32,11 @@ export const FIELD_LENGTH_LIMITS: Record<string, number> = {
   aboutPillarsConfig: 20000,
   faqKicker: 200,
   faqTitle: 300,
+  contactKicker: 200,
+  contactTitle: 300,
+  contactAtelierHeading: 200,
+  contactHoursValue: 200,
+  contactFormTitle: 200,
 };
 
 export function fieldLengthLimit(field: string): number {
@@ -49,7 +54,7 @@ export type LocalizedTranslations = Partial<
 // write into the same `translations` JSON column. `storeSetting` is kept as
 // a legacy alias covering every section field.
 export const TRANSLATABLE_FIELDS: Record<
-  "heroSlide" | "blogPost" | "product" | "storeSetting" | "lookbook" | "faq" | "footerConfig" | "headerNav" | "trustBadges" | "videoBanner" | "aboutPage" | "faqPage",
+  "heroSlide" | "blogPost" | "product" | "storeSetting" | "lookbook" | "faq" | "footerConfig" | "headerNav" | "trustBadges" | "videoBanner" | "aboutPage" | "faqPage" | "contactPage",
   string[]
 > = {
   heroSlide: ["title", "subtitle", "ctaText"],
@@ -63,7 +68,8 @@ export const TRANSLATABLE_FIELDS: Record<
   videoBanner: ["craftsmanshipTitle", "craftsmanshipSubtitle", "craftsmanshipCtaText"],
   aboutPage: ["aboutEstablished", "aboutStoryTitle", "aboutHeroImageAlt", "aboutRootsKicker", "aboutRootsTitle", "aboutRootsP1", "aboutRootsP2", "aboutPillarsConfig"],
   faqPage: ["faqKicker", "faqTitle"],
-  storeSetting: ["footerBrandDesc", "footerCopyrightText", "footerNavConfig", "headerNavConfig", "trustBadgesConfig", "craftsmanshipTitle", "craftsmanshipSubtitle", "craftsmanshipCtaText", "aboutEstablished", "aboutStoryTitle", "aboutHeroImageAlt", "aboutRootsKicker", "aboutRootsTitle", "aboutRootsP1", "aboutRootsP2", "aboutPillarsConfig", "faqKicker", "faqTitle"],
+  contactPage: ["contactKicker", "contactTitle", "contactAtelierHeading", "contactHoursValue", "contactFormTitle"],
+  storeSetting: ["footerBrandDesc", "footerCopyrightText", "footerNavConfig", "headerNavConfig", "trustBadgesConfig", "craftsmanshipTitle", "craftsmanshipSubtitle", "craftsmanshipCtaText", "aboutEstablished", "aboutStoryTitle", "aboutHeroImageAlt", "aboutRootsKicker", "aboutRootsTitle", "aboutRootsP1", "aboutRootsP2", "aboutPillarsConfig", "faqKicker", "faqTitle", "contactKicker", "contactTitle", "contactAtelierHeading", "contactHoursValue", "contactFormTitle"],
 };
 
 export type TranslatableModel = keyof typeof TRANSLATABLE_FIELDS;
@@ -80,6 +86,7 @@ export const STORE_SETTING_TRANSLATION_MODELS: ReadonlySet<TranslatableModel> = 
   "videoBanner",
   "aboutPage",
   "faqPage",
+  "contactPage",
 ]);
 
 // Whitelists submitted translation values for a model: unknown fields are

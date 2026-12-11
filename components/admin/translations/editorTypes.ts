@@ -50,6 +50,7 @@ export interface StoreSettingRow {
   trustBadgesConfig?: unknown;
   aboutPageConfig?: unknown;
   faqPageConfig?: unknown;
+  contactPageConfig?: unknown;
   translations?: LocalizedTranslations | string | null;
 }
 
