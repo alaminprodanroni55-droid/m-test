@@ -29,6 +29,7 @@ export const FIELD_LENGTH_LIMITS: Record<string, number> = {
   footerNavConfig: 20000,
   headerNavConfig: 20000,
   trustBadgesConfig: 20000,
+  aboutPillarsConfig: 20000,
 };
 
 export function fieldLengthLimit(field: string): number {
@@ -49,7 +50,7 @@ export const TRANSLATABLE_FIELDS: Record<
   product: ["title", "details", "care", "richDetails", "tabs", "mamTitle", "mamQuote", "customTrustBadges", "passport"],
   lookbook: ["title", "description", "designerNote"],
   faq: ["question", "answer"],
-  storeSetting: ["footerBrandDesc", "footerCopyrightText", "footerNavConfig", "headerNavConfig", "trustBadgesConfig", "craftsmanshipTitle", "craftsmanshipSubtitle", "craftsmanshipCtaText"],
+  storeSetting: ["footerBrandDesc", "footerCopyrightText", "footerNavConfig", "headerNavConfig", "trustBadgesConfig", "craftsmanshipTitle", "craftsmanshipSubtitle", "craftsmanshipCtaText", "aboutEstablished", "aboutStoryTitle", "aboutHeroImageAlt", "aboutRootsKicker", "aboutRootsTitle", "aboutRootsP1", "aboutRootsP2", "aboutPillarsConfig"],
 };
 
 export type TranslatableModel = keyof typeof TRANSLATABLE_FIELDS;

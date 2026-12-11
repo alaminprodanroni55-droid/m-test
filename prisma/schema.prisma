@@ -578,6 +578,7 @@ model StoreSetting {
   craftsmanshipSubtitle  String?  @default("Every stitch tells a story of patience, precision, and passion.")
   craftsmanshipCtaText   String?  @default("Discover Our Artisanal Roots")
   craftsmanshipCtaLink   String?  @default("/about")
+  aboutPageConfig        Json?
   statsConfig            Json?
   cartProgressBarConfig  Json?
   productBadgesConfig    Json?
