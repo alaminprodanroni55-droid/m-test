@@ -2,70 +2,95 @@
 
 // app/faq/FAQClient.tsx
 // Client component that renders the Frequently Asked Questions (FAQ) directory.
-// Displays an interactive accordion layout organized by concierge service categories.
-// Dynamically resolves store brand name and currency symbol from the global store
-// configuration for complete white-label versatility across any domain.
+// It renders only real admin-configured FAQs (managed from the admin FAQ tab
+// via /api/faq), localized per language through the row's translations
+// override. Nothing is ever seeded or fabricated for the storefront — when no
+// FAQs are configured the page shows its designed empty state.
 
-import { useState, useMemo } from "react";
+import { useState, useEffect, useMemo, useCallback } from "react";
 import { ChevronDown, HelpCircle } from "lucide-react";
-import { useProducts } from "@/context/ProductsContext";
 import { useTranslation } from "@/context/LanguageContext";
+import { localizeText } from "@/lib/i18n-content";
+import type { FAQItem } from "@/components/FAQAccordion";
 
-interface FAQItem {
-  q: string;
-  a: string;
+interface FAQClientProps {
+  initialFaqs?: FAQItem[];
 }
 
-interface FAQCategory {
-  category: string;
-  items: FAQItem[];
-}
+export default function FAQClient({ initialFaqs }: FAQClientProps) {
+  const { t, language } = useTranslation();
 
-export default function FAQClient() {
-  const { storeSettings } = useProducts();
-  const brandName = storeSettings?.storeName || "Atelier";
-  const currency = storeSettings?.currencySymbol || "$";
-  const { t } = useTranslation();
+  // Admin-configured FAQs only — no fabricated defaults; the live API fetch
+  // refreshes configured FAQs after mount so admin edits appear on navigation.
+  const [items, setItems] = useState<FAQItem[]>(() =>
+    initialFaqs && initialFaqs.length > 0 ? initialFaqs : []
+  );
 
-  // Dynamic FAQ directory resolving active store branding and currency
-  const faqCategories: FAQCategory[] = useMemo(() => [
-    {
-      category: t("faq.categories.delivery", "Concierge & Delivery"),
-      items: [
-        {
-          q: t("faq.delivery.q1", "Is worldwide insured delivery complimentary?"),
-          a: t(
-            "faq.delivery.a1",
-            "Yes, {brand} provides complimentary worldwide insured express shipping on all qualifying orders exceeding {currency}150. For orders below {currency}150, standard shipping rates are calculated during checkout."
-          ).replace("{brand}", brandName).replace("{currency}", currency),
-        },
-        {
-          q: t("faq.delivery.q2", "How long does custom boutique shipping take?"),
-          a: t("faq.delivery.a2", "Standard express delivery averages 2-3 business days within primary regions, and 4-6 business days for international transit."),
-        },
-      ],
-    },
-    {
-      category: t("faq.categories.returns", "Easy Returns Directory"),
-      items: [
-        {
-          q: t("faq.returns.q1", "What is your return/exchange policy?"),
-          a: t("faq.returns.a1", "We offer easy complimentary return collections within 14 days of shipment arrival. All items must bear their unique registry tags and be returned in unworn, original packaging."),
-        },
-        {
-          q: t("faq.returns.q2", "How do I book a complimentary return pickup?"),
-          a: t("faq.returns.a2", "Navigate to your Account Dashboard under 'Orders', locate the delivered item, and select 'Complimentary Return' to automatically summon a courier agent."),
-        },
-      ],
-    },
-  ], [brandName, currency, t]);
+  // Track the expanded accordion item by its stable admin-configured id,
+  // defaulting to the first question.
+  const [openId, setOpenId] = useState<string | null>(
+    () => initialFaqs?.[0]?.id ?? null
+  );
 
-  // Track active accordion item index: "categoryIndex-itemIndex"
-  const [openIndex, setOpenIndex] = useState<string | null>("0-0");
+  // Sync with server-provided initial data.
+  useEffect(() => {
+    if (initialFaqs && initialFaqs.length > 0) {
+      setItems(initialFaqs);
+      setOpenId((prev) => prev ?? initialFaqs[0].id);
+    }
+  }, [initialFaqs]);
 
-  const toggle = (catIdx: number, itemIdx: number) => {
-    const key = `${catIdx}-${itemIdx}`;
-    setOpenIndex(openIndex === key ? null : key);
+  // Background fetch to keep FAQ data fresh.
+  useEffect(() => {
+    const fetchFaqs = async () => {
+      try {
+        const res = await fetch("/api/faq");
+        if (res.ok) {
+          const data = await res.json();
+          if (Array.isArray(data)) {
+            setItems(data);
+          }
+        }
+      } catch {
+        // Server-rendered initial FAQs stay visible on transient failures.
+      }
+    };
+
+    void fetchFaqs();
+  }, []);
+
+  // Resolves each FAQ's display texts (question and answer) from the row's
+  // translations override, falling back to the base admin text.
+  const localizeFaq = useCallback(
+    (item: FAQItem): FAQItem => ({
+      ...item,
+      question: localizeText(item, language, "question", item.question),
+      answer: localizeText(item, language, "answer", item.answer),
+    }),
+    [language]
+  );
+
+  const localizedItems = useMemo(() => items.map(localizeFaq), [items, localizeFaq]);
+
+  // Builds JSON-LD schema for Google's FAQPage rich results.
+  const faqSchemaJsonLd = useMemo(() => {
+    if (localizedItems.length === 0) return null;
+    return {
+      "@context": "https://schema.org",
+      "@type": "FAQPage",
+      mainEntity: localizedItems.map((item) => ({
+        "@type": "Question",
+        name: item.question,
+        acceptedAnswer: {
+          "@type": "Answer",
+          text: item.answer,
+        },
+      })),
+    };
+  }, [localizedItems]);
+
+  const toggle = (id: string) => {
+    setOpenId(openId === id ? null : id);
   };
 
   return (
@@ -83,53 +108,57 @@ export default function FAQClient() {
           <div className="w-10 h-0.5 bg-[var(--gold)] mt-4 mx-auto" aria-hidden="true" />
         </header>
 
-        {/* FAQ Categorized Accordion List */}
-        <div className="flex flex-col gap-10">
-          {faqCategories.map((cat, catIdx) => (
-            <section key={catIdx} className="flex flex-col gap-4" aria-label={cat.category}>
-              <h2 className="font-serif text-lg text-[var(--gold)] border-b border-[var(--border)] pb-2 uppercase tracking-wide">
-                {cat.category}
-              </h2>
+        {/* Google SEO rich snippet injection */}
+        {faqSchemaJsonLd && (
+          <script
+            type="application/ld+json"
+            dangerouslySetInnerHTML={{ __html: JSON.stringify(faqSchemaJsonLd) }}
+          />
+        )}
 
-              <div className="flex flex-col gap-3">
-                {cat.items.map((item, itemIdx) => {
-                  const isOpen = openIndex === `${catIdx}-${itemIdx}`;
-                  return (
-                    <div
-                      key={itemIdx}
-                      className="border border-[var(--border)] bg-[var(--card-bg)] rounded-xl overflow-hidden transition-all duration-300 shadow-xs"
-                    >
-                      <button
-                        type="button"
-                        onClick={() => toggle(catIdx, itemIdx)}
-                        aria-expanded={isOpen}
-                        className="w-full p-5 flex justify-between items-center text-xs uppercase tracking-wider font-semibold text-[var(--text)] text-left gap-4 cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-[var(--gold)]"
-                      >
-                        <span className="flex items-center gap-2">
-                          <HelpCircle size={14} className="text-[var(--gold)] flex-shrink-0" />
-                          {item.q}
-                        </span>
-                        <ChevronDown
-                          size={14}
-                          className={`transform transition-transform text-[var(--gold)] flex-shrink-0 ${
-                            isOpen ? "rotate-180" : ""
-                          }`}
-                        />
-                      </button>
+        {/* Admin-configured FAQ Accordion List */}
+        {localizedItems.length === 0 ? (
+          <div className="text-center py-16 text-xs text-[var(--muted)] border border-dashed border-[var(--border)] rounded-2xl">
+            {t("faq.empty", "No questions have been published yet. Please check back soon.")}
+          </div>
+        ) : (
+          <div className="flex flex-col gap-3">
+            {localizedItems.map((item) => {
+              const isOpen = openId === item.id;
+              return (
+                <div
+                  key={item.id}
+                  className="border border-[var(--border)] bg-[var(--card-bg)] rounded-xl overflow-hidden transition-all duration-300 shadow-xs"
+                >
+                  <button
+                    type="button"
+                    onClick={() => toggle(item.id)}
+                    aria-expanded={isOpen}
+                    className="w-full p-5 flex justify-between items-center text-xs uppercase tracking-wider font-semibold text-[var(--text)] text-left gap-4 cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-[var(--gold)]"
+                  >
+                    <span className="flex items-center gap-2">
+                      <HelpCircle size={14} className="text-[var(--gold)] flex-shrink-0" />
+                      {item.question}
+                    </span>
+                    <ChevronDown
+                      size={14}
+                      className={`transform transition-transform text-[var(--gold)] flex-shrink-0 ${
+                        isOpen ? "rotate-180" : ""
+                      }`}
+                    />
+                  </button>
 
-                      {/* Expandable answer panel */}
-                      {isOpen && (
-                        <div className="px-5 pb-5 text-sm text-[var(--muted)] leading-relaxed border-t border-[var(--border)]/40 pt-3 animate-fadein font-light font-sans">
-                          {item.a}
-                        </div>
-                      )}
+                  {/* Expandable answer panel */}
+                  {isOpen && (
+                    <div className="px-5 pb-5 text-sm text-[var(--muted)] leading-relaxed border-t border-[var(--border)]/40 pt-3 animate-fadein font-light font-sans">
+                      {item.answer}
                     </div>
-                  );
-                })}
-              </div>
-            </section>
-          ))}
-        </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
 
       </div>
     </main>
