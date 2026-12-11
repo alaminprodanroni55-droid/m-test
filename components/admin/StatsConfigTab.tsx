@@ -1,12 +1,29 @@
 // components/admin/StatsConfigTab.tsx
 // Administrative interface for managing homepage provenance statistics.
-// Includes live calculations for hybrid user counting (Base Value + Real Users).
+// Includes live calculations for hybrid user counting (Base Value + Real Users),
+// per-locale label translations, and a per-counter hybrid flag.
 
 "use client";
 
 import "react";
-import type { StatsConfigTabProps, AdminStatItem } from "@/types/admin";
-import { Sparkles } from "lucide-react";
+import type { StatsConfigTabProps, AdminStatItem, StatLocalizedLabel } from "@/types/admin";
+import { Sparkles, Users } from "lucide-react";
+
+// Reads the flat English text out of a plain-string or localized label.
+function labelAsText(label: AdminStatItem["label"]): string {
+  if (typeof label === "string") return label;
+  return label?.en || "";
+}
+
+// Converts a label to its localized object form, preserving translations
+// that were already entered.
+function toLocalizedLabel(
+  label: AdminStatItem["label"],
+  patch: Partial<StatLocalizedLabel>
+): StatLocalizedLabel {
+  const base: StatLocalizedLabel = typeof label === "string" ? { en: label } : { ...(label || {}) };
+  return { ...base, ...patch };
+}
 
 export default function StatsConfigTab({
   adminStats = [],
@@ -27,7 +44,7 @@ export default function StatsConfigTab({
             Stats &amp; Provenance Counter Metrics
           </h3>
           <p className="text-xs text-[var(--muted)] font-light mt-1">
-            Configure baseline metrics. For VIP Patrons, your base number is automatically added to real registered users.
+            Configure baseline metrics. Hybrid counters automatically add real registered users on top of the base number.
           </p>
         </div>
 
@@ -44,7 +61,7 @@ export default function StatsConfigTab({
       {/* Counter configuration cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {adminStats?.map((stat: AdminStatItem, idx: number) => {
-          const isVipPatrons = stat.id === "stat-1";
+          const isHybrid = stat.hybrid === true || stat.id === "stat-1";
           const baseVal = Number(stat.baseValue !== undefined ? stat.baseValue : stat.value) || 0;
           const realUsers = Number(stat.realCount || 0);
           const liveTotal = baseVal + realUsers;
@@ -53,7 +70,7 @@ export default function StatsConfigTab({
             <div
               key={stat.id || idx}
               className={`p-4 border rounded-2xl space-y-3 transition-all ${
-                isVipPatrons
+                isHybrid
                   ? "border-[var(--gold)]/60 bg-[var(--gold)]/5 shadow-sm"
                   : "border-[var(--border)] bg-[var(--bg)]/40"
               }`}
@@ -62,34 +79,88 @@ export default function StatsConfigTab({
                 <span className="text-[9px] uppercase tracking-wider font-bold text-[var(--gold)]">
                   Counter Card #{idx + 1}
                 </span>
-                {isVipPatrons && (
-                  <span className="text-[7.5px] font-mono text-green-600 bg-green-500/10 px-2 py-0.5 rounded-full font-bold uppercase border border-green-500/20">
-                    Smart Hybrid
-                  </span>
-                )}
+                <button
+                  type="button"
+                  aria-pressed={isHybrid}
+                  title="Toggle Smart Hybrid (adds real registered users to the base value)"
+                  onClick={() => {
+                    const updated = [...adminStats];
+                    updated[idx] = { ...updated[idx], hybrid: !isHybrid };
+                    setAdminStats(updated);
+                  }}
+                  className={`flex items-center gap-1 text-[7.5px] font-mono px-2 py-0.5 rounded-full font-bold uppercase border cursor-pointer transition-all ${
+                    isHybrid
+                      ? "text-green-600 bg-green-500/10 border-green-500/20"
+                      : "text-[var(--muted)] bg-[var(--bg)]/60 border-[var(--border)] hover:text-[var(--text)]"
+                  }`}
+                >
+                  <Users size={9} />
+                  Smart Hybrid
+                </button>
               </div>
 
-              {/* Title / Label field */}
+              {/* Title / Label field (English) */}
               <div>
                 <label className="block text-[7.5px] uppercase tracking-wider text-[var(--muted)] font-bold mb-1">
-                  Label / Title
+                  Label / Title (EN)
                 </label>
                 <input
                   type="text"
-                  value={stat.label}
+                  value={labelAsText(stat.label)}
                   onChange={(e) => {
                     const updated = [...adminStats];
-                    updated[idx].label = e.target.value;
+                    updated[idx].label =
+                      typeof stat.label === "object" && stat.label
+                        ? { ...stat.label, en: e.target.value }
+                        : e.target.value;
                     setAdminStats(updated);
                   }}
                   className="w-full bg-[var(--card-bg)] border border-[var(--border)] rounded px-2.5 py-1.5 text-xs text-[var(--text)] font-semibold focus:outline-none focus:border-[var(--gold)]"
                 />
               </div>
 
+              {/* Optional per-locale label translations */}
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="block text-[7px] uppercase tracking-wider text-[var(--muted)] font-bold mb-1">
+                    Label (বাংলা)
+                  </label>
+                  <input
+                    type="text"
+                    value={typeof stat.label === "object" && stat.label ? stat.label.bn || "" : ""}
+                    onChange={(e) => {
+                      const updated = [...adminStats];
+                      updated[idx].label = toLocalizedLabel(stat.label, { bn: e.target.value });
+                      setAdminStats(updated);
+                    }}
+                    placeholder="ঐচ্ছিক"
+                    className="w-full bg-[var(--card-bg)] border border-[var(--border)] rounded px-2 py-1 text-xs text-[var(--text)] focus:outline-none focus:border-[var(--gold)]"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[7px] uppercase tracking-wider text-[var(--muted)] font-bold mb-1">
+                    Label (العربية)
+                  </label>
+                  <input
+                    type="text"
+                    dir="rtl"
+                    value={typeof stat.label === "object" && stat.label ? stat.label.ar || "" : ""}
+                    onChange={(e) => {
+                      const updated = [...adminStats];
+                      updated[idx].label = toLocalizedLabel(stat.label, { ar: e.target.value });
+                      setAdminStats(updated);
+                    }}
+                    placeholder="اختياري"
+                    className="w-full bg-[var(--card-bg)] border border-[var(--border)] rounded px-2 py-1 text-xs text-[var(--text)] focus:outline-none focus:border-[var(--gold)]"
+                  />
+                </div>
+              </div>
+
               {/* Numeric input field */}
               <div>
                 <label className="block text-[7.5px] uppercase tracking-wider text-[var(--muted)] font-bold mb-1">
-                  {isVipPatrons ? "Base Number (Admin Starting Count)" : "Target Number (Value)"}
+                  {isHybrid ? "Base Number (Admin Starting Count)" : "Target Number (Value)"}
                 </label>
                 <input
                   type="number"
@@ -99,7 +170,7 @@ export default function StatsConfigTab({
                     const updated = [...adminStats];
                     const numVal = Math.max(0, Number(e.target.value));
                     updated[idx].value = numVal;
-                    if (isVipPatrons) {
+                    if (isHybrid) {
                       updated[idx].baseValue = numVal;
                     }
                     setAdminStats(updated);
@@ -109,7 +180,7 @@ export default function StatsConfigTab({
               </div>
 
               {/* Realtime hybrid breakdown preview */}
-              {isVipPatrons && (
+              {isHybrid && (
                 <div className="p-2.5 bg-[var(--card-bg)] border border-[var(--gold)]/30 rounded-xl space-y-1.5 text-left text-[9px] font-sans">
                   <div className="flex justify-between items-center text-[var(--muted)]">
                     <span>Real Database Users:</span>

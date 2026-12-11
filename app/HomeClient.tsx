@@ -14,6 +14,7 @@ import type { Slide as HeroSlideItem } from "@/components/HeroSlider";
 import { HeroSlider } from "@/components/HeroSlider";
 import type { PressLogoItem } from "@/components/PressLogosSection";
 import type { LookbookItem } from "@/components/Lookbook";
+import type { StatItem } from "@/components/StatsCounter";
 import { PressLogosSection } from "@/components/PressLogosSection";
 import { CategoriesSection } from "@/components/CategoriesSection";
 import { FlashSaleSection } from "@/components/FlashSaleSection";
@@ -46,8 +47,7 @@ const InstagramUGCGallery = dynamic(
 );
 
 const StatsCounter = dynamic(
-  () => import("@/components/StatsCounter").then((m) => m.StatsCounter),
-  { ssr: false }
+  () => import("@/components/StatsCounter").then((m) => m.StatsCounter)
 );
 
 const TestimonialsSection = dynamic(
@@ -77,6 +77,7 @@ interface HomeClientProps {
   initialStoreSettings?: StoreSettings | null;
   initialPressLogos?: PressLogoItem[];
   initialLooks?: LookbookItem[];
+  initialStats?: StatItem[];
 }
 
 interface FlashSaleConfigData {
@@ -96,6 +97,7 @@ export default function HomeClient({
   initialStoreSettings = null,
   initialPressLogos = [],
   initialLooks,
+  initialStats = [],
 }: HomeClientProps) {
   const { products: contextProducts, storeSettings: contextSettings } = useProducts();
   const storeSettings = initialStoreSettings || contextSettings;
@@ -213,7 +215,7 @@ export default function HomeClient({
         return <InstagramUGCGallery key={id} />;
 
       case "stats_counter":
-        return <StatsCounter key={id} />;
+        return <StatsCounter key={id} initialStats={initialStats} />;
 
       case "testimonials":
         return <TestimonialsSection key={id} />;

@@ -14,7 +14,7 @@ export function useAdminStatsConfig() {
 
   // ----- Stats counter -----
   const [adminStats, setAdminStats] = useState<AdminStatItem[]>([
-    { id: "stat-1", value: 50000, label: "VIP Patrons", prefix: "", suffix: "+" },
+    { id: "stat-1", value: 50000, baseValue: 50000, hybrid: true, label: "VIP Patrons", prefix: "", suffix: "+" },
     { id: "stat-2", value: 120, label: "Countries Delivered", prefix: "", suffix: "+" },
     { id: "stat-3", value: 100, label: "Secure Escrow", prefix: "$", suffix: "M+" },
     { id: "stat-4", value: 30, label: "Years of Heritage", prefix: "", suffix: "+" },

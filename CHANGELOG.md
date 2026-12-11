@@ -3,6 +3,18 @@
 All notable changes to MAISON are documented here. Per-version feature details
 also live in [`README.md`](./README.md#-version-history--changelog).
 
+## [1.3.94] — Home Audit Pass 12: Stats Counter SSR, Hybrid Flag & Locale Labels
+
+### Added
+- Server-rendered stats: the homepage fetches the configured counters server-side (`lib/stats.ts`) and passes them as `initialStats`, so the section appears in the initial HTML (SEO, no late pop-in / layout shift). The client-side `no-store` fetch stays as a live refresh; the `ssr: false` restriction on the stats dynamic import was removed.
+- Per-locale counter labels: labels accept an `{ en, bn, ar }` object; the storefront renders the active language's label with an English fallback. The admin configuration tab gains optional বাংলা / العربية label fields.
+- Smart Hybrid is now a per-counter flag (`hybrid: true`) with a toggle button on each admin counter card; the legacy `stat-1` id keeps behaving as hybrid for backward compatibility, so the hybrid logic survives counter re-creation or reordering.
+
+### Fixed
+- The stats grid adapts to the configured counter count (4+ counters reflow into 3 columns on md screens instead of breaking the fixed 4-column layout).
+- Removed the scroll-triggered `navigator.vibrate(20)` haptic pulse — vibration no longer fires without user interaction.
+- Transient stats API failures no longer log console noise; the server-rendered initial stats stay visible.
+
 ## [1.3.93] — Home Audit Pass 11: Stats Counter Fixes
 
 ### Fixed
