@@ -3,6 +3,13 @@
 All notable changes to MAISON are documented here. Per-version feature details
 also live in [`README.md`](./README.md#-version-history--changelog).
 
+## [1.3.90] — Home Audit Pass 8: Bestsellers Fixes
+
+### Fixed
+- Skeletons show only while the catalog is actually loading (`catalogReady`); a ready-but-intentionally-emptied catalog hides the section instead of spinning skeleton loaders forever.
+- Category pill filtering matches the category's main name exactly — "Home" no longer pulls in "Home Office"/"Home Decor" products (and vice versa).
+- Category pills expose their selected state via `aria-pressed`.
+
 ## [1.3.89] — Home Audit Pass 7: Craftsmanship Video Banner Fixes
 
 ### Fixed
