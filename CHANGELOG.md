@@ -3,6 +3,20 @@
 All notable changes to MAISON are documented here. Per-version feature details
 also live in [`README.md`](./README.md#-version-history--changelog).
 
+## [1.3.84] — Home Audit Pass 3: Curated Categories Fixes
+
+### Fixed
+- **Sub-count badge padding restored.** The category pill badge used the
+  non-existent `py-0.2` Tailwind class; replaced with `py-[3px]` so the badge
+  no longer renders squashed.
+- **Section chrome is translated.** The card CTAs ("Explore {count}
+  Sub-Categories ➔", "Shop Collection") and the three aria labels now use
+  `t()` (new `home.subCategoriesExplore`, `home.shopCollectionCard`,
+  `home.scrollLeftAria`, `home.scrollRightAria`, `home.carouselAria` keys,
+  en/bn/ar).
+- **The gold progress bar hides when the track cannot scroll** (fewer cards
+  than the viewport) instead of showing an empty track at 0%.
+
 ## [1.3.83] — Home Audit Pass 2: Press Logos Fixes
 
 ### Fixed
