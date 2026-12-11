@@ -261,7 +261,7 @@ export const InstagramUGCGallery: FC<InstagramUGCGalleryProps> = ({
 
               {/* Desktop hover quick-add overlay */}
               {isHovered && product && (
-                <div className="absolute inset-0 bg-black/80 backdrop-blur-xs flex flex-col items-center justify-center gap-2 animate-fadein p-3 text-center z-10">
+                <div className="absolute inset-0 bg-black/80 backdrop-blur-sm flex flex-col items-center justify-center gap-2 animate-fadein p-3 text-center z-10">
                   <span className="text-[8px] uppercase tracking-widest text-[var(--gold)] font-bold truncate max-w-full">
                     {productTitle(product)}
                   </span>

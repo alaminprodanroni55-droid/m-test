@@ -219,7 +219,7 @@ export default function ProfileTab({ profile, setProfile }: ProfileTabProps) {
             profile.name ? profile.name.slice(0, 2).toUpperCase() : "PA"
           )}
           {isUploading && (
-            <div className="absolute inset-0 bg-black/60 flex items-center justify-center backdrop-blur-xs">
+            <div className="absolute inset-0 bg-black/60 flex items-center justify-center backdrop-blur-sm">
               <div className="w-5 h-5 border-2 border-[var(--gold)] border-t-transparent rounded-full animate-spin" />
             </div>
           )}

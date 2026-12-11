@@ -3,6 +3,11 @@
 All notable changes to MAISON are documented here. Per-version feature details
 also live in [`README.md`](./README.md#-version-history--changelog).
 
+## [1.3.99] — Invalid backdrop-blur-xs Class Fixes
+
+### Fixed
+- Replaced the invalid Tailwind 3.4 class `backdrop-blur-xs` (a Tailwind v4 name that silently no-ops in 3.4) with `backdrop-blur-sm` (4px, the same visual intent) in the UGC gallery quick-add overlay and the account ProfileTab avatar zoom overlay — the intended subtle blur now actually renders in both places.
+
 ## [1.3.98] — UGC Gallery Localized Tile Alt Text
 
 ### Fixed
