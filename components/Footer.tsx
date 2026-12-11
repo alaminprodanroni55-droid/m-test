@@ -350,7 +350,11 @@ export const Footer: FC<FooterProps> = ({ storeSettings: propStoreSettings }) =>
       );
       setEmail("");
     } catch (err) {
-      showToast(err instanceof ApiError ? err.message : t("footer.subscribeError", "Error subscribing to newsletter."), "error");
+      if (err instanceof ApiError && err.status === 409) {
+        showToast(t("footer.alreadyMember", "You are already a member of our VIP Circle."), "error");
+      } else {
+        showToast(err instanceof ApiError ? err.message : t("footer.subscribeError", "Error subscribing to newsletter."), "error");
+      }
     } finally {
       setIsSubmitting(false);
     }
