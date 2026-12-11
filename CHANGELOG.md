@@ -3,6 +3,13 @@
 All notable changes to MAISON are documented here. Per-version feature details
 also live in [`README.md`](./README.md#-version-history--changelog).
 
+## [1.3.92] — Home Audit Pass 10: New Collection Fixes
+
+### Fixed
+- Category pill filtering matches the category's main name exactly — "Home" no longer cross-matches "Home Office" / "Home Decor" products.
+- Removed the unused `_brandName` dead variable.
+- Category pills expose their selected state via `aria-pressed`.
+
 ## [1.3.91] — Home Audit Pass 9: Lookbook Fixes
 
 ### Fixed
