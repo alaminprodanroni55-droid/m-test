@@ -3,6 +3,11 @@
 All notable changes to MAISON are documented here. Per-version feature details
 also live in [`README.md`](./README.md#-version-history--changelog).
 
+## [1.3.95] — Stats Logic Unit Tests
+
+### Added
+- New unit suite `__tests__/unit/stats.test.ts` (13 tests) covering the shared provenance-counter logic in `lib/stats.ts`: `parseStatsConfig` (array / wrapped-object / JSON-string forms, invalid-input safety), `isHybridStat` (flag + legacy `stat-1` fallback), and `getStoreStats` (empty-config public-vs-admin behavior, hybrid base + real-user overlay, base clamping, admin-tab isolation to prevent compounding, failing user-count resilience). No runtime code changed.
+
 ## [1.3.94] — Home Audit Pass 12: Stats Counter SSR, Hybrid Flag & Locale Labels
 
 ### Added
