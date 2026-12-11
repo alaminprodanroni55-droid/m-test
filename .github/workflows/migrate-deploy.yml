@@ -83,6 +83,11 @@ jobs:
             --shadow-database-url "$SHADOW_URL" \
             --script > /tmp/pending.sql
 
+          # Prisma's diff serializer appends ASC/DESC to operator-class index
+          # columns (e.g. "gin_trgm_ops ASC"), which Postgres rejects for GIN
+          # access methods. Strip the redundant sort hints on GIN indexes.
+          sed -i -E '/[Uu][Ss][Ii][Nn][Gg][[:space:]]+gin/I s/[[:space:]]+ASC([[:space:]]*[,)])/\1/g' /tmp/pending.sql
+
           echo "----- DIFF (SQL to bring the live database up to the migration state) -----"
           cat /tmp/pending.sql
           echo "---------------------------------------------------------------------------"
