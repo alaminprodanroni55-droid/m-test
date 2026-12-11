@@ -40,27 +40,23 @@ export function PressLogosSection({
   const { dir, t } = useTranslation();
   const isRTL = dir === "rtl";
 
-  // Initialize press logos from props, localStorage cache, or fallback.
+  // Initialize press logos from props (the server always provides an array —
+  // demo logos on outage, an empty array when the admin intentionally emptied
+  // the list), then localStorage cache, then demo fallback.
   const [logos, setLogos] = useState<PressLogoItem[]>(() => {
-    if (initialLogos && initialLogos.length > 0) return initialLogos;
+    if (Array.isArray(initialLogos)) return initialLogos;
     if (typeof window !== "undefined") {
       const cached = localStorage.getItem("maison_cached_press_logos");
       if (cached) {
         try {
           const parsed = JSON.parse(cached);
-          if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+          if (Array.isArray(parsed)) return parsed;
         } catch (e) {
           console.warn("[PressLogosSection] Error parsing cached press logos:", e);
         }
       }
     }
     return DEMO_PRESS_LOGOS as PressLogoItem[];
-  });
-
-  const [isLoading, setIsLoading] = useState<boolean>(() => {
-    if (initialLogos && initialLogos.length > 0) return false;
-    if (typeof window !== "undefined" && localStorage.getItem("maison_cached_press_logos")) return false;
-    return true;
   });
 
   const [isPaused, setIsPaused] = useState<boolean>(false);
@@ -88,25 +84,26 @@ export function PressLogosSection({
     }
   }, []);
 
-  // Sync with server-provided initial data and cache it.
+  // Sync with server-provided initial data and cache it (an intentionally
+  // emptied list is respected — empty stays empty).
   useEffect(() => {
-    if (initialLogos && initialLogos.length > 0) {
+    if (Array.isArray(initialLogos)) {
       setLogos(initialLogos);
       if (typeof window !== "undefined") {
         localStorage.setItem("maison_cached_press_logos", JSON.stringify(initialLogos));
       }
-      setIsLoading(false);
     }
   }, [initialLogos]);
 
-  // Background fetch to keep press logos data fresh.
+  // Background fetch to keep press logos data fresh (empty arrays are
+  // honored as-is — an emptied list never resurrects stale or demo logos).
   useEffect(() => {
     const fetchPressLogos = async () => {
       try {
         const res = await fetch("/api/press-logos");
         if (res.ok) {
           const data = await res.json();
-          if (Array.isArray(data) && data.length > 0) {
+          if (Array.isArray(data)) {
             setLogos(data);
             if (typeof window !== "undefined") {
               localStorage.setItem("maison_cached_press_logos", JSON.stringify(data));
@@ -115,8 +112,6 @@ export function PressLogosSection({
         }
       } catch (err) {
         console.error("Press logos fetch error:", err);
-      } finally {
-        setIsLoading(false);
       }
     };
 
@@ -128,22 +123,7 @@ export function PressLogosSection({
     setBrokenImages((prev) => ({ ...prev, [id]: true }));
   };
 
-  if (isLoading && logos.length === 0) {
-    return (
-      <section className="border-t border-[var(--border)]/40 bg-[var(--card-bg)]/20 py-10 w-full animate-pulse select-none font-sans">
-        <div className={`max-w-7xl xl:max-w-[1440px] 2xl:max-w-[1520px] mx-auto px-4 md:px-8 xl:px-12 2xl:px-16 text-center`}>
-          <div className="h-3 w-40 bg-[var(--border)]/50 rounded-full mx-auto mb-6" />
-          <div className="flex justify-center items-center gap-10 opacity-30">
-            <div className="h-8 w-28 bg-[var(--border)] rounded-xl" />
-            <div className="h-8 w-28 bg-[var(--border)] rounded-xl" />
-            <div className="h-8 w-28 bg-[var(--border)] rounded-xl" />
-            <div className="h-8 w-28 bg-[var(--border)] rounded-xl" />
-          </div>
-        </div>
-      </section>
-    );
-  }
-
+  // An intentionally emptied press list renders nothing — honest, not stale.
   if (logos.length === 0) return null;
 
   // Renders a single press logo: either an image or a text fallback.
@@ -179,7 +159,7 @@ export function PressLogosSection({
           tabIndex={isClone ? -1 : 0}
           aria-hidden={isClone ? "true" : undefined}
           className="group flex items-center shrink-0 px-5 sm:px-8 cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-[var(--gold)] rounded-lg py-1"
-          title={`Read feature on ${item.name}`}
+          title={t("press.readFeature", "Read feature on {name}").replace("{name}", item.name)}
         >
           {content}
         </a>
@@ -238,8 +218,8 @@ export function PressLogosSection({
                 setIsPaused((prev) => !prev);
               }}
               className="text-[var(--muted)] hover:text-[var(--gold)] p-1 rounded-full border border-transparent hover:border-[var(--border)] transition-all cursor-pointer ml-1 active:scale-95"
-              aria-label={isPaused ? "Resume press partners animation" : "Pause press partners animation"}
-              title={isPaused ? "Play" : "Pause"}
+              aria-label={isPaused ? t("press.resumeAria", "Resume press partners animation") : t("press.pauseAria", "Pause press partners animation")}
+              title={isPaused ? t("press.resumeTitle", "Play") : t("press.pauseTitle", "Pause")}
             >
               {isPaused ? <Play size={10} /> : <Pause size={10} />}
             </button>
@@ -248,13 +228,9 @@ export function PressLogosSection({
 
         {/* Hybrid mode: triple-track marquee or static grid */}
         {isMarqueeActive ? (
-          <div
-            className="relative w-full overflow-hidden"
-            onMouseEnter={() => setIsPaused(true)}
-            onMouseLeave={() => setIsPaused(false)}
-            onTouchStart={() => setIsPaused(true)}
-            onTouchEnd={() => setIsPaused(false)}
-          >
+          <div className="relative w-full overflow-hidden">
+            {/* Hover-pause is handled purely in CSS (`.animate-press-marquee:hover`),
+                so the explicit pause button keeps working across mouse enter/leave. */}
             {/* Faded glass masks on both sides for a smooth edge effect */}
             <div className="absolute left-0 top-0 bottom-0 w-12 sm:w-24 bg-gradient-to-r from-[var(--bg)] via-[var(--bg)]/80 to-transparent z-10 pointer-events-none" />
             <div className="absolute right-0 top-0 bottom-0 w-12 sm:w-24 bg-gradient-to-l from-[var(--bg)] via-[var(--bg)]/80 to-transparent z-10 pointer-events-none" />
