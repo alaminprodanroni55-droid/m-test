@@ -49,7 +49,8 @@ const generateCuratorResponse = (
   brandName: string = "Atelier",
   t: (path: string, fallback?: string) => string,
   activeVariant?: Variant | null,
-  freeShippingThreshold: number = 150
+  freeShippingThreshold: number = 150,
+  promoCode: string = "WELCOME10"
 ): { text: string; recommendations?: RecommendedProductItem[] } => {
   const q = query.toLowerCase();
 
@@ -125,7 +126,8 @@ const generateCuratorResponse = (
   // Coupons and discounts
   if (q.includes("coupon") || q.includes("discount") || q.includes("offer") || q.includes("promo") || q.includes("কুপন") || q.includes("ডিসকাউন্ট") || q.includes("অফার") || q.includes("ছাড়") || q.includes("كوبون") || q.includes("خصم")) {
     return {
-      text: t("ai.resp.coupon", "You can claim 10% off your initial order by subscribing to our VIP Circle newsletter at the bottom of the page, or use code WELCOME10 at checkout summary!")
+      text: t("ai.resp.coupon", "You can claim 10% off your initial order by subscribing to our VIP Circle newsletter at the bottom of the page, or use code {code} at checkout summary!")
+        .replace("{code}", promoCode)
     };
   }
 
@@ -209,6 +211,7 @@ export function AtelierAICurator({ product, allProducts, showStickyBar, activeVa
 
   const currency = storeSettings?.currencySymbol || "$";
   const brandName = storeSettings?.storeName || "Atelier";
+  const activePromoCode = storeSettings?.newsletterCouponCode || "WELCOME10";
 
   // Free-shipping threshold from the admin-configured cart progress tiers,
   // mirroring the cart ProgressBar so the Curator never quotes a stale amount.
@@ -298,7 +301,7 @@ export function AtelierAICurator({ product, allProducts, showStickyBar, activeVa
 
     // Natural conversation delay simulation
     setTimeout(() => {
-      const response = generateCuratorResponse(textToSend, product, allProducts, currency, brandName, t, activeVariant, freeShippingThreshold);
+      const response = generateCuratorResponse(textToSend, product, allProducts, currency, brandName, t, activeVariant, freeShippingThreshold, activePromoCode);
       const curatorMessage: Message = {
         id: `msg-curator-${Date.now()}`,
         sender: "curator",

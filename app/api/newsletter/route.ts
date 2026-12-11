@@ -44,10 +44,23 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Create the new subscriber record.
-    const newSubscriber = await prisma.newsletterSubscriber.create({
-      data: { email: cleanEmail },
-    });
+    // Create the new subscriber record. A double-submit race can bypass the
+    // findUnique pre-check above; the unique constraint then surfaces as P2002,
+    // which must return the same friendly 409 instead of a generic error.
+    let newSubscriber;
+    try {
+      newSubscriber = await prisma.newsletterSubscriber.create({
+        data: { email: cleanEmail },
+      });
+    } catch (createError) {
+      if ((createError as { code?: string })?.code === "P2002") {
+        return NextResponse.json(
+          { error: "You are already a member of our VIP Circle." },
+          { status: 409 }
+        );
+      }
+      throw createError;
+    }
 
     // Retrieve the store setting to get the configured coupon code.
     const storeSetting = await prisma.storeSetting.findUnique({
