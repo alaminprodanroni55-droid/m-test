@@ -3,6 +3,16 @@
 All notable changes to MAISON are documented here. Per-version feature details
 also live in [`README.md`](./README.md#-version-history--changelog).
 
+## [1.3.96] — Home Audit Pass 13: Instagram UGC Gallery Fixes
+
+### Fixed
+- No fabricated UGC content: the `/api/ugc` endpoint no longer auto-seeds `DEMO_UGC_POSTS` into the database when empty and no longer serves demo posts publicly on database failure — an unconfigured gallery returns an empty list and the section renders nothing. The admin UGC tab stays form-driven (upload → publish) as the starter workflow.
+- Removed the client-side `DEMO_UGC_POSTS` fallback and the stale `maison_cached_ugc` localStorage cache — the gallery renders only server-provided or live API posts.
+- Server-rendered gallery: the homepage fetches configured posts server-side and passes them as `initialUgcPosts`, so the section appears in the initial HTML (SEO, no late pop-in). The client fetch stays as a live refresh; the `ssr: false` restriction on the UGC dynamic import was removed.
+- Keyboard accessibility: gallery tiles are now keyboard-operable (`role="button"`, Enter/Space, focus ring, `aria-haspopup="dialog"`), and the shoppable modal uses the shared `useModalKeyboard` hook (Escape + Tab focus trap) with `role="dialog"` / `aria-modal`.
+- "View Original Post" is translated via the new `home.ugc.viewOriginalPost` key in all locales.
+- Removed the dead `import "next/link"` side-effect import and the unnecessary `priority` preload on the modal image.
+
 ## [1.3.95] — Stats Logic Unit Tests
 
 ### Added
