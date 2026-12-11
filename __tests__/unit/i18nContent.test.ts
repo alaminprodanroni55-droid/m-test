@@ -318,7 +318,7 @@ describe("language gate and field whitelist", () => {
   });
 
   it("keeps whitelisted fields aligned with the resolver output", () => {
-    expect(Object.keys(TRANSLATABLE_FIELDS)).toEqual(["heroSlide", "blogPost", "product", "lookbook", "faq", "footerConfig", "headerNav", "trustBadges", "videoBanner", "aboutPage", "faqPage", "contactPage", "privacyPage", "termsPage", "storeSetting"]);
+    expect(Object.keys(TRANSLATABLE_FIELDS)).toEqual(["heroSlide", "blogPost", "product", "lookbook", "faq", "footerConfig", "headerNav", "trustBadges", "videoBanner", "aboutPage", "faqPage", "contactPage", "privacyPage", "termsPage", "refundPage", "storeSetting"]);
     expect(TRANSLATABLE_FIELDS.blogPost).toEqual(["title", "excerpt", "content"]);
     expect(TRANSLATABLE_FIELDS.product).toEqual([
       "title",
@@ -370,6 +370,7 @@ describe("language gate and field whitelist", () => {
     expect(STORE_SETTING_TRANSLATION_MODELS.has("contactPage")).toBe(true);
     expect(STORE_SETTING_TRANSLATION_MODELS.has("privacyPage")).toBe(true);
     expect(STORE_SETTING_TRANSLATION_MODELS.has("termsPage")).toBe(true);
+    expect(STORE_SETTING_TRANSLATION_MODELS.has("refundPage")).toBe(true);
     expect(STORE_SETTING_TRANSLATION_MODELS.has("product")).toBe(false);
     expect(sanitizeTranslationValues("aboutPage", { aboutRootsTitle: " গল্প " })).toEqual({ aboutRootsTitle: "গল্প" });
     expect(sanitizeTranslationValues("faqPage", { faqKicker: "  প্রশ্ন  ", rogue: "nope" })).toEqual({ faqKicker: "প্রশ্ন" });

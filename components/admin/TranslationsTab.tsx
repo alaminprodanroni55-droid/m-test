@@ -25,6 +25,7 @@ import { parseFaqPageConfig } from "@/lib/faq-page";
 import { parseContactPageConfig } from "@/lib/contact-page";
 import { parsePrivacyPageConfig } from "@/lib/privacy-page";
 import { parseTermsPageConfig } from "@/lib/terms-page";
+import { parseRefundPageConfig } from "@/lib/refund-page";
 import type {
   HeroSlideRow,
   BlogRow,
@@ -87,6 +88,19 @@ const privacyEnDefault = (key: string, fallback: string): string => {
 
 // Same pattern for the Terms page header and display copy (legal dictionary).
 const termsEnDefault = (key: string, fallback: string): string => {
+  let node: unknown = (en as { legal?: unknown }).legal;
+  for (const part of key.split(".")) {
+    if (typeof node !== "object" || node === null) {
+      node = undefined;
+      break;
+    }
+    node = (node as Record<string, unknown>)[part];
+  }
+  return typeof node === "string" && node.trim() ? node : fallback;
+};
+
+// Same pattern for the Refund page header and display copy (legal dictionary).
+const refundEnDefault = (key: string, fallback: string): string => {
   let node: unknown = (en as { legal?: unknown }).legal;
   for (const part of key.split(".")) {
     if (typeof node !== "object" || node === null) {
@@ -321,6 +335,31 @@ const TranslationsTab: FC = () => {
     }));
   }, [activeModel, selectedItem]);
 
+  // Effective Refund page English base: the admin-configured Page Manager
+  // copy when set, otherwise the designed English defaults, so translators
+  // always see the exact text they are overriding.
+  const baseRefundValues = useMemo<Record<string, string>>(() => {
+    if (activeModel !== "refundPage") return {} as Record<string, string>;
+    const cfg = parseRefundPageConfig((selectedItem as StoreSettingRow | undefined)?.refundPageConfig);
+    return {
+      refundKicker: cfg.kicker || refundEnDefault("refund.kicker", "Concierge Care"),
+      refundTitle: cfg.title || refundEnDefault("refund.title", "Refund & Return Policy"),
+    };
+  }, [activeModel, selectedItem]);
+
+  // Effective Refund sections base: the Page Manager sections when configured,
+  // otherwise the four designed default policy sections. Translated titles
+  // and bodies merge onto this list by index on the storefront.
+  const baseRefundSections = useMemo<Array<PrivacySectionBase> | null>(() => {
+    if (activeModel !== "refundPage") return null;
+    const cfg = parseRefundPageConfig((selectedItem as StoreSettingRow | undefined)?.refundPageConfig);
+    if (cfg.sections && cfg.sections.length > 0) return cfg.sections;
+    return [1, 2, 3, 4].map((n) => ({
+      title: refundEnDefault(`refund.s${n}Title`, `Section ${n}`),
+      body: refundEnDefault(`refund.s${n}Body`, ""),
+    }));
+  }, [activeModel, selectedItem]);
+
   const baseValues = useMemo(() => {
     if (!selectedItem) return {} as Record<string, string>;
     const record = selectedItem as unknown as Record<string, unknown>;
@@ -366,8 +405,11 @@ const TranslationsTab: FC = () => {
     if (activeModel === "termsPage") {
       Object.assign(values, baseTermsValues);
     }
+    if (activeModel === "refundPage") {
+      Object.assign(values, baseRefundValues);
+    }
     return values;
-  }, [selectedItem, activeModel, entity.fields, baseAboutValues, baseFaqValues, baseContactValues, basePrivacyValues, baseTermsValues]);
+  }, [selectedItem, activeModel, entity.fields, baseAboutValues, baseFaqValues, baseContactValues, basePrivacyValues, baseTermsValues, baseRefundValues]);
 
 
   // Effective About pillars base: the Page Manager pillars when configured,
@@ -615,6 +657,21 @@ const TranslationsTab: FC = () => {
                       </span>
                       <StoreTrustBadgesTranslationEditor
                         baseBadges={baseStoreBadges}
+                        value={currentDraft[lang]?.[field] || ""}
+                        dir={isRTL ? "rtl" : "ltr"}
+                        onChange={(next) => updateDraft(lang, field, next)}
+                      />
+                    </label>
+                  );
+                }
+                if (activeModel === "refundPage" && field === "refundSectionsConfig" && baseRefundSections && baseRefundSections.length > 0) {
+                  return (
+                    <label key={field} className="block mb-3 last:mb-0">
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--muted)] block mb-1">
+                        Refund Page — Policy Sections
+                      </span>
+                      <PrivacySectionsTranslationEditor
+                        baseSections={baseRefundSections}
                         value={currentDraft[lang]?.[field] || ""}
                         dir={isRTL ? "rtl" : "ltr"}
                         onChange={(next) => updateDraft(lang, field, next)}
