@@ -30,17 +30,17 @@ import { DEFAULT_HOMEPAGE_SECTIONS } from "@/lib/constants";
 // Below-the-fold components are loaded lazily to reduce initial bundle size.
 const CraftsmanshipVideoBanner = dynamic(
   () => import("@/components/CraftsmanshipVideoBanner").then((m) => m.CraftsmanshipVideoBanner),
-  { ssr: false, loading: () => <div className="h-96 bg-[var(--bg)] animate-pulse" /> }
+  { loading: () => <div className="h-96 bg-[var(--bg)] animate-pulse" /> }
 );
 
 const Lookbook = dynamic(
   () => import("@/components/Lookbook").then((m) => m.Lookbook),
-  { ssr: false, loading: () => <div className="h-96 bg-[var(--bg)] animate-pulse" /> }
+  { loading: () => <div className="h-96 bg-[var(--bg)] animate-pulse" /> }
 );
 
 const NewCollectionSection = dynamic(
   () => import("@/components/NewCollectionSection").then((m) => m.NewCollectionSection),
-  { ssr: false, loading: () => <div className="h-96 bg-[var(--bg)] animate-pulse" /> }
+  { loading: () => <div className="h-96 bg-[var(--bg)] animate-pulse" /> }
 );
 
 const InstagramUGCGallery = dynamic(

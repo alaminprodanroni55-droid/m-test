@@ -3,6 +3,11 @@
 All notable changes to MAISON are documented here. Per-version feature details
 also live in [`README.md`](./README.md#-version-history--changelog).
 
+## [1.4.1] — SSR Parity for Craftsmanship Video, Lookbook & New Collection
+
+### Fixed
+- Removed the `ssr: false` restriction from the CraftsmanshipVideoBanner, Lookbook, and NewCollectionSection dynamic imports — all three now render in the server HTML like the rest of the homepage (SEO, no late pop-in), matching the SSR policy applied to Stats, UGC Gallery, and Testimonials. All three were verified SSR-safe first (portals gated behind `isClient`, browser APIs confined to effects, data supplied via server props).
+
 ## [1.4.0] — Home Audit Pass 15: Client Testimonials & Stories Fixes
 
 ### Fixed
