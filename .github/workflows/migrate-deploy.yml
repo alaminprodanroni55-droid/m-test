@@ -4,6 +4,13 @@ name: Prisma Migrate Deploy
 # Runs ONLY when triggered by hand from the Actions tab ("Run workflow"),
 # and only from the main branch. Requires the repository secrets
 # DATABASE_URL and DIRECT_URL (Supabase connection strings).
+#
+# Smart baseline: if the live database already has tables but no
+# _prisma_migrations history (typical for databases created via db push or
+# schema.sql), the workflow computes the diff between the live schema and
+# the Prisma migrations, aborts if the diff contains anything destructive,
+# otherwise applies the additive diff and baselines the migration history.
+# Afterwards `prisma migrate deploy` works normally for all future runs.
 
 on:
   workflow_dispatch:
@@ -19,6 +26,21 @@ jobs:
     env:
       DATABASE_URL: ${{ secrets.DATABASE_URL }}
       DIRECT_URL: ${{ secrets.DIRECT_URL }}
+      SHADOW_URL: postgresql://postgres:postgres@localhost:5432/maison_shadow?schema=public
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: maison_shadow
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
     steps:
       - uses: actions/checkout@v5
 
@@ -38,5 +60,55 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Apply pending migrations to the live database
-        run: npx prisma migrate deploy
+      - name: Deploy migrations (smart baseline on first run)
+        run: |
+          set -euo pipefail
+
+          HAS_HISTORY=$(psql "$DIRECT_URL" -tAc "SELECT EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = '_prisma_migrations');")
+          echo "Migration history present: $HAS_HISTORY"
+
+          if [ "$HAS_HISTORY" = "t" ]; then
+            echo "Normal path: applying pending migrations."
+            npx prisma migrate deploy
+            npx prisma migrate status
+            exit 0
+          fi
+
+          echo "No migration history found (database was created outside Prisma migrations)."
+          echo "Computing diff between the live schema and prisma/migrations..."
+
+          npx prisma migrate diff \
+            --from-url "$DIRECT_URL" \
+            --to-migrations prisma/migrations \
+            --shadow-database-url "$SHADOW_URL" \
+            --script > /tmp/pending.sql
+
+          echo "----- DIFF (SQL to bring the live database up to the migration state) -----"
+          cat /tmp/pending.sql
+          echo "---------------------------------------------------------------------------"
+          cat /tmp/pending.sql >> "$GITHUB_STEP_SUMMARY"
+
+          if grep -qE '(DROP[[:space:]]+(TABLE|COLUMN|TYPE|INDEX|CONSTRAINT)|DELETE[[:space:]]+FROM|TRUNCATE)' /tmp/pending.sql; then
+            echo "::error::The diff contains destructive operations (DROP/DELETE/TRUNCATE)."
+            echo "Review the SQL printed above and baseline manually — refusing to auto-apply."
+            exit 1
+          fi
+
+          if [ -s /tmp/pending.sql ]; then
+            echo "Diff is additive-only. Applying it to the live database..."
+            npx prisma db execute --url "$DIRECT_URL" --file /tmp/pending.sql
+            echo "Diff applied."
+          else
+            echo "Diff is empty — the live schema already matches prisma/migrations."
+          fi
+
+          echo "Baselining migration history (marking all migrations as applied)..."
+          for dir in prisma/migrations/*/; do
+            name=$(basename "$dir")
+            echo "  resolve --applied $name"
+            npx prisma migrate resolve --applied "$name"
+          done
+
+          echo "Verifying with prisma migrate status:"
+          npx prisma migrate status
+          echo "Baseline complete. Future runs will use the normal deploy path."
