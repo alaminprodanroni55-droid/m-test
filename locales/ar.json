@@ -840,6 +840,7 @@
       "ariaPrevious": "القصة السابقة",
       "ariaNext": "القصة التالية",
       "ariaTrack": "مسار شريط الآراء",
+      "ratingAria": "تقييم {rating} من 5",
       "verifiedPatron": "عميل موثق",
       "watchVideoStory": "شاهد القصة بالفيديو",
       "viewFullPhoto": "انقر لعرض الصورة كاملة",

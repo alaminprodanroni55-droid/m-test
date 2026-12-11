@@ -16,6 +16,7 @@ import { DEMO_HERO_SLIDES, DEMO_PRESS_LOGOS, DEMO_LOOKBOOK } from "@/lib/demoDat
 import type { LookbookItem } from "@/components/Lookbook";
 import type { AdminHeroSlide, AdminHomeSection, AdminStatItem } from "@/types/admin";
 import type { UGCItem } from "@/components/InstagramUGCGallery";
+import type { TestimonialItem } from "@/components/TestimonialsSection";
 import type { Product, StoreSettings } from "@/types/ecommerce";
 import type { PressLogoItem } from "@/components/PressLogosSection";
 
@@ -47,10 +48,11 @@ export default async function HomePage() {
   let dbLooks: LookbookItem[] = DEMO_LOOKBOOK as unknown as LookbookItem[];
   let stats: AdminStatItem[] = [];
   let ugcPosts: UGCItem[] = [];
+  let testimonials: TestimonialItem[] = [];
 
   try {
     // Execute all asynchronous data queries concurrently for optimal Time-To-First-Byte (TTFB).
-    const [fetchedProducts, setting, slides, press, lookbooks, fetchedStats, fetchedUgc] = await Promise.all([
+    const [fetchedProducts, setting, slides, press, lookbooks, fetchedStats, fetchedUgc, fetchedTestimonials] = await Promise.all([
       getCachedProducts(),
       getCachedStoreSettings(),
       prisma.heroSlide.findMany({ orderBy: { order: "asc" } }),
@@ -58,6 +60,7 @@ export default async function HomePage() {
       getCachedLookbooks(),
       getStoreStats(false),
       prisma.ugcPost.findMany({ orderBy: { date: "desc" } }),
+      prisma.testimonial.findMany({ orderBy: { date: "desc" } }),
     ]);
 
     if (fetchedProducts && fetchedProducts.length > 0) {
@@ -82,6 +85,11 @@ export default async function HomePage() {
     // unreachable database leaves the list empty and the section hidden.
     if (fetchedUgc && fetchedUgc.length > 0) {
       ugcPosts = fetchedUgc as unknown as UGCItem[];
+    }
+    // Testimonials are only ever real admin-configured reviews — an empty or
+    // unreachable database leaves the list empty and the section hidden.
+    if (fetchedTestimonials && fetchedTestimonials.length > 0) {
+      testimonials = fetchedTestimonials as unknown as TestimonialItem[];
     }
   } catch (_error) {
     // Log a non-blocking diagnostic message in the console without crashing the client interface.
@@ -118,6 +126,7 @@ export default async function HomePage() {
       initialLooks={dbLooks}
       initialStats={stats}
       initialUgcPosts={ugcPosts}
+      initialTestimonials={testimonials}
     />
   );
 }

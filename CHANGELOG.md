@@ -3,6 +3,15 @@
 All notable changes to MAISON are documented here. Per-version feature details
 also live in [`README.md`](./README.md#-version-history--changelog).
 
+## [1.4.0] — Home Audit Pass 15: Client Testimonials & Stories Fixes
+
+### Fixed
+- No fabricated reviews: `/api/testimonials` no longer auto-seeds `DEMO_TESTIMONIALS` into the database when empty and no longer serves demo reviews publicly on database failure — an unconfigured section returns an empty list and renders nothing. Fake 5.0★ "Verified Patron" reviews are never invented for the public storefront.
+- Removed the client-side `DEMO_TESTIMONIALS` fallback and the stale `maison_cached_testimonials` localStorage cache (read + write) plus the fetch-failure console noise.
+- Server-rendered testimonials: the homepage fetches configured stories server-side and passes them as `initialTestimonials` (SEO, no late pop-in); the `ssr: false` restriction on the testimonials dynamic import was removed. The client fetch stays as a live refresh.
+- Lightbox accessibility: the media lightbox now uses the shared `useModalKeyboard` hook (Escape + Tab focus trap) with `role="dialog"` / `aria-modal="true"`; the close button moved inside the dialog container.
+- Star ratings expose their value to screen readers via a `role="img"` label using the new `home.testimonials.ratingAria` key ("Rated {rating} out of 5", en/bn/ar).
+
 ## [1.3.99] — Invalid backdrop-blur-xs Class Fixes
 
 ### Fixed
