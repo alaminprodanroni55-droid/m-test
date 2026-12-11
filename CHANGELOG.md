@@ -3,6 +3,13 @@
 All notable changes to MAISON are documented here. Per-version feature details
 also live in [`README.md`](./README.md#-version-history--changelog).
 
+## [1.3.87] — Home Audit Pass 5: Deal of the Day Fixes
+
+### Fixed
+- The section no longer fabricates a deal: without an explicitly flagged `isDealOfTheDay` product it renders nothing instead of promoting `products[1]`/`products[0]` with a fake "Deal of the Day" badge and countdown.
+- Removed the hardcoded L (+10) / XL (+20) price surcharge from `activePrice` and `activeOldPrice` — catalog data is the single source of price, matching the cart-drawer decision and `getDynamicPrice`'s documented contract.
+- Variant color swatches and size selector buttons expose their selected state via `aria-pressed`.
+
 ## [1.3.86] — Home Audit Pass 4: Flash Sale Fixes
 
 ### Fixed

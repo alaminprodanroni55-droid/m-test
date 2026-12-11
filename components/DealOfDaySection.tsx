@@ -173,15 +173,11 @@ export function DealOfDaySection({
     }
   }, []);
 
-  // Select the deal product: look for the first product with isDealOfTheDay flag,
-  // otherwise fall back to the second product or the first available.
+  // Select the deal product: only an explicitly flagged product qualifies.
+  // Without a flag the section renders nothing instead of promoting an
+  // arbitrary catalog item into a fabricated "Deal of the Day".
   const dealProduct = useMemo(() => {
-    return (
-      products.find((p) => p.isDealOfTheDay === true) ||
-      products[1] ||
-      products[0] ||
-      null
-    );
+    return products.find((p) => p.isDealOfTheDay === true) || null;
   }, [products]);
 
   // Localized deal title (per-language DB override with English fallback).
@@ -252,15 +248,13 @@ export function DealOfDaySection({
   }, [safeSkus, currentVariant.color, selectedSize]);
 
   // Calculate the active price from SKU, variant, or dynamic function.
+  // Catalog data is the single source of price — no hardcoded size premiums.
   const activePrice = useMemo(() => {
     if (activeSKU && typeof activeSKU.price === "number") {
       return Number(activeSKU.price);
     }
     if (currentVariant.price !== undefined && currentVariant.price !== null && currentVariant.price !== "") {
-      let p = Number(currentVariant.price);
-      if (selectedSize === "L") p += 10;
-      else if (selectedSize === "XL") p += 20;
-      return p;
+      return Number(currentVariant.price);
     }
     return dealProduct ? getDynamicPrice(dealProduct, selectedVariantIndex, selectedSize) : 0;
   }, [activeSKU, currentVariant.price, dealProduct, selectedVariantIndex, selectedSize]);
@@ -270,19 +264,11 @@ export function DealOfDaySection({
     if (activeSKU && typeof activeSKU.oldPrice === "number") {
       return Number(activeSKU.oldPrice);
     }
-    let baseOld =
-      currentVariant.oldPrice !== undefined && currentVariant.oldPrice !== null
-        ? Number(currentVariant.oldPrice)
-        : dealProduct?.oldPrice
-        ? Number(dealProduct.oldPrice)
-        : null;
-
-    if (baseOld) {
-      if (selectedSize === "L") baseOld += 10;
-      else if (selectedSize === "XL") baseOld += 20;
+    if (currentVariant.oldPrice !== undefined && currentVariant.oldPrice !== null) {
+      return Number(currentVariant.oldPrice);
     }
-    return baseOld;
-  }, [activeSKU, currentVariant.oldPrice, dealProduct?.oldPrice, selectedSize]);
+    return dealProduct?.oldPrice ? Number(dealProduct.oldPrice) : null;
+  }, [activeSKU, currentVariant.oldPrice, dealProduct?.oldPrice]);
 
   // Calculate available stock for the selected configuration.
   const currentStock = useMemo(() => {
@@ -490,6 +476,7 @@ export function DealOfDaySection({
                     triggerHaptic();
                     setSelectedVariantIndex(i);
                   }}
+                  aria-pressed={i === selectedVariantIndex}
                   className={`relative w-10 h-12 rounded-xl overflow-hidden border-2 transition-all cursor-pointer p-0.5 ${
                     i === selectedVariantIndex
                       ? "border-[var(--gold)] scale-110 shadow-md ring-2 ring-[var(--gold)]/30"
@@ -525,6 +512,7 @@ export function DealOfDaySection({
                     triggerHaptic();
                     setSelectedSize(sz);
                   }}
+                  aria-pressed={selectedSize === sz}
                   className={`min-w-10 px-3 py-1.5 rounded-xl border text-[9.5px] font-bold uppercase transition-all cursor-pointer ${
                     selectedSize === sz
                       ? "border-[var(--gold)] bg-[var(--gold)] text-black font-black shadow-md scale-105"
