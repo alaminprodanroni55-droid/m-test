@@ -42,12 +42,20 @@ export interface LookbookRow {
 
 export interface StoreSettingRow {
   id: string;
+  storeName?: string | null;
   footerBrandDesc?: string | null;
   footerCopyrightText?: string | null;
   footerNavConfig?: unknown;
   headerNavConfig?: unknown;
   trustBadgesConfig?: unknown;
+  aboutPageConfig?: unknown;
   translations?: LocalizedTranslations | string | null;
+}
+
+export interface AboutPillarBase {
+  icon?: string;
+  title?: string;
+  body?: string;
 }
 
 export interface FooterNavBaseLink {
