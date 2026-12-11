@@ -17,6 +17,7 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import type { FC } from "react";
 import { Languages, RefreshCw } from "lucide-react";
 import type { TranslatableModel } from "@/lib/i18n-content";
+import { STORE_SETTING_TRANSLATION_MODELS } from "@/lib/i18n-content";
 import { parseRichBlocks, toRichBlocks, toCustomTabs } from "@/lib/richBlockTranslations";
 import en from "@/locales/en.json";
 import { parseAboutPageConfig } from "@/lib/about-page";
@@ -56,6 +57,8 @@ const aboutEnDefault = (key: string, fallback: string): string => {
   return typeof value === "string" && value.trim() ? value : fallback;
 };
 
+const isStoreSettingsModel = (m: TranslatableModel): boolean => STORE_SETTING_TRANSLATION_MODELS.has(m);
+
 const TranslationsTab: FC = () => {
   const [activeModel, setActiveModel] = useState<TranslatableModel>("heroSlide");
   const [heroSlides, setHeroSlides] = useState<HeroSlideRow[]>([]);
@@ -85,7 +88,7 @@ const TranslationsTab: FC = () => {
           ? "/api/lookbook"
           : model === "faq"
           ? "/api/faq"
-          : model === "storeSetting"
+          : isStoreSettingsModel(model)
           ? "/api/admin/settings"
           : "/api/products";
       const res = await fetch(endpoint);
@@ -95,7 +98,7 @@ const TranslationsTab: FC = () => {
       else if (model === "blogPost") setBlogPosts(list);
       else if (model === "lookbook") setLookbookItems(list as LookbookRow[]);
       else if (model === "faq") setFaqItems(list as FaqRow[]);
-      else if (model === "storeSetting") setFooterSettings(list as StoreSettingRow[]);
+      else if (isStoreSettingsModel(model)) setFooterSettings(list as StoreSettingRow[]);
       else setProducts(list);
     } catch (err) {
       console.error("Translations list fetch error:", err);
@@ -114,8 +117,8 @@ const TranslationsTab: FC = () => {
     if (activeModel === "blogPost") return blogPosts.map((p) => ({ id: p.id, label: p.title }));
     if (activeModel === "lookbook") return lookbookItems.map((l) => ({ id: l.id, label: l.title }));
     if (activeModel === "faq") return faqItems.map((f) => ({ id: f.id, label: f.question }));
-    if (activeModel === "storeSetting")
-      return footerSettings.map((s) => ({ id: s.id, label: "Store Sections" }));
+    if (isStoreSettingsModel(activeModel))
+      return footerSettings.map((s) => ({ id: s.id, label: MODEL_ENTITIES.find((e) => e.model === activeModel)?.label || "Store Settings" }));
     return products.map((p) => ({ id: String(p.id), label: p.title }));
   }, [activeModel, heroSlides, blogPosts, lookbookItems, faqItems, products, footerSettings]);
 
@@ -124,7 +127,7 @@ const TranslationsTab: FC = () => {
     if (activeModel === "blogPost") return blogPosts.find((p) => p.id === selectedId);
     if (activeModel === "lookbook") return lookbookItems.find((l) => l.id === selectedId);
     if (activeModel === "faq") return faqItems.find((f) => f.id === selectedId);
-    if (activeModel === "storeSetting") return footerSettings.find((s) => s.id === selectedId);
+    if (isStoreSettingsModel(activeModel)) return footerSettings.find((s) => s.id === selectedId);
     return products.find((p) => String(p.id) === selectedId);
   }, [activeModel, selectedId, heroSlides, blogPosts, lookbookItems, faqItems, products, footerSettings]);
 
@@ -170,7 +173,7 @@ const TranslationsTab: FC = () => {
   // copy when set, otherwise the designed English defaults, so translators
   // always see the exact text they are overriding.
   const baseAboutValues = useMemo<Record<string, string>>(() => {
-    if (activeModel !== "storeSetting") return {} as Record<string, string>;
+    if (activeModel !== "aboutPage") return {} as Record<string, string>;
     const cfg = parseAboutPageConfig((selectedItem as StoreSettingRow | undefined)?.aboutPageConfig);
     const brandName = (selectedItem as StoreSettingRow | undefined)?.storeName || "Atelier";
     return {
@@ -214,7 +217,7 @@ const TranslationsTab: FC = () => {
         values.mamQuote = mix.lookQuote || "";
       }
     }
-    if (activeModel === "storeSetting") {
+    if (activeModel === "aboutPage") {
       Object.assign(values, baseAboutValues);
     }
     return values;
@@ -225,7 +228,7 @@ const TranslationsTab: FC = () => {
   // otherwise the three designed default pillars. Translated titles and
   // bodies merge onto this list by index on the storefront.
   const baseAboutPillars = useMemo<Array<AboutPillarBase> | null>(() => {
-    if (activeModel !== "storeSetting") return null;
+    if (activeModel !== "aboutPage") return null;
     const cfg = parseAboutPageConfig((selectedItem as StoreSettingRow | undefined)?.aboutPageConfig);
     if (cfg.pillars && cfg.pillars.length > 0) return cfg.pillars;
     return [
@@ -255,7 +258,7 @@ const TranslationsTab: FC = () => {
   }, [activeModel, selectedItem]);
 
   const baseNavColumns = useMemo<Array<FooterNavBaseColumn> | null>(() => {
-    if (activeModel !== "storeSetting") return null;
+    if (activeModel !== "footerConfig") return null;
     const raw = (selectedItem as StoreSettingRow | undefined)?.footerNavConfig;
     if (!raw) return [];
     try {
@@ -268,7 +271,7 @@ const TranslationsTab: FC = () => {
   }, [activeModel, selectedItem]);
 
   const baseHeaderNav = useMemo<Array<HeaderNavBaseLink> | null>(() => {
-    if (activeModel !== "storeSetting") return null;
+    if (activeModel !== "headerNav") return null;
     const raw = (selectedItem as StoreSettingRow | undefined)?.headerNavConfig;
     if (!raw) return [];
     try {
@@ -281,7 +284,7 @@ const TranslationsTab: FC = () => {
   }, [activeModel, selectedItem]);
 
   const baseStoreBadges = useMemo<Array<TrustBadgeBase & Record<string, unknown>> | null>(() => {
-    if (activeModel !== "storeSetting") return null;
+    if (activeModel !== "trustBadges") return null;
     const raw = (selectedItem as StoreSettingRow | undefined)?.trustBadgesConfig;
     if (!raw) return [];
     try {
@@ -443,7 +446,7 @@ const TranslationsTab: FC = () => {
                     </label>
                   );
                 }
-                if (activeModel === "storeSetting" && field === "headerNavConfig" && baseHeaderNav && baseHeaderNav.length > 0) {
+                if (activeModel === "headerNav" && field === "headerNavConfig" && baseHeaderNav && baseHeaderNav.length > 0) {
                   return (
                     <label key={field} className="block mb-3 last:mb-0">
                       <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--muted)] block mb-1">
@@ -458,7 +461,7 @@ const TranslationsTab: FC = () => {
                     </label>
                   );
                 }
-                if (activeModel === "storeSetting" && field === "trustBadgesConfig" && baseStoreBadges && baseStoreBadges.length > 0) {
+                if (activeModel === "trustBadges" && field === "trustBadgesConfig" && baseStoreBadges && baseStoreBadges.length > 0) {
                   return (
                     <label key={field} className="block mb-3 last:mb-0">
                       <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--muted)] block mb-1">
@@ -473,7 +476,7 @@ const TranslationsTab: FC = () => {
                     </label>
                   );
                 }
-                if (activeModel === "storeSetting" && field === "aboutPillarsConfig" && baseAboutPillars && baseAboutPillars.length > 0) {
+                if (activeModel === "aboutPage" && field === "aboutPillarsConfig" && baseAboutPillars && baseAboutPillars.length > 0) {
                   return (
                     <label key={field} className="block mb-3 last:mb-0">
                       <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--muted)] block mb-1">
@@ -488,7 +491,7 @@ const TranslationsTab: FC = () => {
                     </label>
                   );
                 }
-                if (activeModel === "storeSetting" && field === "footerNavConfig" && baseNavColumns && baseNavColumns.length > 0) {
+                if (activeModel === "footerConfig" && field === "footerNavConfig" && baseNavColumns && baseNavColumns.length > 0) {
                   return (
                     <label key={field} className="block mb-3 last:mb-0">
                       <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--muted)] block mb-1">
@@ -546,28 +549,6 @@ const TranslationsTab: FC = () => {
                         onChange={(next) => updateDraft(lang, field, next)}
                       />
                     </label>
-                  );
-                }
-                if (activeModel === "storeSetting" && field === "aboutEstablished") {
-                  return (
-                    <React.Fragment key={field}>
-                      <span className="text-[9px] uppercase tracking-[0.2em] text-[var(--gold)] font-extrabold block pt-3 border-t border-[var(--border)]/50 mt-2 mb-2">
-                        About Page
-                      </span>
-                      <label className="block mb-3">
-                        <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--muted)] block mb-1">
-                          {FIELD_LABELS[field] || field}
-                        </span>
-                        <textarea
-                          dir={isRTL ? "rtl" : "ltr"}
-                          rows={2}
-                          value={currentDraft[lang]?.[field] || ""}
-                          placeholder={baseValues[field]}
-                          onChange={(e) => updateDraft(lang, field, e.target.value)}
-                          className="w-full bg-[var(--bg)] border border-[var(--border)] rounded-lg px-3 py-2 text-xs text-[var(--text)] focus:border-[var(--gold)] outline-none"
-                        />
-                      </label>
-                    </React.Fragment>
                   );
                 }
                 return (

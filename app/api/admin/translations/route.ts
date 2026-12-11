@@ -21,6 +21,7 @@ import type {
 import {
   CONTENT_LANGUAGES,
   TRANSLATABLE_FIELDS,
+  STORE_SETTING_TRANSLATION_MODELS,
   sanitizeTranslationValues,
 } from "@/lib/i18n-content";
 
@@ -111,11 +112,14 @@ export async function PUT(request: Request) {
           data: { translations: merged },
           select: { translations: true },
         });
-      } else if (model === "storeSetting") {
+      } else if (STORE_SETTING_TRANSLATION_MODELS.has(model)) {
         const row = await prisma.storeSetting.findUnique({ where: { id: STORE_SETTINGS_ID } });
         if (!row) return NextResponse.json({ error: "Store settings not found." }, { status: 404 });
         const merged = parseTranslations(row.translations);
-        merged[langKey] = values;
+        // Section models share one translations column: merge the submitted
+        // fields into the language entry so saving one section never wipes
+        // another section's overrides for that language.
+        merged[langKey] = { ...(merged[langKey] || {}), ...values };
         updated = await prisma.storeSetting.update({
           where: { id: STORE_SETTINGS_ID },
           data: { translations: merged },

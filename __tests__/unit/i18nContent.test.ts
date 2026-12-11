@@ -13,6 +13,7 @@ import {
   usesTranslations,
   sanitizeTranslationValues,
   TRANSLATABLE_FIELDS,
+  STORE_SETTING_TRANSLATION_MODELS,
 } from "@/lib/i18n-content";
 
 const slideWithOverrides = {
@@ -317,7 +318,7 @@ describe("language gate and field whitelist", () => {
   });
 
   it("keeps whitelisted fields aligned with the resolver output", () => {
-    expect(Object.keys(TRANSLATABLE_FIELDS)).toEqual(["heroSlide", "blogPost", "product", "lookbook", "faq", "storeSetting"]);
+    expect(Object.keys(TRANSLATABLE_FIELDS)).toEqual(["heroSlide", "blogPost", "product", "lookbook", "faq", "footerConfig", "headerNav", "trustBadges", "videoBanner", "aboutPage", "storeSetting"]);
     expect(TRANSLATABLE_FIELDS.blogPost).toEqual(["title", "excerpt", "content"]);
     expect(TRANSLATABLE_FIELDS.product).toEqual([
       "title",
@@ -357,5 +358,16 @@ describe("language gate and field whitelist", () => {
     const clean = sanitizeTranslationValues("storeSetting", { craftsmanshipTitle: " x ".repeat(3000) });
     expect(clean.craftsmanshipTitle!.length).toBeLessThanOrEqual(5000);
     expect(clean.footerBrandDesc).toBeUndefined();
+  });
+
+  it("scopes each store section model to its own fields", () => {
+    expect(STORE_SETTING_TRANSLATION_MODELS.has("footerConfig")).toBe(true);
+    expect(STORE_SETTING_TRANSLATION_MODELS.has("headerNav")).toBe(true);
+    expect(STORE_SETTING_TRANSLATION_MODELS.has("trustBadges")).toBe(true);
+    expect(STORE_SETTING_TRANSLATION_MODELS.has("videoBanner")).toBe(true);
+    expect(STORE_SETTING_TRANSLATION_MODELS.has("aboutPage")).toBe(true);
+    expect(STORE_SETTING_TRANSLATION_MODELS.has("product")).toBe(false);
+    expect(sanitizeTranslationValues("aboutPage", { aboutRootsTitle: " গল্প " })).toEqual({ aboutRootsTitle: "গল্প" });
+    expect(sanitizeTranslationValues("footerConfig", { aboutRootsTitle: " গল্প " })).toEqual({});
   });
 });
