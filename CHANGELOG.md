@@ -3,6 +3,35 @@
 All notable changes to MAISON are documented here. Per-version feature details
 also live in [`README.md`](./README.md#-version-history--changelog).
 
+## [1.3.79] — Header Audit Pass 1: MegaMenu Fixes, Honest Search, Keyboard Access
+
+### Fixed
+- **MegaMenu product thumbnails collapsed.** The middle-pane thumbnail used the
+  non-existent `h-13` Tailwind class, so the image height collapsed to zero on
+  Tailwind 3.4. Replaced with `h-12`.
+- **MegaMenu showed a fabricated category count.** "View All {category}
+  Products ({count})" and the middle-pane header displayed the length of the
+  top-10 slice instead of the real category total. Both now use the real count
+  computed from the catalog, matching the left pane.
+- **MegaMenu hardcoded English and a hardcoded $150 threshold.** The concierge
+  delivery line, "Concierge Desk ➔", "View Masterpiece Details ➔" and the
+  empty-showcase hint are now translated (`megaMenu.conciergeDelivery`,
+  `megaMenu.conciergeDesk`, `megaMenu.viewDetails`, `megaMenu.hoverToInspect`,
+  en/bn/ar). The delivery threshold now reads the admin-configured
+  `cartProgressBarConfig.tier1`, the same source the cart progress bar and the
+  Atelier AI Curator use, instead of a hardcoded 150.
+- **SearchModal fabricated popular categories.** When the catalog is
+  intentionally empty the modal no longer renders fake fallback categories
+  ("Sneakers", "Apparel", …); the card simply hides. Category chips now open
+  `/shop?category=` (a filtered category view) instead of a full-text
+  `?search=` query.
+- **Mini-cart preview is keyboard-reachable.** The desktop hover popover now
+  also opens on `focus-within`, so keyboard users tabbing to the cart button
+  see the preview.
+- **Escape closes the search modal and mobile menu from anywhere**, and both
+  now trap Tab focus inside the dialog while open, via a shared
+  `useModalKeyboard` hook.
+
 ## [1.3.78] — Wishlist Audit Pass 2: Ghost Items Filtered From the Live Catalog
 
 ### Fixed

@@ -1692,7 +1692,11 @@
     "dialogAria": "فئات المتجر وعرضه المميز",
     "closeAria": "إغلاق القائمة الكبيرة",
     "inspectTitle": "عرض المنتج",
-    "noProducts": "لا توجد منتجات مدرجة ضمن {category}."
+    "noProducts": "لا توجد منتجات مدرجة ضمن {category}.",
+    "conciergeDelivery": "توصيل كونسيرج سريع مؤمَّن مجاناً للطلبات التي تتجاوز {amount}",
+    "conciergeDesk": "مكتب الكونسيرج ➔",
+    "viewDetails": "عرض تفاصيل التحفة الفنية ➔",
+    "hoverToInspect": "مرِّر المؤشر فوق منتج لمعاينته"
   },
   "viewer": {
     "closeAria": "إغلاق عارض ثلاثي الأبعاد",

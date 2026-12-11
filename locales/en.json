@@ -1692,7 +1692,11 @@
     "dialogAria": "Shop categories and showcase",
     "closeAria": "Close Mega Menu",
     "inspectTitle": "Inspect Product",
-    "noProducts": "No products listed under {category}."
+    "noProducts": "No products listed under {category}.",
+    "conciergeDelivery": "Complimentary insured express concierge delivery over {amount}",
+    "conciergeDesk": "Concierge Desk ➔",
+    "viewDetails": "View Masterpiece Details ➔",
+    "hoverToInspect": "Hover over a product to inspect"
   },
   "viewer": {
     "closeAria": "Close 3D Viewer",

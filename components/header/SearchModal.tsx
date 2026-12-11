@@ -5,7 +5,7 @@
 
 "use client";
 
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
 import { X, Sparkles, Mic, MicOff, Clock, Trash2, ArrowRight, TrendingUp } from "lucide-react";
@@ -14,6 +14,7 @@ import { searchProductsFuzzy } from "@/lib/fuzzySearch";
 import { useCart } from "@/context/CartContext";
 import { useProducts } from "@/context/ProductsContext";
 import { useTranslation } from "@/context/LanguageContext";
+import { useModalKeyboard } from "./useModalKeyboard";
 import { useVoiceSearch } from "./useVoiceSearch";
 
 export default function SearchModal() {
@@ -21,6 +22,7 @@ export default function SearchModal() {
   const { searchOpen, setSearchOpen } = useCart();
   const { t } = useTranslation();
   const { products, storeSettings } = useProducts();
+  const modalRef = useRef<HTMLDivElement>(null);
 
   const currency = storeSettings?.currencySymbol || "$";
 
@@ -35,6 +37,15 @@ export default function SearchModal() {
     },
   });
   const { isListening, hasSpeechSupport, stopListening, handleToggleVoiceSearch } = voice;
+
+  const closeSearch = useCallback(() => {
+    stopListening();
+    setSearchOpen(false);
+    setSearchQuery("");
+    setSelectedResultIndex(-1);
+  }, [stopListening, setSearchOpen]);
+
+  useModalKeyboard(searchOpen, closeSearch, modalRef);
 
   // Load recent searches from localStorage.
   useEffect(() => {
@@ -99,7 +110,7 @@ export default function SearchModal() {
 
   const dynamicPopularCategories = useMemo<string[]>(() => {
     if (!products || products.length === 0) {
-      return ["Sneakers", "Apparel", "Timepieces", "Bespoke"];
+      return [];
     }
 
     const catCounts: Record<string, number> = {};
@@ -116,13 +127,23 @@ export default function SearchModal() {
       .map(([name]) => name)
       .slice(0, 6);
 
-    return sorted.length > 0 ? sorted : ["Sneakers", "Apparel", "Timepieces"];
+    return sorted;
   }, [products]);
+
+  // Popular categories are filtered links, not keyword searches: they open the
+  // shop page pre-filtered on the category instead of a full-text ?search=.
+  const browseCategory = (catName: string) => {
+    setSearchOpen(false);
+    router.push(`/shop?category=${encodeURIComponent(catName)}`);
+    setSearchQuery("");
+    setSelectedResultIndex(-1);
+  };
 
   if (!searchOpen) return null;
 
   return (
     <div
+          ref={modalRef}
           className="fixed inset-0 z-[100] bg-[var(--bg)]/98 dark:bg-black/95 backdrop-blur-xl flex flex-col items-center justify-start pt-16 md:pt-24 px-4 md:px-6 transition-all duration-300 animate-fadein font-sans select-none text-[var(--text)]"
           role="dialog"
           aria-modal="true"
@@ -130,12 +151,7 @@ export default function SearchModal() {
           {/* Close modal button */}
           <button
             type="button"
-            onClick={() => {
-              stopListening();
-              setSearchOpen(false);
-              setSearchQuery("");
-              setSelectedResultIndex(-1);
-            }}
+            onClick={closeSearch}
             className="absolute top-6 right-6 md:top-8 md:right-10 text-[var(--muted)] hover:text-[var(--gold)] border border-[var(--border)] hover:border-[var(--gold)] bg-[var(--card-bg)] w-10 h-10 rounded-full flex items-center justify-center cursor-pointer transition-all shadow-md active:scale-95"
             aria-label={t("header.close_search", "Close search modal")}
           >
@@ -257,6 +273,7 @@ export default function SearchModal() {
                 )}
 
                 {/* Popular Categories Card */}
+                {dynamicPopularCategories.length > 0 && (
                 <div className="p-4 bg-[var(--card-bg)] border border-[var(--border)] rounded-2xl space-y-2.5 shadow-sm">
                   <span className="text-[8.5px] uppercase tracking-widest text-[var(--gold)] font-bold block border-b border-[var(--border)]/40 pb-2 flex items-center gap-1.5">
                     <TrendingUp size={11} /> {t("header.popular_categories", "Popular Store Categories")}
@@ -267,7 +284,7 @@ export default function SearchModal() {
                       <button
                         key={catName}
                         type="button"
-                        onClick={() => executeSearch(catName)}
+                        onClick={() => browseCategory(catName)}
                         className="px-3.5 py-1.5 rounded-xl border border-[var(--gold)]/30 hover:border-[var(--gold)] bg-[var(--gold)]/10 hover:bg-[var(--gold)] hover:text-black text-[10px] uppercase font-bold text-[var(--gold)] transition-all cursor-pointer shadow-xs active:scale-95"
                       >
                         {catName}
@@ -275,6 +292,7 @@ export default function SearchModal() {
                     ))}
                   </div>
                 </div>
+                )}
               </div>
             )}
 
