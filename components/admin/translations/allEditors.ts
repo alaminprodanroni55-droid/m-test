@@ -5,6 +5,7 @@ export { TabTranslationEditor } from "./TabTranslationEditor";
 export { FooterNavTranslationEditor } from "./FooterNavTranslationEditor";
 export { HeaderNavTranslationEditor } from "./HeaderNavTranslationEditor";
 export { StoreTrustBadgesTranslationEditor } from "./StoreTrustBadgesTranslationEditor";
+export { AboutPillarsTranslationEditor } from "./AboutPillarsTranslationEditor";
 export { BadgeTranslationEditor } from "./BadgeTranslationEditor";
 export { PassportTranslationEditor } from "./PassportTranslationEditor";
 export { BlockTranslationEditor } from "./BlockTranslationEditor";

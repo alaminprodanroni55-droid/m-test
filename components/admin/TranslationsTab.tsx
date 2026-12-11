@@ -18,6 +18,8 @@ import type { FC } from "react";
 import { Languages, RefreshCw } from "lucide-react";
 import type { TranslatableModel } from "@/lib/i18n-content";
 import { parseRichBlocks, toRichBlocks, toCustomTabs } from "@/lib/richBlockTranslations";
+import en from "@/locales/en.json";
+import { parseAboutPageConfig } from "@/lib/about-page";
 import type {
   HeroSlideRow,
   BlogRow,
@@ -29,6 +31,7 @@ import type {
   HeaderNavBaseLink,
   TrustBadgeBase,
   PassportBase,
+  AboutPillarBase,
 } from "./translations/editorTypes";
 import { MODEL_ENTITIES, EDITABLE_LANGUAGES, FIELD_LABELS, toEntries } from "./translations/editorConfig";
 import {
@@ -36,10 +39,22 @@ import {
   FooterNavTranslationEditor,
   HeaderNavTranslationEditor,
   StoreTrustBadgesTranslationEditor,
+  AboutPillarsTranslationEditor,
   BadgeTranslationEditor,
   PassportTranslationEditor,
   BlockTranslationEditor,
 } from "./translations/allEditors";
+
+// Resolves the designed English default for an About page copy key so
+// translators always see the base text even before the admin configures it
+// in the Page Manager. Reads the static English dictionary directly, which
+// keeps this tab free of the language context (same pattern as
+// LanguageContext's own en fallback).
+const aboutEnDefault = (key: string, fallback: string): string => {
+  const section = (en as { about?: Record<string, string> }).about;
+  const value = section?.[key];
+  return typeof value === "string" && value.trim() ? value : fallback;
+};
 
 const TranslationsTab: FC = () => {
   const [activeModel, setActiveModel] = useState<TranslatableModel>("heroSlide");
@@ -151,6 +166,24 @@ const TranslationsTab: FC = () => {
     });
   }, [draftKey, selectedItem, selectedId, entity.fields]);
 
+  // Effective About page English base: the admin-configured Page Manager
+  // copy when set, otherwise the designed English defaults, so translators
+  // always see the exact text they are overriding.
+  const baseAboutValues = useMemo<Record<string, string>>(() => {
+    if (activeModel !== "storeSetting") return {} as Record<string, string>;
+    const cfg = parseAboutPageConfig((selectedItem as StoreSettingRow | undefined)?.aboutPageConfig);
+    const brandName = (selectedItem as StoreSettingRow | undefined)?.storeName || "Atelier";
+    return {
+      aboutEstablished: cfg.established || aboutEnDefault("established", "Established 1994"),
+      aboutStoryTitle: cfg.storyTitle || aboutEnDefault("storyTitle", "The {brand} Story"),
+      aboutHeroImageAlt: cfg.heroImageAlt || `${brandName} Artisanal Workshop`,
+      aboutRootsKicker: cfg.rootsKicker || aboutEnDefault("rootsKicker", "Artisanal Roots"),
+      aboutRootsTitle: cfg.rootsTitle || aboutEnDefault("rootsTitle", "Crafting Timeless Heritage In Every Single Stitch"),
+      aboutRootsP1: cfg.rootsP1 || aboutEnDefault("rootsP1", "{brand} was founded on the philosophy that true luxury lies in patience and attention to detail. Every garment we design is meticulously crafted at our workshops using only raw, ethically sourced cashmere, full-grain saddle leather, and certified organic materials."),
+      aboutRootsP2: cfg.rootsP2 || aboutEnDefault("rootsP2", "We do not believe in seasons or temporary fashion trends. Instead, we focus on producing limited private drop essentials intended to last a lifetime and be passed down to future generations."),
+    };
+  }, [activeModel, selectedItem]);
+
   const baseValues = useMemo(() => {
     if (!selectedItem) return {} as Record<string, string>;
     const record = selectedItem as unknown as Record<string, unknown>;
@@ -181,8 +214,26 @@ const TranslationsTab: FC = () => {
         values.mamQuote = mix.lookQuote || "";
       }
     }
+    if (activeModel === "storeSetting") {
+      Object.assign(values, baseAboutValues);
+    }
     return values;
-  }, [selectedItem, activeModel, entity.fields]);
+  }, [selectedItem, activeModel, entity.fields, baseAboutValues]);
+
+
+  // Effective About pillars base: the Page Manager pillars when configured,
+  // otherwise the three designed default pillars. Translated titles and
+  // bodies merge onto this list by index on the storefront.
+  const baseAboutPillars = useMemo<Array<AboutPillarBase> | null>(() => {
+    if (activeModel !== "storeSetting") return null;
+    const cfg = parseAboutPageConfig((selectedItem as StoreSettingRow | undefined)?.aboutPageConfig);
+    if (cfg.pillars && cfg.pillars.length > 0) return cfg.pillars;
+    return [
+      { icon: "Anchor", title: aboutEnDefault("pillar1Title", "Sustainable Heritage"), body: aboutEnDefault("pillar1Body", "We preserve age-old artisanal crafting techniques while implementing strictly organic, zero-waste production.") },
+      { icon: "ShieldCheck", title: aboutEnDefault("pillar2Title", "Certified Quality"), body: aboutEnDefault("pillar2Body", "Each piece undergoes meticulous rigorous inspection, bearing a unique serial registration tag of absolute authenticity.") },
+      { icon: "Compass", title: aboutEnDefault("pillar3Title", "Insured Worldwide Care"), body: aboutEnDefault("pillar3Body", "Offering elite worldwide express concierge shipment and easy complimentary 14-day directory returns.") },
+    ];
+  }, [activeModel, selectedItem]);
 
   // Structured base blocks exist for journal posts whose article body is a
   // serialized editorial block array (plain bodies use the textarea) and for
@@ -422,6 +473,21 @@ const TranslationsTab: FC = () => {
                     </label>
                   );
                 }
+                if (activeModel === "storeSetting" && field === "aboutPillarsConfig" && baseAboutPillars && baseAboutPillars.length > 0) {
+                  return (
+                    <label key={field} className="block mb-3 last:mb-0">
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--muted)] block mb-1">
+                        About Page — Brand Pillars
+                      </span>
+                      <AboutPillarsTranslationEditor
+                        basePillars={baseAboutPillars}
+                        value={currentDraft[lang]?.[field] || ""}
+                        dir={isRTL ? "rtl" : "ltr"}
+                        onChange={(next) => updateDraft(lang, field, next)}
+                      />
+                    </label>
+                  );
+                }
                 if (activeModel === "storeSetting" && field === "footerNavConfig" && baseNavColumns && baseNavColumns.length > 0) {
                   return (
                     <label key={field} className="block mb-3 last:mb-0">
@@ -480,6 +546,28 @@ const TranslationsTab: FC = () => {
                         onChange={(next) => updateDraft(lang, field, next)}
                       />
                     </label>
+                  );
+                }
+                if (activeModel === "storeSetting" && field === "aboutEstablished") {
+                  return (
+                    <React.Fragment key={field}>
+                      <span className="text-[9px] uppercase tracking-[0.2em] text-[var(--gold)] font-extrabold block pt-3 border-t border-[var(--border)]/50 mt-2 mb-2">
+                        About Page
+                      </span>
+                      <label className="block mb-3">
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--muted)] block mb-1">
+                          {FIELD_LABELS[field] || field}
+                        </span>
+                        <textarea
+                          dir={isRTL ? "rtl" : "ltr"}
+                          rows={2}
+                          value={currentDraft[lang]?.[field] || ""}
+                          placeholder={baseValues[field]}
+                          onChange={(e) => updateDraft(lang, field, e.target.value)}
+                          className="w-full bg-[var(--bg)] border border-[var(--border)] rounded-lg px-3 py-2 text-xs text-[var(--text)] focus:border-[var(--gold)] outline-none"
+                        />
+                      </label>
+                    </React.Fragment>
                   );
                 }
                 return (
