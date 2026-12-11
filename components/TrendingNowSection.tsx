@@ -1,8 +1,8 @@
 // components/TrendingNowSection.tsx
 // Displays a curated editorial-style section featuring trending products.
-// Automatically backfills with top-rated or best-selling items if fewer than
-// three products are explicitly marked as trending. Includes quick-add and
-// wishlist actions, with a visual magazine-style layout.
+// Shows up to three products explicitly marked as trending and renders
+// nothing when none are flagged — no fabricated backfill. Includes
+// quick-add and wishlist actions, with a visual magazine-style layout.
 
 "use client";
 
@@ -31,6 +31,33 @@ interface TrendingNowSectionProps {
   subtitle?: string;
 }
 
+// Catalog-resolved pricing: SKU > variant > base product price.
+// Catalog data is the single source of price — no invented premiums.
+const resolveCatalogPrice = (prod: Product): { price: number; oldPrice: number | null } => {
+  const variant = prod.variants?.[0];
+  const variantColor = (variant?.color || "default").trim().toLowerCase();
+  const matchedSku =
+    prod.skus && Array.isArray(prod.skus)
+      ? prod.skus.find((s) => {
+          const skuColor = (s.color || "default").trim().toLowerCase();
+          return skuColor === "default" || skuColor === variantColor;
+        })
+      : null;
+  const price =
+    matchedSku && typeof matchedSku.price === "number"
+      ? Number(matchedSku.price)
+      : variant?.price !== undefined && variant?.price !== null && variant?.price !== ""
+      ? Number(variant.price)
+      : prod.price;
+  const rawOldPrice =
+    matchedSku && typeof matchedSku.oldPrice === "number"
+      ? matchedSku.oldPrice
+      : variant?.oldPrice !== undefined && variant?.oldPrice !== null
+      ? Number(variant.oldPrice)
+      : prod.oldPrice;
+  return { price, oldPrice: rawOldPrice != null ? Number(rawOldPrice) : null };
+};
+
 export function TrendingNowSection({
   products = [],
   storeSettings,
@@ -57,26 +84,10 @@ export function TrendingNowSection({
     }
   }, []);
 
-  // Automatically selects up to three products for display.
-  // Uses explicitly tagged trending products first, then fills remaining slots
-  // with the best-rated or most sold items to ensure a balanced showcase.
+  // Only explicitly tagged trending products are shown, capped at three —
+  // untagged products are never promoted into a fabricated trend claim.
   const displayTrending = useMemo<Product[]>(() => {
-    const tagged = products.filter((p) => p.isTrending === true);
-
-    if (tagged.length >= 3) {
-      return tagged.slice(0, 3);
-    }
-
-    const otherProducts = products
-      .filter((p) => !tagged.some((t) => t.id === p.id))
-      .sort(
-        (a, b) =>
-          (b.soldLast24h || 0) - (a.soldLast24h || 0) ||
-          (b.rating || 5) - (a.rating || 5) ||
-          b.reviewsCount - a.reviewsCount
-      );
-
-    return [...tagged, ...otherProducts].slice(0, 3);
+    return products.filter((p) => p.isTrending === true).slice(0, 3);
   }, [products]);
 
   // Handles one-click addition to cart with the default variant and size.
@@ -87,8 +98,9 @@ export function TrendingNowSection({
 
     const activeVariant: Variant = prod.variants?.[0] || { color: "Default", image: prod.image };
     const defaultSize = prod.sizes && prod.sizes.length > 0 ? prod.sizes[0] : "Standard";
+    const { price, oldPrice } = resolveCatalogPrice(prod);
 
-    addToCart(prod, activeVariant, defaultSize, true);
+    addToCart(prod, activeVariant, defaultSize, true, price, oldPrice);
     setAddedMap((prev) => ({ ...prev, [prod.id]: true }));
     showToast(
       t("home.trending.addedToast", 'Added "{title}" to your shopping bag!').replace(
@@ -147,9 +159,10 @@ export function TrendingNowSection({
       {/* Three-column editorial-style grid layout. */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6 md:gap-8">
         {displayTrending.map((prod, idx) => {
-          const hasDiscount = prod.oldPrice && prod.oldPrice > prod.price;
+          const { price: displayPrice, oldPrice: displayOldPrice } = resolveCatalogPrice(prod);
+          const hasDiscount = displayOldPrice !== null && displayOldPrice > displayPrice;
           const discountPct = hasDiscount
-            ? Math.round(((prod.oldPrice! - prod.price) / prod.oldPrice!) * 100)
+            ? Math.round(((displayOldPrice! - displayPrice) / displayOldPrice!) * 100)
             : null;
 
           const isWishlisted = isInWishlist(prod.id);
@@ -222,12 +235,14 @@ export function TrendingNowSection({
                       {prod.category}
                     </span>
 
-                    <div className="flex items-center gap-1 text-[var(--gold)]">
-                      <Star size={10} fill="currentColor" />
-                      <span className="font-mono text-[9px] font-bold text-[var(--text)]">
-                        {prod.rating?.toFixed(1) || "5.0"}
-                      </span>
-                    </div>
+                    {(prod.reviewsCount || 0) > 0 && (
+                      <div className="flex items-center gap-1 text-[var(--gold)]">
+                        <Star size={10} fill="currentColor" />
+                        <span className="font-mono text-[9px] font-bold text-[var(--text)]">
+                          {prod.rating?.toFixed(1)}
+                        </span>
+                      </div>
+                    )}
                   </div>
 
                   <Link href={`/product/${prod.id}`} className="block">
@@ -246,11 +261,11 @@ export function TrendingNowSection({
               <div className="border-t border-[var(--border)]/50 pt-4 mt-6 flex justify-between items-center gap-2">
                 <div className="flex items-baseline gap-2">
                   <span className="font-serif text-base sm:text-lg font-bold text-[var(--text)]">
-                    {currency}{prod.price.toLocaleString()}
+                    {currency}{displayPrice.toLocaleString()}
                   </span>
                   {hasDiscount && (
                     <span className="text-[10px] text-[var(--muted)] line-through font-light font-mono">
-                      {currency}{prod.oldPrice!.toLocaleString()}
+                      {currency}{displayOldPrice!.toLocaleString()}
                     </span>
                   )}
                 </div>
