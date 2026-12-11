@@ -10,13 +10,14 @@ import HomeClient from "./HomeClient";
 import { getCachedProducts, getCachedStoreSettings, getCachedLookbooks } from "@/lib/cachedData";
 import { prisma } from "@/lib/prisma";
 import { DEFAULT_HOMEPAGE_SECTIONS } from "@/lib/constants";
-import { PRODUCTS_DATA } from "@/lib/data";
+import { PRODUCTS_DATA, BLOG_POSTS } from "@/lib/data";
 import { getStoreStats } from "@/lib/stats";
 import { DEMO_HERO_SLIDES, DEMO_PRESS_LOGOS, DEMO_LOOKBOOK } from "@/lib/demoData";
 import type { LookbookItem } from "@/components/Lookbook";
 import type { AdminHeroSlide, AdminHomeSection, AdminStatItem } from "@/types/admin";
 import type { UGCItem } from "@/components/InstagramUGCGallery";
 import type { TestimonialItem } from "@/components/TestimonialsSection";
+import type { BlogItem } from "@/components/JournalSection";
 import type { Product, StoreSettings } from "@/types/ecommerce";
 import type { PressLogoItem } from "@/components/PressLogosSection";
 
@@ -49,10 +50,14 @@ export default async function HomePage() {
   let stats: AdminStatItem[] = [];
   let ugcPosts: UGCItem[] = [];
   let testimonials: TestimonialItem[] = [];
+  // Unreachable-DB fallback mirrors the /blog index: static editorial posts
+  // render only when the database cannot be reached at all. A reachable but
+  // emptied journal overwrites this with an empty list and the section hides.
+  let blogs: BlogItem[] = BLOG_POSTS.slice(0, 3) as unknown as BlogItem[];
 
   try {
     // Execute all asynchronous data queries concurrently for optimal Time-To-First-Byte (TTFB).
-    const [fetchedProducts, setting, slides, press, lookbooks, fetchedStats, fetchedUgc, fetchedTestimonials] = await Promise.all([
+    const [fetchedProducts, setting, slides, press, lookbooks, fetchedStats, fetchedUgc, fetchedTestimonials, fetchedBlogs] = await Promise.all([
       getCachedProducts(),
       getCachedStoreSettings(),
       prisma.heroSlide.findMany({ orderBy: { order: "asc" } }),
@@ -61,6 +66,7 @@ export default async function HomePage() {
       getStoreStats(false),
       prisma.ugcPost.findMany({ orderBy: { date: "desc" } }),
       prisma.testimonial.findMany({ orderBy: { date: "desc" } }),
+      prisma.blogPost.findMany({ orderBy: { date: "desc" }, take: 3 }),
     ]);
 
     if (fetchedProducts && fetchedProducts.length > 0) {
@@ -90,6 +96,11 @@ export default async function HomePage() {
     // unreachable database leaves the list empty and the section hidden.
     if (fetchedTestimonials && fetchedTestimonials.length > 0) {
       testimonials = fetchedTestimonials as unknown as TestimonialItem[];
+    }
+    // Journal: an intentionally emptied blog (reachable DB, zero posts) must
+    // render an empty section — never resurrect the static fallback.
+    if (fetchedBlogs) {
+      blogs = fetchedBlogs as unknown as BlogItem[];
     }
   } catch (_error) {
     // Log a non-blocking diagnostic message in the console without crashing the client interface.
@@ -127,6 +138,7 @@ export default async function HomePage() {
       initialStats={stats}
       initialUgcPosts={ugcPosts}
       initialTestimonials={testimonials}
+      initialBlogs={blogs}
     />
   );
 }

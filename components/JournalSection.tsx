@@ -2,10 +2,10 @@
 // This client component renders the editorial journal section on the homepage,
 // displaying the three most recent blog posts in a responsive grid layout.
 // It includes reading time estimation, formatted dates, and a link to the full
-// blog index. The component fetches blog posts from the API and caches them in
-// localStorage, with fallback to static data. Each post card features a cover
-// image, category badge, title, excerpt, and a call-to-action to read the full
-// article.
+// blog index. The section renders only real admin-configured posts (server
+// props or the live API) and hides entirely when none are configured. Each
+// post card features a cover image, category badge, title, excerpt, and a
+// call-to-action to read the full article.
 
 "use client";
 
@@ -18,8 +18,7 @@ import Link from "next/link";
 import { BookOpen, ArrowRight, Clock, Sparkles } from "lucide-react";
 import { useProducts } from "@/context/ProductsContext";
 import { useTranslation } from "@/context/LanguageContext";
-import { localizeText } from "@/lib/i18n-content";
-import { BLOG_POSTS } from "@/lib/data";
+import { localizeText, formatLocalizedDate } from "@/lib/i18n-content";
 import type { StoreSettings } from "@/types/ecommerce";
 import { KineticTitle } from "@/components/KineticTitle";
 
@@ -57,17 +56,8 @@ function t_minRead(translate: (path: string, fallback?: string) => string, count
   return translate("home.journal.minRead", "{count} min read").replace("{count}", String(count));
 }
 
-// Formats a date string to a readable format (e.g., "Jan 15, 2025").
-function formatBlogDate(dateStr?: string): string {
-  if (!dateStr) return "";
-  const parsed = Date.parse(dateStr);
-  if (isNaN(parsed)) return dateStr;
-  return new Date(parsed).toLocaleDateString("en-US", {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-  });
-}
+// Formats a date string in the active language (e.g., "January 15, 2025"),
+// matching the /blog index's localized date rendering.
 
 export const JournalSection: FC<JournalSectionProps> = ({
   initialBlogs,
@@ -80,28 +70,12 @@ export const JournalSection: FC<JournalSectionProps> = ({
   const storeSettings = propStoreSettings || contextStoreSettings;
   const brandName = storeSettings?.storeName || "Maison";
 
-  // State for blog posts, initialized from props, localStorage cache, or static fallback.
-  const [blogs, setBlogs] = useState<BlogItem[]>(() => {
-    if (initialBlogs && initialBlogs.length > 0) return initialBlogs;
-    if (typeof window !== "undefined") {
-      const cached = localStorage.getItem("maison_cached_blogs");
-      if (cached) {
-        try {
-          const parsed = JSON.parse(cached);
-          if (Array.isArray(parsed) && parsed.length > 0) return parsed;
-        } catch (e) {
-          console.warn("[JournalSection] Error parsing cached blogs:", e);
-        }
-      }
-    }
-    return BLOG_POSTS as BlogItem[];
-  });
-
-  const [_isLoading, setIsLoading] = useState<boolean>(() => {
-    if (initialBlogs && initialBlogs.length > 0) return false;
-    if (typeof window !== "undefined" && localStorage.getItem("maison_cached_blogs")) return false;
-    return false;
-  });
+  // State for blog posts, initialized from server-provided props only — no
+  // fabricated defaults; the live API fetch refreshes configured posts after
+  // mount.
+  const [blogs, setBlogs] = useState<BlogItem[]>(() =>
+    initialBlogs && initialBlogs.length > 0 ? initialBlogs : []
+  );
 
   // Provides haptic feedback on supported mobile devices.
   const triggerHaptic = useCallback(() => {
@@ -112,14 +86,10 @@ export const JournalSection: FC<JournalSectionProps> = ({
     }
   }, []);
 
-  // Sync with server-provided initial data and cache it.
+  // Sync with server-provided initial data.
   useEffect(() => {
     if (initialBlogs && initialBlogs.length > 0) {
       setBlogs(initialBlogs);
-      if (typeof window !== "undefined") {
-        localStorage.setItem("maison_cached_blogs", JSON.stringify(initialBlogs));
-      }
-      setIsLoading(false);
     }
   }, [initialBlogs]);
 
@@ -132,15 +102,10 @@ export const JournalSection: FC<JournalSectionProps> = ({
           const data = await res.json();
           if (Array.isArray(data) && data.length > 0) {
             setBlogs(data);
-            if (typeof window !== "undefined") {
-              localStorage.setItem("maison_cached_blogs", JSON.stringify(data));
-            }
           }
         }
-      } catch (err) {
-        console.error("Blogs fetch error:", err);
-      } finally {
-        setIsLoading(false);
+      } catch {
+        // Server-rendered initial posts stay visible on transient failures.
       }
     };
 
@@ -154,10 +119,9 @@ export const JournalSection: FC<JournalSectionProps> = ({
     title ||
     t("home.journal.title", "The {brand} Journal").replace("{brand}", brandName);
 
-  // Display only the three most recent posts.
-  const displayList = useMemo(() => {
-    return (blogs.length > 0 ? blogs : (BLOG_POSTS as BlogItem[])).slice(0, 3);
-  }, [blogs]);
+  // Display only the three most recent posts; an intentionally emptied
+  // journal hides the section instead of resurrecting demo posts.
+  const displayList = useMemo(() => blogs.slice(0, 3), [blogs]);
 
   if (displayList.length === 0) return null;
 
@@ -182,7 +146,7 @@ export const JournalSection: FC<JournalSectionProps> = ({
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6 md:gap-8">
         {displayList.map((post) => {
           const readingTime = calculateReadingTime(post.content, post.excerpt, t);
-          const formattedDate = formatBlogDate(post.date);
+          const formattedDate = post.date ? formatLocalizedDate(post.date, language) : "";
 
           return (
             <Link

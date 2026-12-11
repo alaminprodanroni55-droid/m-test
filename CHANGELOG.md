@@ -3,6 +3,15 @@
 All notable changes to MAISON are documented here. Per-version feature details
 also live in [`README.md`](./README.md#-version-history--changelog).
 
+## [1.4.2] — Home Audit Pass 16: Maison Journal (Blog) Fixes
+
+### Fixed
+- An intentionally emptied journal stays empty on the homepage: removed the `BLOG_POSTS` resurrection in the display list — a reachable database with zero posts now hides the section, matching the /blog index's own honesty rule ("an intentionally emptied journal must render an empty state, not resurrect demo posts").
+- Removed the client-side `BLOG_POSTS` render fallback, the stale `maison_cached_blogs` localStorage cache (read + write), and the fetch-failure console noise. The static posts remain only as the unreachable-database fallback, mirroring the /blog index.
+- Server-rendered journal: the homepage fetches the three most recent posts server-side and passes them as `initialBlogs` (SEO, no late pop-in); the `ssr: false` restriction on the journal dynamic import was removed. The client fetch stays as a live refresh.
+- Post card dates now render in the active language via the shared `formatLocalizedDate` helper (bn/ar localized), matching the /blog index instead of the hardcoded "en-US" short format.
+- Removed the dead `_isLoading` state (always initialized `false`, never read).
+
 ## [1.4.1] — SSR Parity for Craftsmanship Video, Lookbook & New Collection
 
 ### Fixed
