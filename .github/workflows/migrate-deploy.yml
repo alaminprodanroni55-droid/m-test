@@ -88,6 +88,18 @@ jobs:
           echo "---------------------------------------------------------------------------"
           cat /tmp/pending.sql >> "$GITHUB_STEP_SUMMARY"
 
+          # prisma migrate diff does not emit CREATE EXTENSION statements, but
+          # some migrations rely on extensions (e.g. pg_trgm for search
+          # indexes). Ensure every extension referenced by a migration exists
+          # before applying the diff.
+          grep -rhoiE 'CREATE EXTENSION IF NOT EXISTS [a-z_0-9]+' prisma/migrations/ \
+            | sed -E 's/CREATE EXTENSION IF NOT EXISTS //I' | sort -u \
+            | while read -r ext; do
+                [ -z "$ext" ] && continue
+                echo "Ensuring extension exists: $ext"
+                psql "$DIRECT_URL" -v ON_ERROR_STOP=1 -c "CREATE EXTENSION IF NOT EXISTS \"$ext\";"
+              done
+
           if grep -qE '(DROP[[:space:]]+(TABLE|COLUMN|TYPE|INDEX|CONSTRAINT)|DELETE[[:space:]]+FROM|TRUNCATE)' /tmp/pending.sql; then
             echo "::error::The diff contains destructive operations (DROP/DELETE/TRUNCATE)."
             echo "Review the SQL printed above and baseline manually — refusing to auto-apply."
