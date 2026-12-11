@@ -20,6 +20,7 @@ import type { TestimonialItem } from "@/components/TestimonialsSection";
 import type { BlogItem } from "@/components/JournalSection";
 import type { FAQItem } from "@/components/FAQAccordion";
 import type { Product, StoreSettings } from "@/types/ecommerce";
+import type { Coupon } from "@/context/ProductsContext";
 import type { PressLogoItem } from "@/components/PressLogosSection";
 
 // Dynamic metadata generator with safe database fallback handling.
@@ -56,10 +57,11 @@ export default async function HomePage() {
   // emptied journal overwrites this with an empty list and the section hides.
   let blogs: BlogItem[] = BLOG_POSTS.slice(0, 3) as unknown as BlogItem[];
   let faqs: FAQItem[] = [];
+  let coupons: Coupon[] = [];
 
   try {
     // Execute all asynchronous data queries concurrently for optimal Time-To-First-Byte (TTFB).
-    const [fetchedProducts, setting, slides, press, lookbooks, fetchedStats, fetchedUgc, fetchedTestimonials, fetchedBlogs, fetchedFaqs] = await Promise.all([
+    const [fetchedProducts, setting, slides, press, lookbooks, fetchedStats, fetchedUgc, fetchedTestimonials, fetchedBlogs, fetchedFaqs, fetchedCoupons] = await Promise.all([
       getCachedProducts(),
       getCachedStoreSettings(),
       prisma.heroSlide.findMany({ orderBy: { order: "asc" } }),
@@ -70,6 +72,7 @@ export default async function HomePage() {
       prisma.testimonial.findMany({ orderBy: { date: "desc" } }),
       prisma.blogPost.findMany({ orderBy: { date: "desc" }, take: 3 }),
       prisma.faq.findMany({ orderBy: { order: "asc" } }),
+      prisma.coupon.findMany({ orderBy: { createdAt: "desc" } }),
     ]);
 
     if (fetchedProducts && fetchedProducts.length > 0) {
@@ -110,6 +113,18 @@ export default async function HomePage() {
     if (fetchedFaqs && fetchedFaqs.length > 0) {
       faqs = fetchedFaqs as unknown as FAQItem[];
     }
+    // Coupons let the VIP Newsletter render its true discount label during
+    // SSR — an empty or unreachable database leaves the list empty and the
+    // component falls back to the default "10%" welcome label.
+    if (fetchedCoupons && fetchedCoupons.length > 0) {
+      coupons = fetchedCoupons.map((c) => ({
+        id: c.id,
+        code: c.code,
+        discountType: c.discountType as Coupon["discountType"],
+        value: c.value,
+        minSubtotal: c.minSubtotal,
+      }));
+    }
   } catch (_error) {
     // Log a non-blocking diagnostic message in the console without crashing the client interface.
     console.warn(
@@ -148,6 +163,7 @@ export default async function HomePage() {
       initialTestimonials={testimonials}
       initialBlogs={blogs}
       initialFaqs={faqs}
+      initialCoupons={coupons}
     />
   );
 }

@@ -154,7 +154,11 @@ export const VIPNewsletter: FC<VIPNewsletterProps> = ({
         "success"
       );
     } catch (err) {
-      showToast(err instanceof ApiError ? err.message : t("home.vipNewsletter.subscriptionFailed", "Subscription failed. Try again."), "error");
+      if (err instanceof ApiError && err.status === 409) {
+        showToast(t("home.vipNewsletter.alreadyMember", "You are already a member of our VIP Circle."), "error");
+      } else {
+        showToast(err instanceof ApiError ? err.message : t("home.vipNewsletter.subscriptionFailed", "Subscription failed. Try again."), "error");
+      }
     } finally {
       setIsSubmitting(false);
     }
@@ -162,17 +166,29 @@ export const VIPNewsletter: FC<VIPNewsletterProps> = ({
 
   // Copies the promo code to clipboard and updates localStorage.
   const handleCopyCode = async () => {
-    if (grantData?.promoCode && typeof window !== "undefined") {
+    if (!grantData?.promoCode || typeof window === "undefined") return;
+
+    try {
       await navigator.clipboard.writeText(grantData.promoCode);
-      localStorage.setItem("maison_applied_coupon", grantData.promoCode);
-      setCopied(true);
-      triggerHaptic();
+    } catch {
       showToast(
-        t("home.vipNewsletter.copiedToast", "Promo code copied & saved for checkout!"),
-        "success"
+        t("home.vipNewsletter.copyFailed", "Could not copy the code. Please copy it manually."),
+        "error"
       );
-      setTimeout(() => setCopied(false), 2500);
+      return;
     }
+
+    try {
+      localStorage.setItem("maison_applied_coupon", grantData.promoCode);
+    } catch {}
+
+    setCopied(true);
+    triggerHaptic();
+    showToast(
+      t("home.vipNewsletter.copiedToast", "Promo code copied & saved for checkout!"),
+      "success"
+    );
+    setTimeout(() => setCopied(false), 2500);
   };
 
   return (

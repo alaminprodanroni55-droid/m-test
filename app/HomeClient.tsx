@@ -26,6 +26,7 @@ import { DealOfDaySection } from "@/components/DealOfDaySection";
 import { TrendingNowSection } from "@/components/TrendingNowSection";
 import { BestSellersSection } from "@/components/BestSellersSection";
 import type { Product, StoreSettings } from "@/types/ecommerce";
+import type { Coupon } from "@/context/ProductsContext";
 import { useProducts } from "@/context/ProductsContext";
 import { DEFAULT_HOMEPAGE_SECTIONS } from "@/lib/constants";
 
@@ -66,8 +67,7 @@ const FAQAccordion = dynamic(
 );
 
 const VIPNewsletter = dynamic(
-  () => import("@/components/VIPNewsletter").then((m) => m.VIPNewsletter),
-  { ssr: false }
+  () => import("@/components/VIPNewsletter").then((m) => m.VIPNewsletter)
 );
 
 interface HomeClientProps {
@@ -82,6 +82,7 @@ interface HomeClientProps {
   initialTestimonials?: TestimonialItem[];
   initialBlogs?: BlogItem[];
   initialFaqs?: FAQItem[];
+  initialCoupons?: Coupon[];
 }
 
 interface FlashSaleConfigData {
@@ -106,6 +107,7 @@ export default function HomeClient({
   initialTestimonials = [],
   initialBlogs = [],
   initialFaqs = [],
+  initialCoupons = [],
 }: HomeClientProps) {
   const { products: contextProducts, storeSettings: contextSettings } = useProducts();
   const storeSettings = initialStoreSettings || contextSettings;
@@ -235,7 +237,7 @@ export default function HomeClient({
         return <FAQAccordion key={id} initialFaqs={initialFaqs} />;
 
       case "newsletter":
-        return <VIPNewsletter key={id} storeSettings={storeSettings} />;
+        return <VIPNewsletter key={id} storeSettings={storeSettings} coupons={initialCoupons} />;
 
       default:
         return null;

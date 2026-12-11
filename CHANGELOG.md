@@ -3,6 +3,13 @@
 All notable changes to MAISON are documented here. Per-version feature details
 also live in [`README.md`](./README.md#-version-history--changelog).
 
+## [1.4.4] — Home Audit Pass 18: VIP Circle Newsletter Fixes
+
+### Fixed
+- Server-rendered VIP Newsletter: the homepage now fetches coupons server-side and passes them as `initialCoupons`, and the `ssr: false` restriction on the newsletter dynamic import was removed — the section appears in the initial markup (no late pop-in) and shows the true configured discount label immediately. Previously, if the admin configured a coupon other than the 10% default, the wrong "10%" label could flash on hydration; the client context fetch remains as a live refresh.
+- Localized duplicate-subscription message: a second subscription attempt returned a hardcoded English 409 message ("You are already a member of our VIP Circle.") that was shown raw in every language — the client now maps `ApiError` status 409 to the new `home.vipNewsletter.alreadyMember` key (en/bn/ar).
+- Clipboard copy failures are handled: `navigator.clipboard.writeText` in the voucher copy button could reject unhandled (permissions or insecure context) with no user feedback — it now shows an error toast via the new `home.vipNewsletter.copyFailed` key (en/bn/ar), and the localStorage save no longer blocks the success toast.
+
 ## [1.4.3] — Home Audit Pass 17: FAQ Accordion Fixes
 
 ### Fixed

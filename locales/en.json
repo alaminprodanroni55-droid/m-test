@@ -894,7 +894,9 @@
       "processing": "Processing...",
       "badgeInstantVoucher": "Instant Voucher",
       "badgePriorityDrops": "Priority Drops",
-      "badgePrivacy": "100% Privacy Protected"
+      "badgePrivacy": "100% Privacy Protected",
+      "alreadyMember": "You are already a member of our VIP Circle.",
+      "copyFailed": "Could not copy the code. Please copy it manually."
     }
   },
   "hero": {

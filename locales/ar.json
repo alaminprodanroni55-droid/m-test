@@ -894,7 +894,9 @@
       "processing": "جارٍ المعالجة...",
       "badgeInstantVoucher": "قسيمة فورية",
       "badgePriorityDrops": "إصدارات مميزة",
-      "badgePrivacy": "خصوصية محمية 100%"
+      "badgePrivacy": "خصوصية محمية 100%",
+      "alreadyMember": "أنت بالفعل عضو في دائرة VIP لدينا.",
+      "copyFailed": "تعذّر نسخ الكود. يرجى نسخه يدويًا."
     }
   },
   "hero": {
