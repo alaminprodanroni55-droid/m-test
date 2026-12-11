@@ -18,6 +18,7 @@ import type { StatItem } from "@/components/StatsCounter";
 import type { UGCItem } from "@/components/InstagramUGCGallery";
 import type { TestimonialItem } from "@/components/TestimonialsSection";
 import type { BlogItem } from "@/components/JournalSection";
+import type { FAQItem } from "@/components/FAQAccordion";
 import { PressLogosSection } from "@/components/PressLogosSection";
 import { CategoriesSection } from "@/components/CategoriesSection";
 import { FlashSaleSection } from "@/components/FlashSaleSection";
@@ -61,8 +62,7 @@ const JournalSection = dynamic(
 );
 
 const FAQAccordion = dynamic(
-  () => import("@/components/FAQAccordion").then((m) => m.FAQAccordion),
-  { ssr: false }
+  () => import("@/components/FAQAccordion").then((m) => m.FAQAccordion)
 );
 
 const VIPNewsletter = dynamic(
@@ -81,6 +81,7 @@ interface HomeClientProps {
   initialUgcPosts?: UGCItem[];
   initialTestimonials?: TestimonialItem[];
   initialBlogs?: BlogItem[];
+  initialFaqs?: FAQItem[];
 }
 
 interface FlashSaleConfigData {
@@ -104,6 +105,7 @@ export default function HomeClient({
   initialUgcPosts = [],
   initialTestimonials = [],
   initialBlogs = [],
+  initialFaqs = [],
 }: HomeClientProps) {
   const { products: contextProducts, storeSettings: contextSettings } = useProducts();
   const storeSettings = initialStoreSettings || contextSettings;
@@ -230,7 +232,7 @@ export default function HomeClient({
         return <JournalSection key={id} initialBlogs={initialBlogs} storeSettings={storeSettings} />;
 
       case "faq":
-        return <FAQAccordion key={id} />;
+        return <FAQAccordion key={id} initialFaqs={initialFaqs} />;
 
       case "newsletter":
         return <VIPNewsletter key={id} storeSettings={storeSettings} />;

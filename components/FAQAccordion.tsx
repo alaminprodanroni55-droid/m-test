@@ -1,9 +1,10 @@
 // components/FAQAccordion.tsx
 // This client component renders an accessible, searchable FAQ accordion section.
-// It fetches FAQ data from the API, caches it in localStorage for fast subsequent loads,
-// and supports live search filtering. The component also injects JSON-LD schema markup
-// for SEO (Google's FAQPage rich results). The accordion is fully keyboard accessible
-// and follows WCAG 2.1 AAA standards for expandable content.
+// It renders only real admin-configured FAQs (server props or the live API) and
+// hides entirely when none are configured. It supports live search filtering
+// and injects JSON-LD schema markup for SEO (Google's FAQPage rich results).
+// The accordion is fully keyboard accessible and follows WCAG 2.1 AAA standards
+// for expandable content.
 
 "use client";
 
@@ -43,28 +44,16 @@ export const FAQAccordion: FC<FAQAccordionProps> = ({
   const displayTitle = title || t("home.faq.title", "Quick Answers & Support");
   const displaySubtitle = subtitle || t("home.faq.subtitle", "Frequently Asked Questions");
 
-  // State for FAQ items with zero-CLS SSR and localStorage cache.
-  const [items, setItems] = useState<FAQItem[]>(() => {
-    if (initialFaqs && initialFaqs.length > 0) return initialFaqs;
-    if (typeof window !== "undefined") {
-      const cached = localStorage.getItem("maison_cached_faqs");
-      if (cached) {
-        try {
-          const parsed = JSON.parse(cached);
-          if (Array.isArray(parsed) && parsed.length > 0) return parsed;
-        } catch (e) {
-          console.warn("[FAQAccordion] Error parsing cached FAQs from storage:", e);
-        }
-      }
-    }
-    return [];
-  });
+  // State for FAQ items, initialized from server-provided props only — no
+  // fabricated defaults; the live API fetch refreshes configured FAQs after
+  // mount.
+  const [items, setItems] = useState<FAQItem[]>(() =>
+    initialFaqs && initialFaqs.length > 0 ? initialFaqs : []
+  );
 
-  const [isLoading, setIsLoading] = useState<boolean>(() => {
-    if (initialFaqs && initialFaqs.length > 0) return false;
-    if (typeof window !== "undefined" && localStorage.getItem("maison_cached_faqs")) return false;
-    return true;
-  });
+  const [isLoading, setIsLoading] = useState<boolean>(
+    () => !initialFaqs || initialFaqs.length === 0
+  );
 
   const [openId, setOpenId] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState<string>("");
@@ -78,13 +67,10 @@ export const FAQAccordion: FC<FAQAccordionProps> = ({
     }
   }, []);
 
-  // Sync with server-provided initial data and cache it.
+  // Sync with server-provided initial data.
   useEffect(() => {
     if (initialFaqs && initialFaqs.length > 0) {
       setItems(initialFaqs);
-      if (typeof window !== "undefined") {
-        localStorage.setItem("maison_cached_faqs", JSON.stringify(initialFaqs));
-      }
       setIsLoading(false);
     }
   }, [initialFaqs]);
@@ -98,13 +84,10 @@ export const FAQAccordion: FC<FAQAccordionProps> = ({
           const data = await res.json();
           if (Array.isArray(data) && data.length > 0) {
             setItems(data);
-            if (typeof window !== "undefined") {
-              localStorage.setItem("maison_cached_faqs", JSON.stringify(data));
-            }
           }
         }
-      } catch (err) {
-        console.error("FAQ fetch error:", err);
+      } catch {
+        // Server-rendered initial FAQs stay visible on transient failures.
       } finally {
         setIsLoading(false);
       }
@@ -203,17 +186,19 @@ export const FAQAccordion: FC<FAQAccordionProps> = ({
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
+            aria-label={t("home.faq.searchAria", "Search frequently asked questions")}
             placeholder={t(
               "home.faq.searchPlaceholder",
               "Search questions or keywords (e.g. shipping, returns)..."
             )}
             className="w-full bg-[var(--card-bg)] border border-[var(--border)] rounded-2xl px-4 py-2.5 pl-10 text-xs text-[var(--text)] focus:outline-none focus:border-[var(--gold)] shadow-sm font-light"
           />
-          <Search size={14} className="absolute left-3.5 top-3.5 text-[var(--muted)]" />
+          <Search size={14} className="absolute left-3.5 top-3.5 text-[var(--muted)]" aria-hidden="true" />
           {searchQuery && (
             <button
               type="button"
               onClick={() => setSearchQuery("")}
+              aria-label={t("home.faq.clearSearch", "Clear search")}
               className="absolute right-3.5 top-3 text-[var(--muted)] hover:text-[var(--text)] text-xs font-bold"
             >
               <X size={14} />
@@ -263,17 +248,21 @@ export const FAQAccordion: FC<FAQAccordionProps> = ({
                   />
                 </button>
 
-                {/* Expandable answer panel with WAI-ARIA region */}
+                {/* Expandable answer panel with WAI-ARIA region. The
+                    grid-rows transition lets answers of any length expand
+                    fully instead of being clipped at a fixed max height. */}
                 <div
                   id={panelId}
                   role="region"
                   aria-labelledby={buttonId}
-                  className={`overflow-hidden transition-all duration-300 ease-in-out ${
-                    isOpen ? "max-h-96 opacity-100" : "max-h-0 opacity-0"
+                  className={`grid transition-all duration-300 ease-in-out ${
+                    isOpen ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"
                   }`}
                 >
-                  <div className="px-5 pb-5 pt-1 text-xs sm:text-sm text-[var(--muted)] font-light leading-relaxed border-t border-[var(--border)]/40 font-sans">
-                    {item.answer}
+                  <div className="overflow-hidden">
+                    <div className="px-5 pb-5 pt-1 text-xs sm:text-sm text-[var(--muted)] font-light leading-relaxed border-t border-[var(--border)]/40 font-sans">
+                      {item.answer}
+                    </div>
                   </div>
                 </div>
               </div>

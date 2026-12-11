@@ -18,6 +18,7 @@ import type { AdminHeroSlide, AdminHomeSection, AdminStatItem } from "@/types/ad
 import type { UGCItem } from "@/components/InstagramUGCGallery";
 import type { TestimonialItem } from "@/components/TestimonialsSection";
 import type { BlogItem } from "@/components/JournalSection";
+import type { FAQItem } from "@/components/FAQAccordion";
 import type { Product, StoreSettings } from "@/types/ecommerce";
 import type { PressLogoItem } from "@/components/PressLogosSection";
 
@@ -54,10 +55,11 @@ export default async function HomePage() {
   // render only when the database cannot be reached at all. A reachable but
   // emptied journal overwrites this with an empty list and the section hides.
   let blogs: BlogItem[] = BLOG_POSTS.slice(0, 3) as unknown as BlogItem[];
+  let faqs: FAQItem[] = [];
 
   try {
     // Execute all asynchronous data queries concurrently for optimal Time-To-First-Byte (TTFB).
-    const [fetchedProducts, setting, slides, press, lookbooks, fetchedStats, fetchedUgc, fetchedTestimonials, fetchedBlogs] = await Promise.all([
+    const [fetchedProducts, setting, slides, press, lookbooks, fetchedStats, fetchedUgc, fetchedTestimonials, fetchedBlogs, fetchedFaqs] = await Promise.all([
       getCachedProducts(),
       getCachedStoreSettings(),
       prisma.heroSlide.findMany({ orderBy: { order: "asc" } }),
@@ -67,6 +69,7 @@ export default async function HomePage() {
       prisma.ugcPost.findMany({ orderBy: { date: "desc" } }),
       prisma.testimonial.findMany({ orderBy: { date: "desc" } }),
       prisma.blogPost.findMany({ orderBy: { date: "desc" }, take: 3 }),
+      prisma.faq.findMany({ orderBy: { order: "asc" } }),
     ]);
 
     if (fetchedProducts && fetchedProducts.length > 0) {
@@ -101,6 +104,11 @@ export default async function HomePage() {
     // render an empty section — never resurrect the static fallback.
     if (fetchedBlogs) {
       blogs = fetchedBlogs as unknown as BlogItem[];
+    }
+    // FAQs are only ever real admin-configured content — an empty or
+    // unreachable database leaves the list empty and the section hidden.
+    if (fetchedFaqs && fetchedFaqs.length > 0) {
+      faqs = fetchedFaqs as unknown as FAQItem[];
     }
   } catch (_error) {
     // Log a non-blocking diagnostic message in the console without crashing the client interface.
@@ -139,6 +147,7 @@ export default async function HomePage() {
       initialUgcPosts={ugcPosts}
       initialTestimonials={testimonials}
       initialBlogs={blogs}
+      initialFaqs={faqs}
     />
   );
 }

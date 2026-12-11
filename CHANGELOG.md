@@ -3,6 +3,15 @@
 All notable changes to MAISON are documented here. Per-version feature details
 also live in [`README.md`](./README.md#-version-history--changelog).
 
+## [1.4.3] — Home Audit Pass 17: FAQ Accordion Fixes
+
+### Fixed
+- No fabricated FAQs: `/api/faq` no longer auto-seeds `DEFAULT_FAQS` into the database when empty — an unconfigured collection returns an empty list and the section renders nothing. The seeded content contained invented policy promises ("complimentary worldwide insured express shipping on all orders exceeding $150", "14 days return") that could contradict a store's real policies.
+- Removed the stale `maison_cached_faqs` localStorage cache (read + write) and the fetch-failure console noise — the section renders only server-provided or live API FAQs.
+- Server-rendered FAQ: the homepage fetches configured FAQs server-side and passes them as `initialFaqs`, so the section — and its FAQPage JSON-LD schema, which previously never reached the server HTML — appears in the initial markup (SEO). The `ssr: false` restriction on the FAQ dynamic import was removed.
+- Long answers are no longer clipped: the expandable panel animates via a CSS grid-rows transition (`grid-rows-[0fr]` → `grid-rows-[1fr]`) instead of a fixed `max-h-96` cap, so answers of any length expand fully.
+- The live search input and its clear button expose accessible names via the new `home.faq.searchAria` / `home.faq.clearSearch` keys (en/bn/ar).
+
 ## [1.4.2] — Home Audit Pass 16: Maison Journal (Blog) Fixes
 
 ### Fixed
