@@ -11,9 +11,10 @@ import { getCachedProducts, getCachedStoreSettings, getCachedLookbooks } from "@
 import { prisma } from "@/lib/prisma";
 import { DEFAULT_HOMEPAGE_SECTIONS } from "@/lib/constants";
 import { PRODUCTS_DATA } from "@/lib/data";
+import { getStoreStats } from "@/lib/stats";
 import { DEMO_HERO_SLIDES, DEMO_PRESS_LOGOS, DEMO_LOOKBOOK } from "@/lib/demoData";
 import type { LookbookItem } from "@/components/Lookbook";
-import type { AdminHeroSlide, AdminHomeSection } from "@/types/admin";
+import type { AdminHeroSlide, AdminHomeSection, AdminStatItem } from "@/types/admin";
 import type { Product, StoreSettings } from "@/types/ecommerce";
 import type { PressLogoItem } from "@/components/PressLogosSection";
 
@@ -43,15 +44,17 @@ export default async function HomePage() {
   let dbSlides: AdminHeroSlide[] = DEMO_HERO_SLIDES as unknown as AdminHeroSlide[];
   let dbPress: PressLogoItem[] = DEMO_PRESS_LOGOS as unknown as PressLogoItem[];
   let dbLooks: LookbookItem[] = DEMO_LOOKBOOK as unknown as LookbookItem[];
+  let stats: AdminStatItem[] = [];
 
   try {
     // Execute all asynchronous data queries concurrently for optimal Time-To-First-Byte (TTFB).
-    const [fetchedProducts, setting, slides, press, lookbooks] = await Promise.all([
+    const [fetchedProducts, setting, slides, press, lookbooks, fetchedStats] = await Promise.all([
       getCachedProducts(),
       getCachedStoreSettings(),
       prisma.heroSlide.findMany({ orderBy: { order: "asc" } }),
       prisma.pressLogo.findMany({ orderBy: { order: "asc" } }),
       getCachedLookbooks(),
+      getStoreStats(false),
     ]);
 
     if (fetchedProducts && fetchedProducts.length > 0) {
@@ -68,6 +71,9 @@ export default async function HomePage() {
     }
     if (lookbooks && lookbooks.length > 0) {
       dbLooks = lookbooks;
+    }
+    if (fetchedStats && fetchedStats.length > 0) {
+      stats = fetchedStats;
     }
   } catch (_error) {
     // Log a non-blocking diagnostic message in the console without crashing the client interface.
@@ -102,6 +108,7 @@ export default async function HomePage() {
       initialStoreSettings={initialStoreSettings}
       initialPressLogos={dbPress}
       initialLooks={dbLooks}
+      initialStats={stats}
     />
   );
 }

@@ -250,13 +250,26 @@ export interface AdminReview {
   date?: string;
 }
 
+// Per-locale counter label. Plain strings stay valid for stores that only
+// need one language; object form adds optional translations per locale.
+export interface StatLocalizedLabel {
+  en?: string;
+  bn?: string;
+  ar?: string;
+  // Buyer-defined custom languages resolve through the same shape.
+  [key: string]: string | undefined;
+}
+
 export interface AdminStatItem {
   id: string;
   value: number | string;
   baseValue?: number;
   realCount?: number;
   totalDisplayValue?: number;
-  label: string;
+  // When true, the counter adds the real registered-user count on top of the
+  // configured base value (legacy stores: the `stat-1` id behaves the same).
+  hybrid?: boolean;
+  label: string | StatLocalizedLabel;
   prefix?: string;
   suffix?: string;
 }

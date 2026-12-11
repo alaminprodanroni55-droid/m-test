@@ -7,14 +7,16 @@
 "use client";
 
 import type { FC } from "react";
-import { useEffect, useRef, useState, useCallback } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Users, Globe, ShieldCheck, Clock, Sparkles, Award } from "lucide-react";
 import { useTranslation } from "@/context/LanguageContext";
+import type { StatLocalizedLabel } from "@/types/admin";
 
 export interface StatItem {
   id: string;
   value: number | string;
-  label: string;
+  hybrid?: boolean;
+  label: string | StatLocalizedLabel;
   suffix?: string;
   prefix?: string;
 }
@@ -22,6 +24,21 @@ export interface StatItem {
 interface StatsCounterProps {
   initialStats?: StatItem[];
   className?: string;
+}
+
+// Resolves a counter label to display text for the active language,
+// falling back to English and then to any non-empty translation.
+function resolveLabel(label: string | StatLocalizedLabel | undefined, language: string): string {
+  if (typeof label === "string") return label;
+  if (label && typeof label === "object") {
+    return (
+      label[language] ||
+      label.en ||
+      Object.values(label).find((v) => typeof v === "string" && v.length > 0) ||
+      ""
+    );
+  }
+  return "";
 }
 
 // Returns a suitable icon based on the stat label or index.
@@ -47,7 +64,8 @@ export const StatsCounter: FC<StatsCounterProps> = ({
   className = "",
 }) => {
   // Initializes stats from server-provided props only — no fabricated
-  // defaults; the live API fetch fills in configured counters after mount.
+  // defaults; the live API fetch refreshes aggregated counter values after
+  // mount (e.g. the hybrid real-user overlay).
   const [stats, setStats] = useState<StatItem[]>(() =>
     initialStats && initialStats.length > 0 ? initialStats : []
   );
@@ -57,16 +75,7 @@ export const StatsCounter: FC<StatsCounterProps> = ({
   const [prefersReducedMotion, setPrefersReducedMotion] = useState<boolean>(false);
 
   const sectionRef = useRef<HTMLElement | null>(null);
-  const { t } = useTranslation();
-
-  // Triggers a subtle haptic feedback on supported devices.
-  const triggerHaptic = useCallback(() => {
-    if (typeof window !== "undefined" && "vibrate" in navigator) {
-      try {
-        navigator.vibrate(20);
-      } catch {}
-    }
-  }, []);
+  const { t, language } = useTranslation();
 
   // Detects user preference for reduced motion for accessibility.
   useEffect(() => {
@@ -96,15 +105,15 @@ export const StatsCounter: FC<StatsCounterProps> = ({
         if (res.ok) {
           const data = await res.json();
           if (Array.isArray(data) && data.length > 0) {
-            const validData = data.map((item: Record<string, unknown>, idx: number) => ({
+            const validData = data.map((item: Record<string, unknown>) => ({
               ...item,
               value: Number(item.value) >= 0 ? Number(item.value) : 0,
             }));
             setStats(validData as StatItem[]);
           }
         }
-      } catch (err) {
-        console.error("Stats fetch error:", err);
+      } catch {
+        // Server-rendered initial stats remain visible on transient failures.
       }
     };
 
@@ -173,8 +182,6 @@ export const StatsCounter: FC<StatsCounterProps> = ({
 
       if (progress < 1) {
         animationFrameId = requestAnimationFrame(updateCounts);
-      } else {
-        triggerHaptic();
       }
     };
 
@@ -183,9 +190,16 @@ export const StatsCounter: FC<StatsCounterProps> = ({
     return () => {
       if (animationFrameId) cancelAnimationFrame(animationFrameId);
     };
-  }, [isVisible, stats, prefersReducedMotion, triggerHaptic]);
+  }, [isVisible, stats, prefersReducedMotion]);
 
   if (stats.length === 0) return null;
+
+  // Count-aware columns: the default 4-counter layout stays balanced, while
+  // larger configured sets reflow into 3 columns before the 4-column layout.
+  const gridClass =
+    stats.length <= 4
+      ? "grid-cols-2 md:grid-cols-4"
+      : "grid-cols-2 md:grid-cols-3 lg:grid-cols-4";
 
   return (
     <section
@@ -195,13 +209,14 @@ export const StatsCounter: FC<StatsCounterProps> = ({
       className={`py-12 md:py-16 bg-[var(--card-bg)]/30 border-y border-[var(--border)]/40 font-sans select-none animate-fadein ${className}`}
     >
       <div className={`max-w-7xl xl:max-w-[1440px] 2xl:max-w-[1520px] mx-auto px-4 md:px-8 xl:px-12 2xl:px-16`}>
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-8 md:gap-12 text-center">
+        <div className={`grid gap-8 md:gap-12 text-center ${gridClass}`}>
           {stats.map((stat, idx) => {
             const targetVal = Number(stat.value) || 0;
             const displayNum =
               counts[stat.id] !== undefined ? counts[stat.id] : targetVal;
+            const resolvedLabel = resolveLabel(stat.label, language);
 
-            const fullFormattedText = `${stat.prefix || ""}${targetVal.toLocaleString()}${stat.suffix || ""} ${stat.label}`;
+            const fullFormattedText = `${stat.prefix || ""}${targetVal.toLocaleString()}${stat.suffix || ""} ${resolvedLabel}`;
 
             return (
               <div
@@ -211,7 +226,7 @@ export const StatsCounter: FC<StatsCounterProps> = ({
                 <span className="sr-only">{fullFormattedText}</span>
 
                 <div className="mb-2 p-2 rounded-xl bg-[var(--gold)]/10 border border-[var(--gold)]/25 group-hover:scale-110 group-hover:bg-[var(--gold)]/20 transition-all duration-300">
-                  {getStatIcon(stat.label, idx)}
+                  {getStatIcon(resolvedLabel, idx)}
                 </div>
 
                 <span
@@ -227,7 +242,7 @@ export const StatsCounter: FC<StatsCounterProps> = ({
                   aria-hidden="true"
                   className="text-[10px] md:text-xs uppercase tracking-widest text-[var(--muted)] font-semibold mt-2 group-hover:text-[var(--text)] transition-colors"
                 >
-                  {stat.label}
+                  {resolvedLabel}
                 </span>
               </div>
             );
