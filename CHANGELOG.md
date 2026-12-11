@@ -3,6 +3,13 @@
 All notable changes to MAISON are documented here. Per-version feature details
 also live in [`README.md`](./README.md#-version-history--changelog).
 
+## [1.3.97] — Home Audit Pass 14: UGC Gallery Catalog Pricing
+
+### Fixed
+- Catalog is the single source of price in the UGC gallery (matching TrendingNow): the hover quick-add overlay displays and adds the catalog-resolved price (SKU matched by variant color > variant > base) instead of the base product price, and the shoppable modal resolves prices through the same catalog-first path.
+- Unparsable variant/SKU prices no longer reach the UI as `NaN` — every price/oldPrice candidate is number-coerced with a safe fallback chain.
+- Size-less products are added with the neutral `"Standard"` size instead of an invented `"M"`, so the SKU matrix lookup is not seeded with a fabricated size.
+
 ## [1.3.96] — Home Audit Pass 13: Instagram UGC Gallery Fixes
 
 ### Fixed

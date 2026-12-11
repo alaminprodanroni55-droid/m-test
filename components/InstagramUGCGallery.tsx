@@ -19,7 +19,7 @@ import { useCart } from "@/context/CartContext";
 import { useProducts } from "@/context/ProductsContext";
 import { useFeedback } from "@/context/FeedbackContext";
 import { ShoppingBag, X, ExternalLink, Instagram, Heart, Sparkles, Check } from "lucide-react";
-import type { Product } from "@/types/ecommerce";
+import type { Product, Variant } from "@/types/ecommerce";
 import { useTranslation } from "@/context/LanguageContext";
 import { localizeText } from "@/lib/i18n-content";
 import { KineticTitle } from "@/components/KineticTitle";
@@ -39,6 +39,34 @@ interface InstagramUGCGalleryProps {
   subtitle?: string;
   initialUgcPosts?: UGCItem[];
 }
+
+// Catalog-resolved pricing for the tagged product: SKU (matched by variant
+// color) > variant > base product price. Catalog data is the single source
+// of price — no invented premiums, and unparsable values never reach the UI.
+const resolveCatalogPrice = (
+  product: Product,
+  variant?: Variant
+): { price: number; oldPrice: number | null } => {
+  const toNumber = (v: unknown): number | null => {
+    if (v === undefined || v === null || v === "") return null;
+    const n = Number(v);
+    return Number.isNaN(n) ? null : n;
+  };
+
+  const variantColor = (variant?.color || "default").trim().toLowerCase();
+  const matchedSku =
+    product.skus && Array.isArray(product.skus)
+      ? product.skus.find((s) => {
+          const skuColor = (s.color || "default").trim().toLowerCase();
+          return skuColor === "default" || skuColor === variantColor;
+        })
+      : null;
+
+  return {
+    price: toNumber(matchedSku?.price) ?? toNumber(variant?.price) ?? product.price,
+    oldPrice: toNumber(matchedSku?.oldPrice) ?? toNumber(variant?.oldPrice) ?? toNumber(product.oldPrice),
+  };
+};
 
 export const InstagramUGCGallery: FC<InstagramUGCGalleryProps> = ({
   title,
@@ -148,9 +176,10 @@ export const InstagramUGCGallery: FC<InstagramUGCGalleryProps> = ({
     const product = getProduct(item.productId);
     if (product) {
       const variant = product.variants?.[0] || { color: "Default", image: product.image };
-      const size = selectedSizes[product.id] || product.sizes?.[0] || "M";
+      const size = selectedSizes[product.id] || product.sizes?.[0] || "Standard";
+      const { price } = resolveCatalogPrice(product, product.variants?.[0]);
 
-      addToCart(product, variant, size, true);
+      addToCart(product, variant, size, true, price);
       setAddedMap((prev) => ({ ...prev, [item.id]: true }));
       showToast(
         t("home.trending.addedToast", 'Added "{title}" to your shopping bag!').replace(
@@ -237,7 +266,7 @@ export const InstagramUGCGallery: FC<InstagramUGCGalleryProps> = ({
                     {productTitle(product)}
                   </span>
                   <span className="text-xs font-bold text-white font-serif">
-                    {currency}{product.price.toLocaleString()}
+                    {currency}{resolveCatalogPrice(product, product.variants?.[0]).price.toLocaleString()}
                   </span>
 
                   <button
@@ -339,8 +368,8 @@ export const InstagramUGCGallery: FC<InstagramUGCGalleryProps> = ({
                     const activeVariant =
                       product.variants?.[currentVarIdx] ||
                       product.variants?.[0] || { color: "Default", image: product.image };
-                    const activeSize = selectedSizes[product.id] || product.sizes?.[0] || "M";
-                    const activePrice = activeVariant.price ? Number(activeVariant.price) : product.price;
+                    const activeSize = selectedSizes[product.id] || product.sizes?.[0] || "Standard";
+                    const { price: activePrice, oldPrice: activeOldPrice } = resolveCatalogPrice(product, activeVariant);
 
                     return (
                       <>
@@ -425,7 +454,7 @@ export const InstagramUGCGallery: FC<InstagramUGCGalleryProps> = ({
                             type="button"
                             onClick={() => {
                               triggerHaptic();
-                              addToCart(product, activeVariant, activeSize, true, activePrice, activePrice);
+                              addToCart(product, activeVariant, activeSize, true, activePrice, activeOldPrice);
                               showToast(
                                 t("home.dealOfDay.addedToast", 'Added "{title}" ({color}) to bag!')
                                   .replace("{title}", productTitle(product))
