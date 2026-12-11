@@ -1,4 +1,4 @@
-// Single-use password reset tokens (hashed at rest, see lib + auth routes).
+--  Single-use password reset tokens (hashed at rest, see lib + auth routes).
 
 -- CreateTable
 CREATE TABLE "PasswordResetToken" (
