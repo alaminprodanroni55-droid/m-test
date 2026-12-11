@@ -66,6 +66,7 @@
   },
   "product": {
     "add_to_bag": "أضف إلى السلة",
+    "soldOut": "نفدت الكمية",
     "buy_now": "اشتر الآن",
     "in_stock": "متوفر",
     "out_of_stock": "نفدت الكمية",

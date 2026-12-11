@@ -3,6 +3,12 @@
 All notable changes to MAISON are documented here. Per-version feature details
 also live in [`README.md`](./README.md#-version-history--changelog).
 
+## [1.3.86] — Home Audit Pass 4: Flash Sale Fixes
+
+### Fixed
+- Sold-out products can no longer be added to the bag from any product card: when explicit SKU/variant stock data exists and aggregates to 0, the Add to Bag button is disabled with a localized "Sold Out" state (`product.soldOut`, en/bn/ar) — resolves the "Fully Reserved" badge vs active button contradiction in Flash Sale. Cards without stock fields are never falsely disabled.
+- Flash Sale now ranks its products by deepest discount before capping at 15, instead of taking the first 15 in catalog order.
+
 ## [1.3.85] — Home Audit Pass 3b: Curated Categories Polish
 
 ### Fixed

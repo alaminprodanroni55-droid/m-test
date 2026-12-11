@@ -66,6 +66,7 @@
   },
   "product": {
     "add_to_bag": "ব্যাগে যোগ করুন",
+    "soldOut": "বিক্রি শেষ",
     "buy_now": "এখনই কিনুন",
     "in_stock": "স্টকে আছে",
     "out_of_stock": "স্টক শেষ",
