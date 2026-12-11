@@ -11,6 +11,7 @@ import en from "@/locales/en.json";
 
 import { useOptionalStoreSettings } from "@/context/ProductsContext";
 import { sanitizeCustomLanguages } from "@/lib/custom-languages";
+import { parseUiStringOverrides, resolveUiString } from "@/lib/ui-strings";
 
 // Built-in codes keep autocomplete; buyer-defined custom languages arrive as
 // arbitrary strings from the admin settings.
@@ -91,6 +92,13 @@ export function LanguageProvider({ children, initialLanguage = resolveDefaultLan
   // Buyer-defined languages come from the admin-managed store settings.
   // Optional read: standalone mounts (tests) simply get no custom entries.
   const storeSettings = useOptionalStoreSettings();
+
+  // Admin-managed UI string overrides (UI Strings tab) win over the bundled
+  // dictionaries, so storefront copy is tunable without code changes.
+  const uiOverrides = useMemo(
+    () => parseUiStringOverrides(storeSettings?.uiStringOverrides),
+    [storeSettings]
+  );
 
   const customLanguages = useMemo<LanguageOption[]>(() => {
     const customs = sanitizeCustomLanguages(storeSettings?.languageConfig?.customLanguages);
@@ -175,6 +183,9 @@ export function LanguageProvider({ children, initialLanguage = resolveDefaultLan
   }, [ensureDictionary, allLanguages]);
 
   const t = useCallback((path: string, fallback?: string): string => {
+    const override = resolveUiString(uiOverrides, language, path, "");
+    if (override) return override;
+
     const keys = path.split(".");
     let current: TranslationValue = dictionaries[language] || dictionaries["en"] || en;
 
@@ -187,7 +198,7 @@ export function LanguageProvider({ children, initialLanguage = resolveDefaultLan
     }
 
     return typeof current === "string" ? current : fallback || path;
-  }, [language, dictionaries]);
+  }, [language, dictionaries, uiOverrides]);
 
   const languageValue = useMemo(
     () => ({ language, setLanguage, t, dir }),

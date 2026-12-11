@@ -584,6 +584,7 @@ model StoreSetting {
   privacyPageConfig      Json?
   termsPageConfig        Json?
   refundPageConfig       Json?
+  uiStringOverrides      Json?
   statsConfig            Json?
   cartProgressBarConfig  Json?
   productBadgesConfig    Json?

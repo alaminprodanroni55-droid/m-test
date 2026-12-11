@@ -33,6 +33,7 @@ import {
   NavConfigTab,
   TranslationsTab,
   PagesTab,
+  UiStringsTab,
   WaitlistTab,
   OrderInvoiceModal,
   ProductFormModal,
@@ -232,6 +233,8 @@ export default function AdminDashboardClient({ initialOrders, initialPatrons }: 
       {activeTab === "translations" && <TranslationsTab />}
 
       {activeTab === "pages" && <PagesTab />}
+
+      {activeTab === "ui_strings" && <UiStringsTab />}
 
       <ProductFormModal
         isOpen={isAddModalOpen}
