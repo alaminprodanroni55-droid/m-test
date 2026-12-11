@@ -56,26 +56,18 @@ export function MegaMenu({
   const top10Categories = useMemo(() => {
     if (!products || products.length === 0) return [];
 
-    const categoryMap = new Map<string, { count: number; coverImage: string }>();
+    const categoryMap = new Map<string, number>();
 
     products.forEach((p) => {
       const rawCat = (p.category || "General").trim();
       const mainName = rawCat.split(/[\/➔]/)[0].trim();
       if (!mainName) return;
 
-      if (!categoryMap.has(mainName)) {
-        categoryMap.set(mainName, { count: 0, coverImage: p.image });
-      }
-      const item = categoryMap.get(mainName)!;
-      item.count += 1;
+      categoryMap.set(mainName, (categoryMap.get(mainName) || 0) + 1);
     });
 
     return Array.from(categoryMap.entries())
-      .map(([name, data]) => ({
-        name,
-        count: data.count,
-        coverImage: data.coverImage,
-      }))
+      .map(([name, count]) => ({ name, count }))
       .sort((a, b) => b.count - a.count)
       .slice(0, 10);
   }, [products]);

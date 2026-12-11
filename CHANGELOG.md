@@ -3,6 +3,21 @@
 All notable changes to MAISON are documented here. Per-version feature details
 also live in [`README.md`](./README.md#-version-history--changelog).
 
+## [1.3.80] — Header Audit Pass 2: Minor Polish
+
+### Fixed
+- **SearchModal live-result prices** now use thousands separators
+  (`toLocaleString`), consistent with every other price in the theme.
+- **SearchModal no longer reports "No exact match" while the catalog is still
+  loading.** `ProductsContext` now exposes an additive `catalogReady` flag that
+  flips once the first catalog fetch settles (live data or the honest demo
+  fallback). Until then the modal shows "Checking the catalog…" (new i18n key
+  `header.catalogLoading`, en/bn/ar) instead of a false negative for a query
+  against an unloaded catalog.
+- **MegaMenu dead data removed:** the unused `coverImage` field computed for
+  every category entry no longer exists; the categories memo now tracks only
+  the name and real count it renders.
+
 ## [1.3.79] — Header Audit Pass 1: MegaMenu Fixes, Honest Search, Keyboard Access
 
 ### Fixed

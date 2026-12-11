@@ -53,6 +53,7 @@
     "popular_categories": "Popular Store Categories",
     "matching_results": "Matching Results ({count})",
     "no_match": "No exact match for \"{query}\".",
+    "catalog_loading": "Checking the catalog…",
     "member_active": "Member Active",
     "private_access": "Private Access",
     "sign_in_register": "Sign In / Register ➔",

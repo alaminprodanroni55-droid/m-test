@@ -21,7 +21,7 @@ export default function SearchModal() {
   const router = useRouter();
   const { searchOpen, setSearchOpen } = useCart();
   const { t } = useTranslation();
-  const { products, storeSettings } = useProducts();
+  const { products, storeSettings, catalogReady } = useProducts();
   const modalRef = useRef<HTMLDivElement>(null);
 
   const currency = storeSettings?.currencySymbol || "$";
@@ -342,13 +342,17 @@ export default function SearchModal() {
 
                           <div className="flex items-center gap-3 shrink-0">
                             <span className="font-serif text-xs font-bold text-[var(--text)]">
-                              {currency}{prod.price}
+                              {currency}{prod.price.toLocaleString()}
                             </span>
                             <ArrowRight size={12} className={`text-[var(--gold)] transition-opacity ${isHighlighted ? "opacity-100" : "opacity-0 group-hover:opacity-100"}`} />
                           </div>
                         </Link>
                       );
                     })}
+                  </div>
+                ) : !catalogReady ? (
+                  <div className="text-center py-8 text-xs text-[var(--muted)] space-y-1.5">
+                    <p>{t("header.catalog_loading", "Checking the catalog…")}</p>
                   </div>
                 ) : (
                   <div className="text-center py-8 text-xs text-[var(--muted)] space-y-1.5">
