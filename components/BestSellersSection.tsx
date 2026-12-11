@@ -31,7 +31,7 @@ export const BestSellersSection: FC<BestSellersSectionProps> = ({
   title,
   subtitle,
 }) => {
-  const { products: contextProducts, storeSettings: contextStoreSettings } = useProducts();
+  const { products: contextProducts, storeSettings: contextStoreSettings, catalogReady } = useProducts();
   const { t } = useTranslation();
 
   // Prefer server-provided props for hydration, falling back to context data.
@@ -72,8 +72,8 @@ export const BestSellersSection: FC<BestSellersSectionProps> = ({
     if (activeCategory !== "All") {
       const target = activeCategory.toLowerCase().trim();
       filtered = filtered.filter((p) => {
-        const rawCat = (p.category || "").toLowerCase().trim();
-        return rawCat.includes(target);
+        const mainName = (p.category || "").split(/[\/➔]/)[0].toLowerCase().trim();
+        return mainName === target;
       });
     }
 
@@ -87,23 +87,27 @@ export const BestSellersSection: FC<BestSellersSectionProps> = ({
       .slice(0, 4);
   }, [allProducts, activeCategory]);
 
-  // Show skeleton loaders while products are still loading.
+  // Skeleton only while the catalog is actually loading; once the catalog is
+  // ready but intentionally empty, the section renders nothing (array-trust).
   if (!allProducts || allProducts.length === 0) {
-    return (
-      <section className={`py-16 w-full max-w-7xl xl:max-w-[1440px] 2xl:max-w-[1520px] mx-auto px-4 md:px-8 xl:px-12 2xl:px-16 font-sans select-none text-left`}>
-        <div className="flex justify-between items-end mb-10 pb-6 border-b border-[var(--border)]/50">
-          <div className="space-y-2">
-            <div className="h-3 w-32 bg-[var(--border)]/60 rounded-full animate-pulse" />
-            <div className="h-8 w-60 bg-[var(--border)]/60 rounded-xl animate-pulse" />
+    if (!catalogReady) {
+      return (
+        <section className={`py-16 w-full max-w-7xl xl:max-w-[1440px] 2xl:max-w-[1520px] mx-auto px-4 md:px-8 xl:px-12 2xl:px-16 font-sans select-none text-left`}>
+          <div className="flex justify-between items-end mb-10 pb-6 border-b border-[var(--border)]/50">
+            <div className="space-y-2">
+              <div className="h-3 w-32 bg-[var(--border)]/60 rounded-full animate-pulse" />
+              <div className="h-8 w-60 bg-[var(--border)]/60 rounded-xl animate-pulse" />
+            </div>
           </div>
-        </div>
-        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 md:gap-6">
-          {[...Array(4)].map((_, i) => (
-            <ProductCardSkeleton key={i} />
-          ))}
-        </div>
-      </section>
-    );
+          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 md:gap-6">
+            {[...Array(4)].map((_, i) => (
+              <ProductCardSkeleton key={i} />
+            ))}
+          </div>
+        </section>
+      );
+    }
+    return null;
   }
 
   if (bestSellers.length === 0) return null;
@@ -159,6 +163,7 @@ export const BestSellersSection: FC<BestSellersSectionProps> = ({
                   triggerHaptic();
                   setActiveCategory(cat);
                 }}
+                aria-pressed={isSelected}
                 className={`px-4 py-2 rounded-full text-[9.5px] uppercase font-bold tracking-wider transition-all cursor-pointer whitespace-nowrap shrink-0 active:scale-95 shadow-sm ${
                   isSelected
                     ? "bg-[var(--gold)] text-black font-black scale-105"
