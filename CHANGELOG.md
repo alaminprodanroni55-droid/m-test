@@ -3,6 +3,15 @@
 All notable changes to MAISON are documented here. Per-version feature details
 also live in [`README.md`](./README.md#-version-history--changelog).
 
+## [1.3.91] — Home Audit Pass 9: Lookbook Fixes
+
+### Fixed
+- Honest data source: the lookbook renders only server-provided looks or the live `/api/lookbook` fetch — the demo lookbook and the stale localStorage cache are gone, and an empty collection hides the section.
+- Removed the hardcoded L (+10) / XL (+20) surcharge from look-item pricing — catalog data is the single source of price, matching the cart-drawer and Deal of the Day decisions.
+- Fixed the invalid `py-0.2` Tailwind class on the modal's Out-of-Stock / In-Stock badges (same bug class as the categories badge fix) with `py-[2px]`.
+- The gold progress bar hides when the runway track cannot scroll and no longer displays a fake minimum of 10%.
+- The outfit modal now traps Tab focus and closes on Escape via the shared `useModalKeyboard` hook.
+
 ## [1.3.90] — Home Audit Pass 8: Bestsellers Fixes
 
 ### Fixed
