@@ -23,6 +23,7 @@ import en from "@/locales/en.json";
 import { parseAboutPageConfig } from "@/lib/about-page";
 import { parseFaqPageConfig } from "@/lib/faq-page";
 import { parseContactPageConfig } from "@/lib/contact-page";
+import { parsePrivacyPageConfig } from "@/lib/privacy-page";
 import type {
   HeroSlideRow,
   BlogRow,
@@ -35,6 +36,7 @@ import type {
   TrustBadgeBase,
   PassportBase,
   AboutPillarBase,
+  PrivacySectionBase,
 } from "./translations/editorTypes";
 import { MODEL_ENTITIES, EDITABLE_LANGUAGES, FIELD_LABELS, toEntries } from "./translations/editorConfig";
 import {
@@ -43,6 +45,7 @@ import {
   HeaderNavTranslationEditor,
   StoreTrustBadgesTranslationEditor,
   AboutPillarsTranslationEditor,
+  PrivacySectionsTranslationEditor,
   BadgeTranslationEditor,
   PassportTranslationEditor,
   BlockTranslationEditor,
@@ -65,6 +68,20 @@ const faqEnDefault = (key: string, fallback: string): string => {
   const section = (en as { faq?: Record<string, string> }).faq;
   const value = section?.[key];
   return typeof value === "string" && value.trim() ? value : fallback;
+};
+
+// Same pattern for the Privacy page header and display copy. The legal
+// dictionary is nested, so keys may be dotted paths (e.g. "privacy.s1Title").
+const privacyEnDefault = (key: string, fallback: string): string => {
+  let node: unknown = (en as { legal?: unknown }).legal;
+  for (const part of key.split(".")) {
+    if (typeof node !== "object" || node === null) {
+      node = undefined;
+      break;
+    }
+    node = (node as Record<string, unknown>)[part];
+  }
+  return typeof node === "string" && node.trim() ? node : fallback;
 };
 
 // Same pattern for the Contact page header and display copy. The contact
@@ -239,6 +256,32 @@ const TranslationsTab: FC = () => {
     };
   }, [activeModel, selectedItem]);
 
+  // Effective Privacy page English base: the admin-configured Page Manager
+  // copy when set, otherwise the designed English defaults, so translators
+  // always see the exact text they are overriding.
+  const basePrivacyValues = useMemo<Record<string, string>>(() => {
+    if (activeModel !== "privacyPage") return {} as Record<string, string>;
+    const cfg = parsePrivacyPageConfig((selectedItem as StoreSettingRow | undefined)?.privacyPageConfig);
+    return {
+      privacyKicker: cfg.kicker || privacyEnDefault("privacy.kicker", "Privacy & Compliance Directory"),
+      privacyTitle: cfg.title || privacyEnDefault("privacy.title", "Privacy Policy"),
+    };
+  }, [activeModel, selectedItem]);
+
+  // Effective Privacy sections base: the Page Manager sections when
+  // configured, otherwise the four designed default policy sections.
+  // Translated titles and bodies merge onto this list by index on the
+  // storefront.
+  const basePrivacySections = useMemo<Array<PrivacySectionBase> | null>(() => {
+    if (activeModel !== "privacyPage") return null;
+    const cfg = parsePrivacyPageConfig((selectedItem as StoreSettingRow | undefined)?.privacyPageConfig);
+    if (cfg.sections && cfg.sections.length > 0) return cfg.sections;
+    return [1, 2, 3, 4].map((n) => ({
+      title: privacyEnDefault(`privacy.s${n}Title`, `Section ${n}`),
+      body: privacyEnDefault(`privacy.s${n}Body`, ""),
+    }));
+  }, [activeModel, selectedItem]);
+
   const baseValues = useMemo(() => {
     if (!selectedItem) return {} as Record<string, string>;
     const record = selectedItem as unknown as Record<string, unknown>;
@@ -278,8 +321,11 @@ const TranslationsTab: FC = () => {
     if (activeModel === "contactPage") {
       Object.assign(values, baseContactValues);
     }
+    if (activeModel === "privacyPage") {
+      Object.assign(values, basePrivacyValues);
+    }
     return values;
-  }, [selectedItem, activeModel, entity.fields, baseAboutValues, baseFaqValues, baseContactValues]);
+  }, [selectedItem, activeModel, entity.fields, baseAboutValues, baseFaqValues, baseContactValues, basePrivacyValues]);
 
 
   // Effective About pillars base: the Page Manager pillars when configured,
@@ -527,6 +573,21 @@ const TranslationsTab: FC = () => {
                       </span>
                       <StoreTrustBadgesTranslationEditor
                         baseBadges={baseStoreBadges}
+                        value={currentDraft[lang]?.[field] || ""}
+                        dir={isRTL ? "rtl" : "ltr"}
+                        onChange={(next) => updateDraft(lang, field, next)}
+                      />
+                    </label>
+                  );
+                }
+                if (activeModel === "privacyPage" && field === "privacySectionsConfig" && basePrivacySections && basePrivacySections.length > 0) {
+                  return (
+                    <label key={field} className="block mb-3 last:mb-0">
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--muted)] block mb-1">
+                        Privacy Page — Policy Sections
+                      </span>
+                      <PrivacySectionsTranslationEditor
+                        baseSections={basePrivacySections}
                         value={currentDraft[lang]?.[field] || ""}
                         dir={isRTL ? "rtl" : "ltr"}
                         onChange={(next) => updateDraft(lang, field, next)}

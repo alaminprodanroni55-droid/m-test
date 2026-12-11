@@ -51,7 +51,13 @@ export interface StoreSettingRow {
   aboutPageConfig?: unknown;
   faqPageConfig?: unknown;
   contactPageConfig?: unknown;
+  privacyPageConfig?: unknown;
   translations?: LocalizedTranslations | string | null;
+}
+
+export interface PrivacySectionBase {
+  title?: string;
+  body?: string;
 }
 
 export interface AboutPillarBase {

@@ -1,12 +1,21 @@
 // app/privacy/page.tsx
-// Server-rendered page component for the store's Privacy Policy.
-// Dynamically resolves store branding and support correspondence email from the
-// cached database configuration for seamless white-label domain deployment.
-// Formatted with semantic sections and high-contrast legal typography.
+// Server-rendered Privacy Policy page. Display copy and policy sections are
+// admin-editable from the dashboard Page Manager (StoreSetting.privacyPageConfig,
+// with bn/ar overrides from the central translations column) and fall back to
+// the locale dictionary defaults, so the designed legal copy renders until an
+// admin overrides it. Section bodies support {brand} and {email} placeholders.
 
 import type { Metadata } from "next";
+import React from "react";
+import { cookies } from "next/headers";
 import { getCachedStoreSettings } from "@/lib/cachedData";
 import { getServerTranslation } from "@/lib/server-i18n";
+import {
+  parsePrivacyPageConfig,
+  resolvePrivacyField,
+  localizePrivacySections,
+  type PrivacySection,
+} from "@/lib/privacy-page";
 
 export const dynamic = "force-dynamic";
 
@@ -17,7 +26,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
   return {
     title: `Privacy Policy | ${brandName}`,
-    description: `${brandName} client privacy policy — 256-bit encryption, data protection, and GDPR compliance.`,
+    description: `${brandName} client privacy policy \u2014 256-bit encryption, data protection, and GDPR compliance.`,
   };
 }
 
@@ -26,7 +35,24 @@ export default async function PrivacyPage() {
   const brandName = settings?.storeName || "Atelier";
   const supportEmail = settings?.supportEmail || "support@example.com";
   const t = await getServerTranslation();
-  const privacyRightsParts = t("legal.privacy.s4Body", "You have the right to request access to, correction of, or complete erasure of your personal data stored in our database. Contact our concierge desk at {email} to submit a privacy request.").split("{email}");
+  const language = (await cookies()).get("maison_language")?.value || "en";
+
+  const cfg = parsePrivacyPageConfig(settings?.privacyPageConfig);
+  const kicker = resolvePrivacyField(settings, language, "privacyKicker", cfg.kicker, t("legal.privacy.kicker", "Privacy & Compliance Directory"));
+  const title = resolvePrivacyField(settings, language, "privacyTitle", cfg.title, t("legal.privacy.title", "Privacy Policy"));
+
+  // Sections resolve from the admin Page Manager config first (with bn/ar
+  // overrides merged by index), then fall back to the four designed policy
+  // sections from the locale dictionary.
+  let sections: PrivacySection[];
+  if (cfg.sections && cfg.sections.length > 0) {
+    sections = localizePrivacySections(settings, language, cfg.sections);
+  } else {
+    sections = [1, 2, 3, 4].map((n) => ({
+      title: t(`legal.privacy.s${n}Title`, `Section ${n}`),
+      body: t(`legal.privacy.s${n}Body`, ""),
+    }));
+  }
 
   return (
     <main className="min-h-screen bg-[var(--bg)] pt-28 pb-20 font-sans text-left">
@@ -35,10 +61,10 @@ export default async function PrivacyPage() {
         {/* Page Header */}
         <header className="text-center mb-16 select-none">
           <span className="font-sans text-[10px] tracking-[0.4em] text-[var(--gold)] uppercase block mb-3 font-bold">
-            {t("legal.privacy.kicker", "Privacy & Compliance Directory")}
+            {kicker}
           </span>
           <h1 className="text-3xl md:text-5xl font-serif text-[var(--text)] font-normal tracking-wide">
-            {t("legal.privacy.title", "Privacy Policy")}
+            {title}
           </h1>
           <div className="w-12 h-0.5 bg-[var(--gold)] mt-4 mx-auto" aria-hidden="true" />
         </header>
@@ -46,52 +72,36 @@ export default async function PrivacyPage() {
         {/* Policy Content Card */}
         <div className="bg-[var(--card-bg)] border border-[var(--border)] rounded-3xl p-6 md:p-10 shadow-sm space-y-8 text-xs text-[var(--muted)] leading-relaxed font-light">
           
-          {/* Section 1: Information Collection */}
-          <section className="space-y-3">
-            <h2 className="font-serif text-base text-[var(--text)] font-semibold uppercase tracking-wider">
-              {t("legal.privacy.s1Title", "1. Information Collection")}
-            </h2>
-            <p>
-              {t("legal.privacy.s1Body", "We collect personal details such as your name, email address, phone number, and shipping destination strictly to process orders, facilitate express concierge shipping, and provide tailored client support within the {brand} network.").replace("{brand}", brandName)}
-            </p>
-          </section>
-
-          {/* Section 2: Payment Security */}
-          <section className="space-y-3 border-t border-[var(--border)]/40 pt-6">
-            <h2 className="font-serif text-base text-[var(--text)] font-semibold uppercase tracking-wider">
-              {t("legal.privacy.s2Title", "2. Payment Security & Encryption")}
-            </h2>
-            <p>
-              {t("legal.privacy.s2Body", "All transactions are protected with 256-bit SSL encryption. We do not store sensitive credit card numbers or CVV codes on our servers; payment authentication is processed directly by PCI-DSS certified gateways such as Stripe.")}
-            </p>
-          </section>
-
-          {/* Section 3: Data Sharing & Privacy */}
-          <section className="space-y-3 border-t border-[var(--border)]/40 pt-6">
-            <h2 className="font-serif text-base text-[var(--text)] font-semibold uppercase tracking-wider">
-              {t("legal.privacy.s3Title", "3. Data Sharing & Privacy")}
-            </h2>
-            <p>
-              {t("legal.privacy.s3Body", "Your private information will never be sold, rented, or traded to third-party advertisers. Data is shared exclusively with necessary logistics partners (e.g., DHL Express, FedEx) solely for dispatch purposes.")}
-            </p>
-          </section>
-
-          {/* Section 4: Customer Rights (GDPR & CCPA) */}
-          <section className="space-y-3 border-t border-[var(--border)]/40 pt-6">
-            <h2 className="font-serif text-base text-[var(--text)] font-semibold uppercase tracking-wider">
-              {t("legal.privacy.s4Title", "4. Your Rights (GDPR & CCPA)")}
-            </h2>
-            <p>
-              {privacyRightsParts[0]}
-              <a
-                href={`mailto:${supportEmail}`}
-                className="text-[var(--gold)] font-medium hover:underline focus:outline-none"
-              >
-                {supportEmail}
-              </a>{" "}
-              {privacyRightsParts[1] || ""}
-            </p>
-          </section>
+          {sections.map((section, idx) => {
+            const heading = (section.title || `Section ${idx + 1}`).replace("{brand}", brandName);
+            // Bodies support the {email} placeholder (rendered as a mailto
+            // link, preserving the designed concierge contact affordance) and
+            // the {brand} placeholder.
+            const bodyParts = (section.body || "").replace("{brand}", brandName).split("{email}");
+            const isLast = idx === sections.length - 1;
+            return (
+              <section key={idx} className={`space-y-3 ${isLast ? "" : "border-b border-[var(--border)]/40 pb-6"}`}>
+                <h2 className="font-serif text-base text-[var(--text)] font-semibold uppercase tracking-wider">
+                  {heading}
+                </h2>
+                <p>
+                  {bodyParts.map((part, i) => (
+                    <React.Fragment key={i}>
+                      {i > 0 && (
+                        <a
+                          href={`mailto:${supportEmail}`}
+                          className="text-[var(--gold)] font-medium hover:underline focus:outline-none"
+                        >
+                          {supportEmail}
+                        </a>
+                      )}
+                      {part}
+                    </React.Fragment>
+                  ))}
+                </p>
+              </section>
+            );
+          })}
 
         </div>
       </div>

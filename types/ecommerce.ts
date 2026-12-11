@@ -239,6 +239,7 @@ export interface StoreSettings {
   aboutPageConfig?: string;
   faqPageConfig?: string;
   contactPageConfig?: string;
+  privacyPageConfig?: string;
 
   // Dynamic gateway visibility and helper descriptor properties
   enableOnlinePayment?: boolean;

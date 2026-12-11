@@ -21,6 +21,7 @@ const MODEL_ENTITIES: Array<{ model: TranslatableModel; key: string; label: stri
   { model: "aboutPage", key: "aboutPage", label: "About Page", fields: TRANSLATABLE_FIELDS.aboutPage },
   { model: "faqPage", key: "faqPage", label: "FAQ Page", fields: TRANSLATABLE_FIELDS.faqPage },
   { model: "contactPage", key: "contactPage", label: "Contact Page", fields: TRANSLATABLE_FIELDS.contactPage },
+  { model: "privacyPage", key: "privacyPage", label: "Privacy Page", fields: TRANSLATABLE_FIELDS.privacyPage },
 ];
 
 const EDITABLE_LANGUAGES = CONTENT_LANGUAGES.filter((l) => l !== "en");
@@ -62,6 +63,9 @@ const FIELD_LABELS: Record<string, string> = {
   contactAtelierHeading: "Contact Page — Info Card Heading",
   contactHoursValue: "Contact Page — Concierge Hours",
   contactFormTitle: "Contact Page — Form Heading",
+  privacyKicker: "Privacy Page — Kicker",
+  privacyTitle: "Privacy Page — Title",
+  privacySectionsConfig: "Privacy Page — Policy Sections",
   designerNote: "Designer Note / Quote",
   description: "Description",
   question: "Question",
