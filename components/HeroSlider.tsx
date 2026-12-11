@@ -16,11 +16,17 @@ import Link from "next/link";
 import { DEMO_HERO_SLIDES } from "@/lib/demoData";
 import { ChevronLeft, ChevronRight, Volume2, VolumeX, Play } from "lucide-react";
 import { useTranslation } from "@/context/LanguageContext";
+import { useProducts } from "@/context/ProductsContext";
 import type { LocalizedTranslations } from "@/lib/i18n-content";
 import { localizeText } from "@/lib/i18n-content";
 import { MagneticButton } from "@/components/MagneticButton";
 
 const SLIDE_DURATION = 6500;
+
+const POSTMESSAGE_ORIGINS: Record<string, string> = {
+  youtube: "https://www.youtube.com",
+  vimeo: "https://player.vimeo.com",
+};
 
 export interface Slide {
   id: string;
@@ -67,29 +73,28 @@ function getVideoSource(url: string) {
   return { provider: "direct", ytId: null, embedUrl: cleanUrl };
 }
 
-export const HeroSlider: FC<HeroSliderProps> = ({ initialSlides }): JSX.Element => {
-  const { language } = useTranslation();
-  // Initialize slides from props, localStorage cache, or fallback.
+export const HeroSlider: FC<HeroSliderProps> = ({ initialSlides }): JSX.Element | null => {
+  const { language, t } = useTranslation();
+  const { storeSettings } = useProducts();
+  const brandName = storeSettings?.storeName || "Maison";
+
+  // Initialize slides from props (the server always provides an array — demo
+  // slides on outage, an empty array when the admin intentionally emptied the
+  // slider), then localStorage cache, then demo fallback.
   const [slides, setSlides] = useState<Slide[]>(() => {
-    if (initialSlides && initialSlides.length > 0) return initialSlides;
+    if (Array.isArray(initialSlides)) return initialSlides;
     if (typeof window !== "undefined") {
       const cached = localStorage.getItem("maison_cached_hero_slides");
       if (cached) {
         try {
           const parsed = JSON.parse(cached);
-          if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+          if (Array.isArray(parsed)) return parsed;
         } catch (e) {
           console.warn("[HeroSlider] Error parsing cached hero slides:", e);
         }
       }
     }
     return DEMO_HERO_SLIDES as Slide[];
-  });
-
-  const [isLoading, setIsLoading] = useState<boolean>(() => {
-    if (initialSlides && initialSlides.length > 0) return false;
-    if (typeof window !== "undefined" && localStorage.getItem("maison_cached_hero_slides")) return false;
-    return false;
   });
 
   const [current, setCurrent] = useState<number>(0);
@@ -145,25 +150,25 @@ export const HeroSlider: FC<HeroSliderProps> = ({ initialSlides }): JSX.Element 
     }
   }, [current, slides]);
 
-  // Sync with server-provided initial slides and cache them.
+  // Sync with server-provided initial slides and cache them (an intentionally
+  // emptied slider is respected — empty stays empty).
   useEffect(() => {
-    if (initialSlides && initialSlides.length > 0) {
+    if (Array.isArray(initialSlides)) {
       setSlides(initialSlides);
       if (typeof window !== "undefined") {
         localStorage.setItem("maison_cached_hero_slides", JSON.stringify(initialSlides));
       }
-      setIsLoading(false);
     }
   }, [initialSlides]);
 
-  // Fetch live hero slides from the API.
+  // Fetch live hero slides from the API (empty arrays are honored as-is).
   useEffect(() => {
     const fetchHeroSlides = async () => {
       try {
         const res = await fetch("/api/hero-slides");
         if (res.ok) {
           const data = await res.json();
-          if (Array.isArray(data) && data.length > 0) {
+          if (Array.isArray(data)) {
             setSlides(data);
             if (typeof window !== "undefined") {
               localStorage.setItem("maison_cached_hero_slides", JSON.stringify(data));
@@ -172,8 +177,6 @@ export const HeroSlider: FC<HeroSliderProps> = ({ initialSlides }): JSX.Element 
         }
       } catch (err) {
         console.error("Hero slides fetch error:", err);
-      } finally {
-        setIsLoading(false);
       }
     };
 
@@ -205,10 +208,12 @@ export const HeroSlider: FC<HeroSliderProps> = ({ initialSlides }): JSX.Element 
     }
   };
 
-  // Touch swipe handlers for mobile.
+  // Touch swipe handlers for mobile. touchEndX is seeded with the start
+  // position so a plain tap (no movement) never registers as a swipe.
   const handleTouchStart = (e: React.TouchEvent<HTMLElement>): void => {
     setIsPaused(true);
     setTouchStartX(e.targetTouches[0].clientX);
+    setTouchEndX(e.targetTouches[0].clientX);
   };
 
   const handleTouchMove = (e: React.TouchEvent<HTMLElement>): void => {
@@ -238,6 +243,18 @@ export const HeroSlider: FC<HeroSliderProps> = ({ initialSlides }): JSX.Element 
     return () => clearTimeout(timer);
   }, [current, slides.length, isPaused, prefersReducedMotion, nextSlide]);
 
+  // Sends a command to an embedded player using its real origin
+  // (never "*", so no data leaks to other origins).
+  const postToEmbed = (iframe: HTMLIFrameElement | null, provider: string, payload: object): void => {
+    const origin = POSTMESSAGE_ORIGINS[provider];
+    if (!iframe?.contentWindow || !origin) return;
+    try {
+      iframe.contentWindow.postMessage(JSON.stringify(payload), origin);
+    } catch (e) {
+      console.warn("Embed postMessage notice:", e);
+    }
+  };
+
   // Audio toggle handler for video slides.
   const toggleAudio = () => {
     const newMuteState = !isMuted;
@@ -249,28 +266,24 @@ export const HeroSlider: FC<HeroSliderProps> = ({ initialSlides }): JSX.Element 
 
     const videoInfo = getVideoSource(activeSlide.mediaUrl);
 
-    try {
-      const directVid = videoRefs.current[current];
-      if (directVid) {
-        directVid.muted = newMuteState;
-      }
+    const directVid = videoRefs.current[current];
+    if (directVid) {
+      directVid.muted = newMuteState;
+    }
 
-      const iframe = iframeRefs.current[current];
-      if (iframe && iframe.contentWindow) {
-        if (videoInfo.provider === "youtube") {
-          const func = newMuteState ? "mute" : "unMute";
-          iframe.contentWindow.postMessage(JSON.stringify({ event: "command", func, args: [] }), "*");
-        } else if (videoInfo.provider === "vimeo") {
-          const val = newMuteState ? 0 : 1;
-          iframe.contentWindow.postMessage(JSON.stringify({ method: "setVolume", value: val }), "*");
-        }
+    const iframe = iframeRefs.current[current];
+    if (iframe && iframe.contentWindow) {
+      if (videoInfo.provider === "youtube") {
+        postToEmbed(iframe, "youtube", { event: "command", func: newMuteState ? "mute" : "unMute", args: [] });
+      } else if (videoInfo.provider === "vimeo") {
+        postToEmbed(iframe, "vimeo", { method: "setVolume", value: newMuteState ? 0 : 1 });
       }
-    } catch (e) {
-      console.warn("Audio toggle notice:", e);
     }
   };
 
-  // Video play/pause synchronization.
+  // Video play/pause synchronization — direct <video> elements are paused and
+  // embedded players receive play/pause commands so only the active slide's
+  // video runs in the background.
   useEffect(() => {
     videoRefs.current.forEach((video, idx) => {
       if (video) {
@@ -282,35 +295,23 @@ export const HeroSlider: FC<HeroSliderProps> = ({ initialSlides }): JSX.Element 
         }
       }
     });
-  }, [current, isMuted, isSaveDataMode]);
 
-  // Loading state skeleton.
-  if (isLoading) {
-    return (
-      <div className="relative w-full h-[100dvh] md:h-[80vh] lg:h-[85vh] bg-stone-950 flex flex-col justify-end px-6 md:px-16 lg:px-24 pb-32 md:pb-24 lg:pb-28 overflow-hidden select-none font-sans">
-        <div className="absolute inset-0 bg-gradient-to-r from-stone-950 via-stone-900 to-stone-950 animate-pulse opacity-80" />
-        <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/40 to-transparent z-10" />
+    iframeRefs.current.forEach((iframe, idx) => {
+      const slide = slides[idx];
+      if (!slide || slide.type !== "video") return;
+      const info = getVideoSource(slide.mediaUrl);
+      if (info.provider !== "youtube" && info.provider !== "vimeo") return;
+      const isPlaying = idx === current && !isSaveDataMode;
+      if (info.provider === "youtube") {
+        postToEmbed(iframe, "youtube", { event: "command", func: isPlaying ? "playVideo" : "pauseVideo", args: [] });
+      } else {
+        postToEmbed(iframe, "vimeo", { method: isPlaying ? "play" : "pause" });
+      }
+    });
+  }, [current, isMuted, isSaveDataMode, slides]);
 
-        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 flex flex-col items-center gap-3 z-20">
-          <div className="relative w-16 h-16 rounded-full border border-[var(--gold)]/30 flex items-center justify-center bg-black/50 backdrop-blur-md shadow-2xl">
-            <div className="w-7 h-7 border-2 border-[var(--gold)] border-t-transparent rounded-full animate-spin" />
-          </div>
-          <span className="font-sans text-[8.5px] uppercase tracking-[0.4em] text-[var(--gold)] font-bold animate-pulse">
-            Loading Visuals...
-          </span>
-        </div>
-
-        <div className="relative z-20 space-y-4 max-w-2xl text-left">
-          <div className="h-3.5 w-36 bg-[var(--gold)]/20 rounded-full animate-pulse" />
-          <div className="space-y-2">
-            <div className="h-10 md:h-14 w-4/5 bg-white/10 rounded-2xl animate-pulse" />
-            <div className="h-10 md:h-14 w-3/5 bg-white/10 rounded-2xl animate-pulse" />
-          </div>
-          <div className="h-11 w-44 bg-[var(--gold)]/20 border border-[var(--gold)]/40 rounded-xl animate-pulse mt-4" />
-        </div>
-      </div>
-    );
-  }
+  // An intentionally emptied slider renders nothing — honest, not stale.
+  if (slides.length === 0) return null;
 
   const activeSlide = slides[current] || slides[0];
 
@@ -324,7 +325,7 @@ export const HeroSlider: FC<HeroSliderProps> = ({ initialSlides }): JSX.Element 
       onTouchStart={handleTouchStart}
       onTouchMove={handleTouchMove}
       onTouchEnd={handleTouchEnd}
-      aria-label="Maison Hero Slider Showcase"
+      aria-label={t("hero.sliderAria", "{brand} Hero Slider Showcase").replace("{brand}", brandName)}
       className="relative w-full h-[100dvh] md:h-[80vh] lg:h-[85vh] bg-black overflow-hidden select-none font-sans focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--gold)]/50"
     >
       {slides.map((slide, index) => {
@@ -369,6 +370,19 @@ export const HeroSlider: FC<HeroSliderProps> = ({ initialSlides }): JSX.Element 
                   }`}
                 />
               )
+            ) : slide.type === "video" ? (
+              /* Data-saver fallback: a video URL is never fed to <Image> —
+                 show an honest static panel instead of a broken frame. */
+              <div className="absolute inset-0 bg-gradient-to-br from-stone-950 via-black to-stone-950 flex items-center justify-center">
+                <div className="flex flex-col items-center gap-3 text-center px-6">
+                  <div className="w-14 h-14 rounded-full border border-[var(--gold)]/40 bg-black/50 backdrop-blur-md flex items-center justify-center">
+                    <Play size={20} className="text-[var(--gold)]" />
+                  </div>
+                  <span className="text-[9px] uppercase tracking-[0.3em] text-[var(--muted)] font-bold">
+                    {t("hero.dataSaverVideo", "Video hidden to save data")}
+                  </span>
+                </div>
+              </div>
             ) : (
               <div className={`relative w-full h-full ${isActive && !prefersReducedMotion ? "animate-kenburns" : ""}`}>
                 <Image
@@ -416,8 +430,8 @@ export const HeroSlider: FC<HeroSliderProps> = ({ initialSlides }): JSX.Element 
           type="button"
           onClick={toggleAudio}
           className="absolute bottom-28 right-5 md:bottom-12 md:right-12 z-40 bg-black/70 backdrop-blur-md border border-[var(--gold)]/50 text-[var(--gold)] w-10 h-10 md:w-11 md:h-11 rounded-full flex items-center justify-center cursor-pointer hover:bg-[var(--gold)] hover:text-black transition-all duration-300 shadow-xl active:scale-95"
-          aria-label={isMuted ? "Unmute video audio" : "Mute video audio"}
-          title={isMuted ? "Unmute Audio" : "Mute Audio"}
+          aria-label={isMuted ? t("hero.unmuteAria", "Unmute video audio") : t("hero.muteAria", "Mute video audio")}
+          title={isMuted ? t("hero.unmuteTitle", "Unmute Audio") : t("hero.muteTitle", "Mute Audio")}
         >
           {isMuted ? <VolumeX size={16} /> : <Volume2 size={16} className="animate-pulse" />}
         </button>
@@ -430,7 +444,7 @@ export const HeroSlider: FC<HeroSliderProps> = ({ initialSlides }): JSX.Element 
           onClick={() => setIsPaused(false)}
           className="absolute top-24 left-6 md:top-28 md:left-12 z-30 flex items-center gap-1.5 bg-black/70 backdrop-blur-md px-3.5 py-1.5 rounded-full border border-[var(--gold)]/40 text-[8px] uppercase tracking-widest text-[var(--gold)] font-bold animate-fadein cursor-pointer hover:bg-[var(--gold)] hover:text-black transition-colors"
         >
-          <Play size={10} /> Resume Auto-Play
+          <Play size={10} /> {t("hero.resumeAutoPlay", "Resume Auto-Play")}
         </button>
       )}
 
@@ -444,7 +458,7 @@ export const HeroSlider: FC<HeroSliderProps> = ({ initialSlides }): JSX.Element 
               prevSlide();
             }}
             className="hidden md:flex absolute top-1/2 -translate-y-1/2 left-4 md:left-8 z-30 bg-black/35 backdrop-blur-sm border border-white/15 text-white hover:text-[var(--gold)] hover:border-[var(--gold)] w-9 h-9 md:w-11 md:h-11 rounded-full items-center justify-center cursor-pointer transition-all active:scale-95"
-            aria-label="Previous slide (Left Arrow)"
+            aria-label={t("hero.prevSlideAria", "Previous slide (Left Arrow)")}
           >
             <ChevronLeft size={16} />
           </button>
@@ -456,14 +470,14 @@ export const HeroSlider: FC<HeroSliderProps> = ({ initialSlides }): JSX.Element 
               nextSlide();
             }}
             className="hidden md:flex absolute top-1/2 -translate-y-1/2 right-4 md:right-8 z-30 bg-black/35 backdrop-blur-sm border border-white/15 text-white hover:text-[var(--gold)] hover:border-[var(--gold)] w-9 h-9 md:w-11 md:h-11 rounded-full items-center justify-center cursor-pointer transition-all active:scale-95"
-            aria-label="Next slide (Right Arrow)"
+            aria-label={t("hero.nextSlideAria", "Next slide (Right Arrow)")}
           >
             <ChevronRight size={16} />
           </button>
 
           {/* Slide counter */}
           <div className="absolute top-24 right-6 md:top-28 md:right-12 lg:right-20 z-30 text-white/60 font-sans text-xs tracking-widest font-semibold font-mono">
-            <span className="text-[var(--gold)] font-bold">0{current + 1}</span> / 0{slides.length}
+            <span className="text-[var(--gold)] font-bold">{String(current + 1).padStart(2, "0")}</span> / {String(slides.length).padStart(2, "0")}
           </div>
         </>
       )}

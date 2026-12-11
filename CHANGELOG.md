@@ -3,6 +3,33 @@
 All notable changes to MAISON are documented here. Per-version feature details
 also live in [`README.md`](./README.md#-version-history--changelog).
 
+## [1.3.82] — Home Audit Pass 1: Hero Slider Fixes
+
+### Fixed
+- **Taps no longer skip slides.** `touchEndX` is now seeded with the touch
+  start position, so a plain tap (including on the CTA) never registers as a
+  swipe; only a real ≥75px swipe navigates.
+- **Data-saver mode no longer feeds video URLs to `<Image>`.** Video slides
+  under data-saver/restricted connections render an honest static panel
+  ("Video hidden to save data", i18n `hero.dataSaverVideo`, en/bn/ar) instead
+  of a broken image frame.
+- **Only the active slide's video runs.** Non-active embedded players
+  (YouTube/Vimeo) now receive `pauseVideo`/`pause` commands and the active one
+  receives play — previously every embedded iframe autoplayed simultaneously
+  behind `opacity-0`.
+- **`postMessage` targets real origins** (`https://www.youtube.com`,
+  `https://player.vimeo.com`) instead of `"*"`.
+- **Slide counter is padded dynamically** — 10+ slides no longer render as
+  "010".
+- **Dead loading skeleton removed** — the `isLoading` state could never become
+  true (the server always provides initial slides).
+- **Slider chrome is translated** (aria labels, resume button, audio toggle —
+  new `hero.*` keys in en/bn/ar) and the brand name now comes from store
+  settings instead of a hardcoded "Maison".
+- **An intentionally emptied slider renders nothing.** Empty slide arrays from
+  the API/cache are honored instead of resurrecting stale cached or demo
+  slides; the DB-outage demo fallback (server-provided) still works.
+
 ## [1.3.81] — Footer Audit Pass: Honest Payment Badges, Link Hygiene, Cleanup
 
 ### Fixed

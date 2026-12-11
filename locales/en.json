@@ -882,6 +882,17 @@
       "badgePrivacy": "100% Privacy Protected"
     }
   },
+  "hero": {
+    "sliderAria": "{brand} Hero Slider Showcase",
+    "resumeAutoPlay": "Resume Auto-Play",
+    "prevSlideAria": "Previous slide (Left Arrow)",
+    "nextSlideAria": "Next slide (Right Arrow)",
+    "unmuteAria": "Unmute video audio",
+    "muteAria": "Mute video audio",
+    "unmuteTitle": "Unmute Audio",
+    "muteTitle": "Mute Audio",
+    "dataSaverVideo": "Video hidden to save data"
+  },
   "footer": {
     "brandDesc": "Established on the philosophy of patience and precision. Crafting timeless heritage goods intended to last generations.",
     "copyright": "reserves. All rights protected.",
