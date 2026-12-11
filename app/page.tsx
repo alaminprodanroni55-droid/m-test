@@ -15,6 +15,7 @@ import { getStoreStats } from "@/lib/stats";
 import { DEMO_HERO_SLIDES, DEMO_PRESS_LOGOS, DEMO_LOOKBOOK } from "@/lib/demoData";
 import type { LookbookItem } from "@/components/Lookbook";
 import type { AdminHeroSlide, AdminHomeSection, AdminStatItem } from "@/types/admin";
+import type { UGCItem } from "@/components/InstagramUGCGallery";
 import type { Product, StoreSettings } from "@/types/ecommerce";
 import type { PressLogoItem } from "@/components/PressLogosSection";
 
@@ -45,16 +46,18 @@ export default async function HomePage() {
   let dbPress: PressLogoItem[] = DEMO_PRESS_LOGOS as unknown as PressLogoItem[];
   let dbLooks: LookbookItem[] = DEMO_LOOKBOOK as unknown as LookbookItem[];
   let stats: AdminStatItem[] = [];
+  let ugcPosts: UGCItem[] = [];
 
   try {
     // Execute all asynchronous data queries concurrently for optimal Time-To-First-Byte (TTFB).
-    const [fetchedProducts, setting, slides, press, lookbooks, fetchedStats] = await Promise.all([
+    const [fetchedProducts, setting, slides, press, lookbooks, fetchedStats, fetchedUgc] = await Promise.all([
       getCachedProducts(),
       getCachedStoreSettings(),
       prisma.heroSlide.findMany({ orderBy: { order: "asc" } }),
       prisma.pressLogo.findMany({ orderBy: { order: "asc" } }),
       getCachedLookbooks(),
       getStoreStats(false),
+      prisma.ugcPost.findMany({ orderBy: { date: "desc" } }),
     ]);
 
     if (fetchedProducts && fetchedProducts.length > 0) {
@@ -74,6 +77,11 @@ export default async function HomePage() {
     }
     if (fetchedStats && fetchedStats.length > 0) {
       stats = fetchedStats;
+    }
+    // UGC posts are only ever real admin-configured content — an empty or
+    // unreachable database leaves the list empty and the section hidden.
+    if (fetchedUgc && fetchedUgc.length > 0) {
+      ugcPosts = fetchedUgc as unknown as UGCItem[];
     }
   } catch (_error) {
     // Log a non-blocking diagnostic message in the console without crashing the client interface.
@@ -109,6 +117,7 @@ export default async function HomePage() {
       initialPressLogos={dbPress}
       initialLooks={dbLooks}
       initialStats={stats}
+      initialUgcPosts={ugcPosts}
     />
   );
 }

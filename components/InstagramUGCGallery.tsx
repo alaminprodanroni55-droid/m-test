@@ -3,27 +3,27 @@
 // user-generated content (UGC) posts with product tagging. Each UGC post
 // shows an image, username, and likes count, with a hover overlay for quick
 // product addition. Clicking a post opens a modal with product details,
-// size selection, and add-to-cart functionality. The gallery fetches UGC
-// posts from the API and caches them in localStorage for faster subsequent loads.
+// size selection, and add-to-cart functionality. The gallery renders only
+// admin-configured posts (server props or the live API) and hides entirely
+// when none are configured.
 
 "use client";
 
 /** Shoppable Instagram Social Feed */
 
 import type { FC } from "react";
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect, useCallback, useRef } from "react";
 import { createPortal } from "react-dom";
 import Image from "next/image";
-import "next/link";
 import { useCart } from "@/context/CartContext";
 import { useProducts } from "@/context/ProductsContext";
 import { useFeedback } from "@/context/FeedbackContext";
 import { ShoppingBag, X, ExternalLink, Instagram, Heart, Sparkles, Check } from "lucide-react";
 import type { Product } from "@/types/ecommerce";
-import { DEMO_UGC_POSTS } from "@/lib/demoData";
 import { useTranslation } from "@/context/LanguageContext";
 import { localizeText } from "@/lib/i18n-content";
 import { KineticTitle } from "@/components/KineticTitle";
+import { useModalKeyboard } from "@/components/header/useModalKeyboard";
 
 export interface UGCItem {
   id: string;
@@ -65,28 +65,15 @@ export const InstagramUGCGallery: FC<InstagramUGCGalleryProps> = ({
 
   const [isClient, setIsClient] = useState(false);
 
-  // Initialize UGC items from props, localStorage cache, or fallback.
-  const [items, setItems] = useState<UGCItem[]>(() => {
-    if (initialUgcPosts && initialUgcPosts.length > 0) return initialUgcPosts;
-    if (typeof window !== "undefined") {
-      const cached = localStorage.getItem("maison_cached_ugc");
-      if (cached) {
-        try {
-          const parsed = JSON.parse(cached);
-          if (Array.isArray(parsed) && parsed.length > 0) return parsed;
-        } catch (e) {
-          console.warn("[InstagramUGCGallery] Error parsing cached UGC posts:", e);
-        }
-      }
-    }
-    return DEMO_UGC_POSTS as UGCItem[];
-  });
+  // Initializes UGC items from server-provided props only — no fabricated
+  // defaults; the live API fetch fills in configured posts after mount.
+  const [items, setItems] = useState<UGCItem[]>(() =>
+    initialUgcPosts && initialUgcPosts.length > 0 ? initialUgcPosts : []
+  );
 
-  const [isLoading, setIsLoading] = useState<boolean>(() => {
-    if (initialUgcPosts && initialUgcPosts.length > 0) return false;
-    if (typeof window !== "undefined" && localStorage.getItem("maison_cached_ugc")) return false;
-    return true;
-  });
+  const [isLoading, setIsLoading] = useState<boolean>(
+    () => !initialUgcPosts || initialUgcPosts.length === 0
+  );
 
   const [activeItem, setActiveItem] = useState<UGCItem | null>(null);
   const [hoveredItem, setHoveredItem] = useState<string | null>(null);
@@ -94,6 +81,8 @@ export const InstagramUGCGallery: FC<InstagramUGCGalleryProps> = ({
   // Track selected variant index per product
   const [selectedVariants, setSelectedVariants] = useState<Record<number, number>>({});
   const [addedMap, setAddedMap] = useState<Record<string, boolean>>({});
+
+  const modalRef = useRef<HTMLDivElement | null>(null);
 
   // Provides haptic feedback on supported mobile devices.
   const triggerHaptic = useCallback(() => {
@@ -108,27 +97,13 @@ export const InstagramUGCGallery: FC<InstagramUGCGalleryProps> = ({
     setIsClient(true);
   }, []);
 
-  // Close the modal with the Escape key.
-  useEffect(() => {
-    if (!activeItem) return;
+  // Shared modal keyboard behavior: Escape closes and Tab stays trapped.
+  useModalKeyboard(!!activeItem, () => setActiveItem(null), modalRef);
 
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        setActiveItem(null);
-      }
-    };
-
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [activeItem]);
-
-  // Sync with server-provided initial data and cache it.
+  // Sync with server-provided initial data.
   useEffect(() => {
     if (initialUgcPosts && initialUgcPosts.length > 0) {
       setItems(initialUgcPosts);
-      if (typeof window !== "undefined") {
-        localStorage.setItem("maison_cached_ugc", JSON.stringify(initialUgcPosts));
-      }
       setIsLoading(false);
     }
   }, [initialUgcPosts]);
@@ -142,13 +117,10 @@ export const InstagramUGCGallery: FC<InstagramUGCGalleryProps> = ({
           const data = await res.json();
           if (Array.isArray(data) && data.length > 0) {
             setItems(data);
-            if (typeof window !== "undefined") {
-              localStorage.setItem("maison_cached_ugc", JSON.stringify(data));
-            }
           }
         }
-      } catch (err) {
-        console.error("UGC fetch error:", err);
+      } catch {
+        // Server-rendered initial posts stay visible on transient failures.
       } finally {
         setIsLoading(false);
       }
@@ -231,12 +203,23 @@ export const InstagramUGCGallery: FC<InstagramUGCGalleryProps> = ({
           return (
             <div
               key={item.id}
-              className="relative aspect-square overflow-hidden group cursor-pointer bg-[var(--bg)] border border-[var(--border)]/60 rounded-2xl shadow-sm hover:border-[var(--gold)]/60 transition-all duration-300"
+              role="button"
+              tabIndex={0}
+              aria-haspopup="dialog"
+              aria-label={`${item.username} · ${t("home.ugc.quickAdd", "Quick Add")}`}
+              className="relative aspect-square overflow-hidden group cursor-pointer bg-[var(--bg)] border border-[var(--border)]/60 rounded-2xl shadow-sm hover:border-[var(--gold)]/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--gold)]/50 transition-all duration-300"
               onMouseEnter={() => setHoveredItem(item.id)}
               onMouseLeave={() => setHoveredItem(null)}
               onClick={() => {
                 triggerHaptic();
                 setActiveItem(item);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  triggerHaptic();
+                  setActiveItem(item);
+                }
               }}
             >
               <Image
@@ -303,8 +286,11 @@ export const InstagramUGCGallery: FC<InstagramUGCGalleryProps> = ({
             onClick={() => setActiveItem(null)}
           >
             <div
+              ref={modalRef}
               onClick={(e) => e.stopPropagation()}
               data-lenis-prevent="true"
+              role="dialog"
+              aria-modal="true"
               className="bg-[var(--card-bg)] border border-[var(--gold)]/40 rounded-3xl max-w-2xl w-full max-h-[92dvh] overflow-y-auto no-scrollbar shadow-2xl relative text-left my-auto"
             >
               {/* Close button positioned within safe boundary */}
@@ -326,7 +312,6 @@ export const InstagramUGCGallery: FC<InstagramUGCGalleryProps> = ({
                     fill
                     sizes="(max-width: 768px) 100vw, 400px"
                     className="object-cover"
-                    priority
                   />
                   <div className="absolute bottom-3 left-3 bg-black/80 backdrop-blur-md px-3 py-1 rounded-full text-[8.5px] text-white/90 font-medium font-mono border border-white/15 flex items-center gap-1.5 shadow-md">
                     <Heart size={11} className="text-red-500 fill-red-500" />
@@ -466,7 +451,9 @@ export const InstagramUGCGallery: FC<InstagramUGCGalleryProps> = ({
                               onClick={triggerHaptic}
                               className="w-full py-2.5 border border-[var(--border)] hover:border-[var(--gold)] text-[8.5px] font-bold uppercase tracking-wider text-center rounded-xl transition-all flex items-center justify-center gap-1.5 hover:bg-[var(--bg)]"
                             >
-                              <Instagram size={11} /> View Original Post <ExternalLink size={10} />
+                              <Instagram size={11} />{" "}
+                              {t("home.ugc.viewOriginalPost", "View Original Post")}{" "}
+                              <ExternalLink size={10} />
                             </a>
                           )}
                         </div>

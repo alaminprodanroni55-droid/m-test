@@ -11,7 +11,6 @@ import { z } from "zod";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { DEMO_UGC_POSTS } from "@/lib/demoData";
 import { handleApiError } from "@/lib/error-handler";
 
 export const dynamic = "force-dynamic";
@@ -24,27 +23,20 @@ const UgcPostSchema = z.object({
   instagramUrl: z.union([z.string().max(600), z.null()]).optional(),
 });
 
-// GET handler: retrieves all UGC posts with automated fallback seeding
+// GET handler: retrieves all UGC posts, newest first. An unconfigured gallery
+// returns an empty list — demo content is never fabricated for the public
+// storefront; the admin UGC tab keeps the starter template.
 export async function GET() {
   try {
-    let posts = await prisma.ugcPost.findMany({
+    const posts = await prisma.ugcPost.findMany({
       orderBy: { date: "desc" },
     });
 
-    // Auto-seed default UGC posts if database collection is empty
-    if (posts.length === 0) {
-      await prisma.ugcPost.createMany({
-        data: DEMO_UGC_POSTS.map(({ id: _id, ...item }) => item),
-      });
-      posts = await prisma.ugcPost.findMany({
-        orderBy: { date: "desc" },
-      });
-    }
-
-    return NextResponse.json(posts.length > 0 ? posts : DEMO_UGC_POSTS);
+    return NextResponse.json(posts);
   } catch (_error) {
-    // Return centralized demo UGC posts if database query fails
-    return NextResponse.json(DEMO_UGC_POSTS);
+    // Fail closed: an unreachable database renders no gallery rather than
+    // inventing patron posts.
+    return NextResponse.json([]);
   }
 }
 
