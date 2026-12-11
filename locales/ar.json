@@ -53,6 +53,7 @@
     "popular_categories": "فئات المتجر الشائعة",
     "matching_results": "النتائج المطابقة ({count})",
     "no_match": "لا يوجد تطابق تام مع \"{query}\".",
+    "catalog_loading": "جارٍ فحص الكتالوج…",
     "member_active": "العضو نشط",
     "private_access": "وصول خاص",
     "sign_in_register": "تسجيل الدخول / التسجيل ➔",

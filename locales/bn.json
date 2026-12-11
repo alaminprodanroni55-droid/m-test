@@ -53,6 +53,7 @@
     "popular_categories": "জনপ্রিয় স্টোর ক্যাটেগরি",
     "matching_results": "মিল পাওয়া ফলাফল ({count})",
     "no_match": "\"{query}\"-এর জন্য সঠিক মিল পাওয়া যায়নি।",
+    "catalog_loading": "ক্যাটালগ যাচাই করা হচ্ছে…",
     "member_active": "সদস্য সক্রিয়",
     "private_access": "প্রাইভেট অ্যাক্সেস",
     "sign_in_register": "সাইন ইন / রেজিস্টার ➔",

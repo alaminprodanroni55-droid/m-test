@@ -24,6 +24,7 @@ export interface Coupon {
 
 interface ProductsContextType {
   products: Product[];
+  catalogReady: boolean;
   addProduct: (newProduct: Omit<Product, "id" | "rating" | "reviewsCount">) => Promise<{ success: boolean; error?: string }>;
   updateProduct: (id: number, updatedProduct: Partial<Product>) => void;
   updateProductPrice: (id: number, adjustment: number) => void;
@@ -89,6 +90,9 @@ interface ProductsProviderProps {
 
 export function ProductsProvider({ children, initialStoreSettings }: ProductsProviderProps) {
   const [products, setProducts] = useState<Product[]>([]);
+  // False until the first catalog fetch settles (live data or honest fallback),
+  // so consumers can tell "still loading" from "intentionally empty".
+  const [catalogReady, setCatalogReady] = useState<boolean>(false);
   const [sizeCharts, setSizeCharts] = useState<SizeChartTemplate[]>([]);
   const [shippingZones, setShippingZones] = useState<ShippingZone[]>(DEMO_SHIPPING_ZONES);
   const [coupons, setCoupons] = useState<Coupon[]>([]);
@@ -133,6 +137,8 @@ export function ProductsProvider({ children, initialStoreSettings }: ProductsPro
         }
       } catch (_e) {
         setProducts(PRODUCTS_DATA);
+      } finally {
+        setCatalogReady(true);
       }
     };
 
@@ -413,13 +419,13 @@ export function ProductsProvider({ children, initialStoreSettings }: ProductsPro
 
   const productsValue = useMemo(
     () => ({
-      products, addProduct, updateProduct, updateProductPrice, deleteProduct,
+      products, catalogReady, addProduct, updateProduct, updateProductPrice, deleteProduct,
       sizeCharts, addSizeChart, updateSizeChart, deleteSizeChart,
       shippingZones, addShippingZone, updateShippingZone, deleteShippingZone,
       coupons, addCoupon, updateCoupon, deleteCoupon,
       storeSettings
     }),
-    [products, sizeCharts, shippingZones, coupons, storeSettings, addProduct, updateProduct, updateProductPrice, deleteProduct, addSizeChart, updateSizeChart, deleteSizeChart, addShippingZone, updateShippingZone, deleteShippingZone, addCoupon, updateCoupon, deleteCoupon]
+    [products, catalogReady, sizeCharts, shippingZones, coupons, storeSettings, addProduct, updateProduct, updateProductPrice, deleteProduct, addSizeChart, updateSizeChart, deleteSizeChart, addShippingZone, updateShippingZone, deleteShippingZone, addCoupon, updateCoupon, deleteCoupon]
   );
 
   return (
