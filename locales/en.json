@@ -366,6 +366,8 @@
       "autoDetect": "Auto-Detect My GPS Location",
       "detecting": "Acquiring GPS Coordinates...",
       "searchPlaceholder": "SEARCH CITY OR OUTLET...",
+      "searchAria": "Search frequently asked questions",
+      "clearSearch": "Clear search",
       "sortedLabel": "Outlets Sorted by Distance to You",
       "directoryLabel": "Boutique Outlets Directory",
       "cardTitle": "Click to view and focus location on map",

@@ -2,7 +2,8 @@
 // This API endpoint manages frequently asked questions (FAQs) displayed on the
 // support page. It provides a public GET endpoint to retrieve all FAQs ordered
 // by their display order, and admin-protected POST and DELETE endpoints for
-// creating and removing FAQ items. Default FAQs are seeded if none exist.
+// creating and removing FAQ items. FAQs are only ever real admin-configured
+// content — nothing is ever seeded or fabricated for the storefront.
 
 import { NextResponse } from "next/server";
 import { z } from "zod";
@@ -19,37 +20,14 @@ const FaqSchema = z.object({
   order: z.coerce.number().int().nonnegative().default(0),
 });
 
-// Default FAQ set used to seed the database when no FAQs are present.
-const DEFAULT_FAQS = [
-  {
-    question: "What are your shipping options and delivery times?",
-    answer: "We offer complimentary worldwide insured express shipping on all orders exceeding $150. Standard delivery averages 2-3 business days within the US & Europe.",
-    order: 0,
-  },
-  {
-    question: "What is your return and exchange policy?",
-    answer: "We offer easy complimentary return collections within 14 days of shipment arrival. Simply navigate to your Account Dashboard under 'Orders'.",
-    order: 1,
-  },
-  {
-    question: "How do I find the right size?",
-    answer: "We recommend using our interactive 'AI Fit Finder' located on each product page for automated sizing calibration.",
-    order: 2,
-  },
-];
-
 // GET handler: retrieves all FAQs, ordered by the 'order' field ascending.
-// If no FAQs exist, seeds the database with default items and returns them.
+// An unconfigured collection returns an empty list — invented policy claims
+// (shipping/return promises) are never fabricated for the public storefront.
 export async function GET() {
   try {
-    let faqs = await prisma.faq.findMany({
+    const faqs = await prisma.faq.findMany({
       orderBy: { order: "asc" },
     });
-
-    if (faqs.length === 0) {
-      await prisma.faq.createMany({ data: DEFAULT_FAQS });
-      faqs = await prisma.faq.findMany({ orderBy: { order: "asc" } });
-    }
 
     return NextResponse.json(faqs);
   } catch (error) {
