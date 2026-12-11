@@ -840,6 +840,7 @@
       "ariaPrevious": "পূর্ববর্তী কাহিনি",
       "ariaNext": "পরবর্তী কাহিনি",
       "ariaTrack": "টেস্টিমোনিয়াল স্লাইডার ট্র্যাক",
+      "ratingAria": "৫-এর মধ্যে {rating} রেটিং",
       "verifiedPatron": "যাচাইকৃত প্যাট্রন",
       "watchVideoStory": "ভিডিও কাহিনি দেখুন",
       "viewFullPhoto": "পূর্ণ ছবি দেখতে ক্লিক করুন",

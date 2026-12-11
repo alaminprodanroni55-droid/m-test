@@ -840,6 +840,7 @@
       "ariaPrevious": "Previous story",
       "ariaNext": "Next story",
       "ariaTrack": "Testimonials slider track",
+      "ratingAria": "Rated {rating} out of 5",
       "verifiedPatron": "Verified Patron",
       "watchVideoStory": "Watch Video Story",
       "viewFullPhoto": "Click to view full photo",

@@ -1,16 +1,14 @@
 // app/api/testimonials/route.ts
 // This API endpoint manages customer testimonials and success stories displayed
 // on the website. It provides a GET endpoint (public) to retrieve all testimonials
-// ordered by date (newest first), and POST and DELETE endpoints restricted to
-// admin users for creating and removing testimonials. Default stories are seeded
-// automatically when the collection is empty.
+// ordered by date (newest first), and POST, PATCH and DELETE endpoints restricted
+// to admin users. Testimonials are only ever real admin-configured content.
 
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { DEMO_TESTIMONIALS } from "@/lib/demoData";
 import { handleApiError } from "@/lib/error-handler";
 
 export const dynamic = "force-dynamic";
@@ -30,27 +28,20 @@ const TestimonialPatchSchema = TestimonialSchema.partial().and(
   z.object({ id: z.string().min(1).max(80) })
 );
 
-// GET handler: retrieves all testimonials with automated 5-story fallback seeding
+// GET handler: retrieves all testimonials, newest first. An unconfigured
+// collection returns an empty list — demo reviews are never fabricated for
+// the public storefront.
 export async function GET() {
   try {
-    let stories = await prisma.testimonial.findMany({
+    const stories = await prisma.testimonial.findMany({
       orderBy: { date: "desc" },
     });
 
-    // Auto-seed default 5 client stories if database collection is empty
-    if (stories.length === 0) {
-      await prisma.testimonial.createMany({
-        data: DEMO_TESTIMONIALS.map(({ id: _id, ...story }) => story),
-      });
-      stories = await prisma.testimonial.findMany({
-        orderBy: { date: "desc" },
-      });
-    }
-
-    return NextResponse.json(stories.length > 0 ? stories : DEMO_TESTIMONIALS);
+    return NextResponse.json(stories);
   } catch (_error) {
-    // Return centralized demo testimonials if database query fails
-    return NextResponse.json(DEMO_TESTIMONIALS);
+    // Fail closed: an unreachable database renders no testimonials rather
+    // than inventing patron reviews.
+    return NextResponse.json([]);
   }
 }
 

@@ -11,8 +11,8 @@ import Image from "next/image";
 import { Star, Quote, CheckCircle2, Camera, Video, X, ChevronLeft, ChevronRight, Sparkles } from "lucide-react";
 import { useProducts } from "@/context/ProductsContext";
 import { useTranslation } from "@/context/LanguageContext";
-import { DEMO_TESTIMONIALS } from "@/lib/demoData";
 import { KineticTitle } from "@/components/KineticTitle";
+import { useModalKeyboard } from "@/components/header/useModalKeyboard";
 
 export interface TestimonialItem {
   id: string;
@@ -120,31 +120,18 @@ export const TestimonialsSection: FC<TestimonialsSectionProps> = ({
 
   const [isClient, setIsClient] = useState(false);
 
-  // Initialize testimonials from props, localStorage cache, or empty array.
-  const [stories, setStories] = useState<TestimonialItem[]>(() => {
-    if (initialTestimonials && initialTestimonials.length > 0) return initialTestimonials;
-    if (typeof window !== "undefined") {
-      const cached = localStorage.getItem("maison_cached_testimonials");
-      if (cached) {
-        try {
-          const parsed = JSON.parse(cached);
-          if (Array.isArray(parsed) && parsed.length > 0) return parsed;
-        } catch (e) {
-          console.warn("[TestimonialsSection] Error parsing cached testimonials:", e);
-        }
-      }
-    }
-    return DEMO_TESTIMONIALS as TestimonialItem[];
-  });
+  // Initializes testimonials from server-provided props only — no fabricated
+  // defaults; the live API fetch fills in configured stories after mount.
+  const [stories, setStories] = useState<TestimonialItem[]>(() =>
+    initialTestimonials && initialTestimonials.length > 0 ? initialTestimonials : []
+  );
 
-  // Loading state based on whether we have data from props or cache.
-  const [isLoading, setIsLoading] = useState<boolean>(() => {
-    if (initialTestimonials && initialTestimonials.length > 0) return false;
-    if (typeof window !== "undefined" && localStorage.getItem("maison_cached_testimonials")) return false;
-    return true;
-  });
+  const [isLoading, setIsLoading] = useState<boolean>(
+    () => !initialTestimonials || initialTestimonials.length === 0
+  );
 
   const [activeMedia, setActiveMedia] = useState<{ type: "image" | "video"; url: string } | null>(null);
+  const lightboxRef = useRef<HTMLDivElement | null>(null);
 
   // Mouse drag scrolling state.
   const [isMouseDown, setIsMouseDown] = useState(false);
@@ -166,27 +153,13 @@ export const TestimonialsSection: FC<TestimonialsSectionProps> = ({
     setIsClient(true);
   }, []);
 
-  // Listen for Escape key to close the lightbox.
-  useEffect(() => {
-    if (!activeMedia) return;
+  // Shared lightbox keyboard behavior: Escape closes and Tab stays trapped.
+  useModalKeyboard(!!activeMedia, () => setActiveMedia(null), lightboxRef);
 
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        setActiveMedia(null);
-      }
-    };
-
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [activeMedia]);
-
-  // Sync with initial props and cache.
+  // Sync with initial props.
   useEffect(() => {
     if (initialTestimonials && initialTestimonials.length > 0) {
       setStories(initialTestimonials);
-      if (typeof window !== "undefined") {
-        localStorage.setItem("maison_cached_testimonials", JSON.stringify(initialTestimonials));
-      }
       setIsLoading(false);
     }
   }, [initialTestimonials]);
@@ -200,13 +173,10 @@ export const TestimonialsSection: FC<TestimonialsSectionProps> = ({
           const data = await res.json();
           if (Array.isArray(data) && data.length > 0) {
             setStories(data);
-            if (typeof window !== "undefined") {
-              localStorage.setItem("maison_cached_testimonials", JSON.stringify(data));
-            }
           }
         }
-      } catch (err) {
-        console.error("Testimonials fetch error:", err);
+      } catch {
+        // Server-rendered initial stories stay visible on transient failures.
       } finally {
         setIsLoading(false);
       }
@@ -343,9 +313,13 @@ export const TestimonialsSection: FC<TestimonialsSectionProps> = ({
             <div>
               {/* Star rating and verified badge */}
               <div className="flex justify-between items-center mb-4 sm:mb-5">
-                <div className="flex gap-1 text-[var(--gold)]">
+                <div
+                  className="flex gap-1 text-[var(--gold)]"
+                  role="img"
+                  aria-label={t("home.testimonials.ratingAria", "Rated {rating} out of 5").replace("{rating}", String(Math.round(item.rating)))}
+                >
                   {[...Array(5)].map((_, i) => (
-                    <Star key={i} size={13} fill={i < Math.round(item.rating) ? "currentColor" : "none"} />
+                    <Star key={i} size={13} fill={i < Math.round(item.rating) ? "currentColor" : "none"} aria-hidden="true" />
                   ))}
                 </div>
 
@@ -442,19 +416,22 @@ export const TestimonialsSection: FC<TestimonialsSectionProps> = ({
             onClick={() => setActiveMedia(null)}
             className="fixed inset-0 bg-black/90 backdrop-blur-md z-[99999] flex items-center justify-center p-4 sm:p-6 animate-fadein font-sans select-none"
           >
-            <button
-              type="button"
-              onClick={() => setActiveMedia(null)}
-              className="absolute top-6 right-6 text-[var(--gold)] border border-[var(--gold)]/30 w-11 h-11 rounded-full flex items-center justify-center hover:bg-[var(--gold)] hover:text-black transition-colors cursor-pointer z-50 shadow-2xl active:scale-95"
-              aria-label={t("home.testimonials.closeLightbox", "Close Lightbox")}
-            >
-              <X size={20} />
-            </button>
-
             <div
+              ref={lightboxRef}
               onClick={(e) => e.stopPropagation()}
+              role="dialog"
+              aria-modal="true"
               className="relative w-full max-w-3xl max-h-[85vh] flex items-center justify-center"
             >
+              <button
+                type="button"
+                onClick={() => setActiveMedia(null)}
+                className="absolute -top-12 right-0 sm:-top-2 sm:-right-14 text-[var(--gold)] border border-[var(--gold)]/30 w-11 h-11 rounded-full flex items-center justify-center hover:bg-[var(--gold)] hover:text-black transition-colors cursor-pointer z-50 shadow-2xl active:scale-95"
+                aria-label={t("home.testimonials.closeLightbox", "Close Lightbox")}
+              >
+                <X size={20} />
+              </button>
+
               {renderUniversalMedia(activeMedia, t)}
             </div>
           </div>,
