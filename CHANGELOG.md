@@ -3,6 +3,13 @@
 All notable changes to MAISON are documented here. Per-version feature details
 also live in [`README.md`](./README.md#-version-history--changelog).
 
+## [1.3.88] — Home Audit Pass 6: Trending Now Fixes
+
+### Fixed
+- Review-less products no longer show a fabricated 5.0 rating: the star score renders only when `reviewsCount > 0` (hidden-star policy, matching ProductCard).
+- Removed the fabricated backfill — only explicitly flagged `isTrending` products (up to 3) are shown; untagged products are never promoted into a "Trending Now / Selected Masterpiece" claim, and the section hides when nothing is flagged.
+- Card prices and quick-add now resolve through the catalog chain (SKU > variant > base) and pass the resolved price to the cart, instead of always using the base price.
+
 ## [1.3.87] — Home Audit Pass 5: Deal of the Day Fixes
 
 ### Fixed
