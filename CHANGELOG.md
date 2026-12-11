@@ -3,6 +3,14 @@
 All notable changes to MAISON are documented here. Per-version feature details
 also live in [`README.md`](./README.md#-version-history--changelog).
 
+## [1.3.89] — Home Audit Pass 7: Craftsmanship Video Banner Fixes
+
+### Fixed
+- Embedded video sync now targets real provider origins (`youtube.com` / `player.vimeo.com`) instead of `"*"` for every postMessage (visibility play/pause + mute/unmute), matching the hero slider's embed contract.
+- Vimeo background videos now pause when the banner scrolls out of view and resume when it returns — previously only YouTube was visibility-synced.
+- The banner no longer plays a demo film when the admin has not configured `craftsmanshipVideoSrc`: the section renders nothing instead (CTA falls back to the real `/about` page, demo poster kept as the data-saver fallback image).
+- Direct-file videos derive their `<source>` type from the URL extension (`.webm` → `video/webm`, otherwise `video/mp4`) instead of always declaring MP4.
+
 ## [1.3.88] — Home Audit Pass 6: Trending Now Fixes
 
 ### Fixed

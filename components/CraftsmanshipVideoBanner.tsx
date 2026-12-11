@@ -72,6 +72,15 @@ function getVideoSource(url: string) {
   return { provider: "direct", ytId: null, embedUrl: cleanUrl };
 }
 
+// Resolve the postMessage target origin for an embedded video provider —
+// never "*", matching the hero slider's embed-sync contract.
+const getProviderOrigin = (provider: string): string =>
+  provider === "youtube"
+    ? "https://www.youtube.com"
+    : provider === "vimeo"
+    ? "https://player.vimeo.com"
+    : window.location.origin;
+
 export const CraftsmanshipVideoBanner: FC<CraftsmanshipVideoBannerProps> = ({
   storeSettings: propStoreSettings,
 }) => {
@@ -98,8 +107,9 @@ export const CraftsmanshipVideoBanner: FC<CraftsmanshipVideoBannerProps> = ({
     }
   }, []);
 
-  // Resolve video source and text content from store settings with centralized fallbacks
-  const videoSrc = storeSettings?.craftsmanshipVideoSrc || DEMO_CRAFTSMANSHIP.videoSrc;
+  // The banner only renders when the admin has explicitly configured a video
+  // source — no demo film is shown in its place.
+  const videoSrc = storeSettings?.craftsmanshipVideoSrc?.trim() || "";
   const posterSrc = storeSettings?.craftsmanshipPosterSrc || DEMO_CRAFTSMANSHIP.posterSrc;
   const title = localizeText(
     storeSettings,
@@ -134,7 +144,7 @@ export const CraftsmanshipVideoBanner: FC<CraftsmanshipVideoBannerProps> = ({
       ? storeSettings!.craftsmanshipCtaText!.trim()
       : t("home.videoBanner.ctaText", "Discover Our Artisanal Roots")
   );
-  const ctaLink = storeSettings?.craftsmanshipCtaLink || DEMO_CRAFTSMANSHIP.ctaLink;
+  const ctaLink = storeSettings?.craftsmanshipCtaLink || "/about";
 
   const videoInfo = getVideoSource(videoSrc);
 
@@ -188,9 +198,13 @@ export const CraftsmanshipVideoBanner: FC<CraftsmanshipVideoBannerProps> = ({
     // Control YouTube / Vimeo iframe via postMessage.
     if (iframeRef.current && iframeRef.current.contentWindow) {
       try {
+        const origin = getProviderOrigin(videoInfo.provider);
         if (videoInfo.provider === "youtube") {
           const func = isInView ? "playVideo" : "pauseVideo";
-          iframeRef.current.contentWindow.postMessage(JSON.stringify({ event: "command", func, args: [] }), "*");
+          iframeRef.current.contentWindow.postMessage(JSON.stringify({ event: "command", func, args: [] }), origin);
+        } else if (videoInfo.provider === "vimeo") {
+          const method = isInView ? "play" : "pause";
+          iframeRef.current.contentWindow.postMessage(JSON.stringify({ method }), origin);
         }
       } catch (e) {
         console.warn("[CraftsmanshipVideoBanner] PostMessage communication notice:", e);
@@ -210,12 +224,13 @@ export const CraftsmanshipVideoBanner: FC<CraftsmanshipVideoBannerProps> = ({
       }
 
       if (iframeRef.current && iframeRef.current.contentWindow) {
+        const origin = getProviderOrigin(videoInfo.provider);
         if (videoInfo.provider === "youtube") {
           const func = newMuteState ? "mute" : "unMute";
-          iframeRef.current.contentWindow.postMessage(JSON.stringify({ event: "command", func, args: [] }), "*");
+          iframeRef.current.contentWindow.postMessage(JSON.stringify({ event: "command", func, args: [] }), origin);
         } else if (videoInfo.provider === "vimeo") {
           const val = newMuteState ? 0 : 1;
-          iframeRef.current.contentWindow.postMessage(JSON.stringify({ method: "setVolume", value: val }), "*");
+          iframeRef.current.contentWindow.postMessage(JSON.stringify({ method: "setVolume", value: val }), origin);
         }
       }
     } catch (e) {
@@ -229,7 +244,10 @@ export const CraftsmanshipVideoBanner: FC<CraftsmanshipVideoBannerProps> = ({
     }
   }, [isMuted]);
 
+  if (!videoSrc) return null;
+
   const shouldRenderVideo = !isSaveDataMode && !prefersReducedMotion && !videoError;
+  const directVideoType = videoInfo.embedUrl.toLowerCase().endsWith(".webm") ? "video/webm" : "video/mp4";
 
   return (
     <section
@@ -260,7 +278,7 @@ export const CraftsmanshipVideoBanner: FC<CraftsmanshipVideoBannerProps> = ({
             onError={() => setVideoError(true)}
             className="absolute inset-0 w-full h-full object-cover"
           >
-            <source src={videoInfo.embedUrl} type="video/mp4" />
+            <source src={videoInfo.embedUrl} type={directVideoType} />
           </video>
         )
       ) : (
