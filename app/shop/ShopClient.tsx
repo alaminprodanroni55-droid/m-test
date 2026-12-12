@@ -402,6 +402,11 @@ const EmptyState: React.FC<{ handleReset: () => void }> = ({ handleReset }) => {
   );
 };
 
+// The only sort orders both the URL parser and the search API accept; a
+// shared list keeps the initializer and the external URL-sync effect from
+// drifting apart.
+const SORT_OPTIONS = ["featured", "price-asc", "price-desc", "rating", "alphabetical", "newest"];
+
 interface ShopClientProps {
   initialData?: SearchResult;
   initialCategories?: string[];
@@ -487,12 +492,16 @@ export default function ShopClient({
   });
   // URL params are untrusted (shared/bookmarked/edited links): parse with
   // finite+bounds validation so malformed values can never render as NaN
-  // or produce an inverted price range / rejected API request.
+  // or produce an inverted price range / rejected API request. A missing
+  // param must read as "unset", not 0 — Number(null) is 0, which would
+  // silently collapse the range to [min, min] and clamp every search.
   const [priceRange, setPriceRange] = useState<[number, number]>(() => {
-    const rawMin = Number(searchParams.get("minPrice"));
-    const rawMax = Number(searchParams.get("maxPrice"));
-    let lo = Number.isFinite(rawMin) ? Math.min(absoluteMax, Math.max(absoluteMin, rawMin)) : absoluteMin;
-    let hi = Number.isFinite(rawMax) ? Math.min(absoluteMax, Math.max(absoluteMin, rawMax)) : absoluteMax;
+    const rawMin = searchParams.get("minPrice");
+    const rawMax = searchParams.get("maxPrice");
+    const parsedMin = rawMin !== null ? Number(rawMin) : NaN;
+    const parsedMax = rawMax !== null ? Number(rawMax) : NaN;
+    let lo = Number.isFinite(parsedMin) ? Math.min(absoluteMax, Math.max(absoluteMin, parsedMin)) : absoluteMin;
+    let hi = Number.isFinite(parsedMax) ? Math.min(absoluteMax, Math.max(absoluteMin, parsedMax)) : absoluteMax;
     if (lo > hi) [lo, hi] = [hi, lo];
     return [lo, hi];
   });
@@ -501,9 +510,8 @@ export default function ShopClient({
     return Number.isFinite(r) && r >= 1 && r <= 5 ? r : null;
   });
   const [sortBy, setSortBy] = useState(() => {
-    const allowed = ["featured", "price-asc", "price-desc", "rating", "alphabetical", "newest"];
     const s = searchParams.get("sort");
-    return s && allowed.includes(s) ? s : "featured";
+    return s && SORT_OPTIONS.includes(s) ? s : "featured";
   });
   const [currentPage, setCurrentPage] = useState(() => {
     const p = Number(searchParams.get("page"));
@@ -523,6 +531,12 @@ export default function ShopClient({
   // the filter sync performs itself, so the paging effect never double-writes.
   const lastSyncedPaging = useRef({ page: currentPage, limit: itemsPerPage });
   const pagingSyncSkipped = useRef(false);
+  // Signature of the last filter state the URL sync has seen. syncURL also
+  // depends on currentPage/itemsPerPage, so keying the filter-sync effect on
+  // syncURL alone would treat every pagination click as a filter change and
+  // snap the user back to page 1. Comparing actual filter values instead
+  // makes the reset fire only when a filter genuinely changed.
+  const lastFilterSignature = useRef<string>("");
 
   const debouncedSearchQuery = useDebounce(searchQuery, 300);
 
@@ -546,11 +560,22 @@ export default function ShopClient({
   }, [selectedCategories, priceRange, debouncedSearchQuery, sortBy, selectedRating, absoluteMin, absoluteMax, currentPage, itemsPerPage, router]);
 
   useEffect(() => {
-    if (!isInitialMount.current) {
-      pagingSyncSkipped.current = true;
-      setCurrentPage(1);
-      syncURL({ resetPage: true });
+    const filterSignature = JSON.stringify([
+      selectedCategories,
+      priceRange,
+      debouncedSearchQuery,
+      sortBy,
+      selectedRating,
+    ]);
+    if (isInitialMount.current) {
+      lastFilterSignature.current = filterSignature;
+      return;
     }
+    if (filterSignature === lastFilterSignature.current) return;
+    lastFilterSignature.current = filterSignature;
+    pagingSyncSkipped.current = true;
+    setCurrentPage(1);
+    syncURL({ resetPage: true });
   }, [selectedCategories, priceRange, debouncedSearchQuery, sortBy, selectedRating, syncURL]);
 
   // Reflect page/limit changes in the URL so a refresh or share keeps the
@@ -569,28 +594,43 @@ export default function ShopClient({
   
   // Keep state in sync when filters change externally — e.g. a category link
   // in the header or mobile menu navigates to /shop?category=... without a
-  // full reload.
+  // full reload. Every filter is resynced (missing params mean "default",
+  // not "keep the old value") and parsed with the same finite+bounds checks
+  // as the initializer, so a malformed shared link can't inject NaN or an
+  // unvalidated sort. Functional updates that keep the previous array/object
+  // identity when nothing changed stop this from retriggering the fetch.
   useEffect(() => {
     const cat = searchParams.get("category");
-    setSelectedCategories(cat ? cat.split(",") : []);
+    const nextCategories = cat
+      ? cat.split(",").map((c) => c.trim()).filter((c) => c.length > 0)
+      : [];
+    setSelectedCategories((prev) =>
+      prev.length === nextCategories.length && nextCategories.every((c) => prev.includes(c))
+        ? prev
+        : nextCategories
+    );
 
     const q = searchParams.get("search") || searchParams.get("q") || "";
     setSearchQuery(q);
 
-    const minP = searchParams.get("minPrice");
-    const maxP = searchParams.get("maxPrice");
-    if (minP || maxP) {
-      setPriceRange([
-        minP ? Number(minP) : absoluteMin,
-        maxP ? Number(maxP) : absoluteMax,
-      ]);
-    }
+    const rawMin = searchParams.get("minPrice");
+    const rawMax = searchParams.get("maxPrice");
+    const parsedMin = rawMin !== null ? Number(rawMin) : NaN;
+    const parsedMax = rawMax !== null ? Number(rawMax) : NaN;
+    const lo = Number.isFinite(parsedMin) ? Math.min(absoluteMax, Math.max(absoluteMin, parsedMin)) : absoluteMin;
+    const hi = Number.isFinite(parsedMax) ? Math.min(absoluteMax, Math.max(absoluteMin, parsedMax)) : absoluteMax;
+    setPriceRange((prev) => (prev[0] === lo && prev[1] === hi ? prev : lo > hi ? [hi, lo] : [lo, hi]));
 
     const sort = searchParams.get("sort");
-    if (sort) setSortBy(sort);
+    setSortBy(sort && SORT_OPTIONS.includes(sort) ? sort : "featured");
 
-    const r = searchParams.get("rating");
-    setSelectedRating(r ? Number(r) : null);
+    const rawRating = searchParams.get("rating");
+    const parsedRating = rawRating !== null ? Number(rawRating) : NaN;
+    setSelectedRating(
+      rawRating !== null && Number.isFinite(parsedRating) && parsedRating >= 1 && parsedRating <= 5
+        ? parsedRating
+        : null
+    );
   }, [searchParams, absoluteMin, absoluteMax]);
 
   // Refetch results whenever any filter changes. Skipped on the very first
