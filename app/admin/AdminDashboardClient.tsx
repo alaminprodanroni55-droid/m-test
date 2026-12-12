@@ -135,6 +135,7 @@ export default function AdminDashboardClient({ initialOrders, initialPatrons }: 
           handleEditClick={handleEditClick}
           handleImportDemoContent={layoutApi.handleImportDemoContent}
           isImporting={layoutApi.isImporting}
+          seedEnabled={layoutApi.seedEnabled}
           lowStockItems={lowStockItems}
           patrons={patrons}
           salesAnalytics={salesAnalytics}
