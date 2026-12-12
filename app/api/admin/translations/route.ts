@@ -19,11 +19,11 @@ import type {
   TranslatableModel,
   LocalizedTranslations} from "@/lib/i18n-content";
 import {
-  CONTENT_LANGUAGES,
   TRANSLATABLE_FIELDS,
   STORE_SETTING_TRANSLATION_MODELS,
   sanitizeTranslationValues,
 } from "@/lib/i18n-content";
+import { sanitizeCustomLanguages } from "@/lib/custom-languages";
 
 export const dynamic = "force-dynamic";
 
@@ -61,14 +61,32 @@ export async function PUT(request: Request) {
     if (!TRANSLATABLE_FIELDS[model]) {
       return NextResponse.json({ error: "Invalid model." }, { status: 400 });
     }
-    if (!CONTENT_LANGUAGES.includes(language as (typeof CONTENT_LANGUAGES)[number]) || language === "en") {
+    // Accept the built-in Bengali/Arabic plus any buyer-configured custom
+    // language, so the Content Translations tab edits exactly the languages
+    // the storefront offers. English stays out — it lives in the base columns.
+    const allowedLanguages = new Set(["bn", "ar"]);
+    if (!allowedLanguages.has(language)) {
+      try {
+        const settingsRow = await prisma.storeSetting.findUnique({
+          where: { id: STORE_SETTINGS_ID },
+          select: { languageConfig: true },
+        });
+        const config = settingsRow?.languageConfig as { customLanguages?: unknown } | null;
+        for (const custom of sanitizeCustomLanguages(config?.customLanguages)) {
+          allowedLanguages.add(custom.code);
+        }
+      } catch {
+        // Settings unavailable — fall back to the built-in languages only.
+      }
+    }
+    if (!allowedLanguages.has(language)) {
       return NextResponse.json(
-        { error: "Language must be bn or ar. Base (en) content lives in the model columns." },
+        { error: "Language must be bn, ar, or an enabled custom language. Base (en) content lives in the model columns." },
         { status: 400 }
       );
     }
     const values = sanitizeTranslationValues(model, body.values);
-    const langKey = language as Exclude<(typeof CONTENT_LANGUAGES)[number], "en">;
+    const langKey = language;
 
     let updated: { translations: unknown } | null;
     try {

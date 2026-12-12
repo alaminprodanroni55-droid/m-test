@@ -52,9 +52,9 @@ export function fieldLengthLimit(field: string): number {
   return FIELD_LENGTH_LIMITS[field] ?? FIELD_LENGTH_LIMITS.default;
 }
 
-export type LocalizedTranslations = Partial<
-  Record<Exclude<ContentLanguage, "en">, LocalizedTranslationEntry>
->;
+// Keyed by any enabled language code (bn/ar plus buyer-configured custom
+// languages), so custom-language overrides type-check like built-in ones.
+export type LocalizedTranslations = Record<string, LocalizedTranslationEntry>;
 
 // Whitelists the text fields an administrator may translate per model. The
 // singleton store settings row is split into one translation model per
@@ -172,12 +172,18 @@ export function localizeText(
 
 // Formats a date for the active content language instead of a hardcoded
 // English format. Falls back to English whenever the locale is unknown or
-// the runtime cannot format it.
+// the runtime cannot format it. Works for custom languages too — their codes
+// are validated BCP-47-style, so Intl resolves them directly.
 export function formatLocalizedDate(
   date: Date | string | number,
   language: unknown
 ): string {
-  const locale = language === "bn" ? "bn-BD" : language === "ar" ? "ar" : "en-US";
+  const locale =
+    typeof language === "string" && language && language !== "en"
+      ? language === "bn"
+        ? "bn-BD"
+        : language
+      : "en-US";
   try {
     return new Date(date).toLocaleDateString(locale, {
       month: "long",

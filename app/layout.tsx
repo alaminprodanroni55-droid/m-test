@@ -18,6 +18,7 @@ import { ClientLayoutWrapper } from "./ClientLayoutWrapper";
 import { prisma } from "@/lib/prisma";
 import { maskConfigForResponse } from "@/lib/secure-settings";
 import { cookies } from "next/headers";
+import { sanitizeCustomLanguages } from "@/lib/custom-languages";
 
 const inter = Inter({
   subsets: ["latin"],
@@ -81,28 +82,39 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   // Fall back to the admin-configured default language when the visitor has
   // not chosen one yet. The DB read happens inside the settings fetch below,
   // so this pre-pass only resolves the cookie-independent default.
-  let configuredDefaultLanguage: "en" | "bn" | "ar" | null = null;
+  // Buyer-configured custom languages are first-class storefront languages:
+  // cookies may select them, the admin default may point at one, and the
+  // html dir follows each language's configured direction.
+  const builtInLanguages = new Set(["en", "bn", "ar"]);
+  const customLanguageDirs = new Map<string, "ltr" | "rtl">();
+  let configuredDefaultLanguage: string | null = null;
   try {
     const langSettings = await prisma.storeSetting.findUnique({
       where: { id: "store-config-default" },
       select: { languageConfig: true },
     });
-    const langConfig = langSettings?.languageConfig as { defaultLanguage?: string } | null;
-    if (langConfig?.defaultLanguage === "bn" || langConfig?.defaultLanguage === "ar" || langConfig?.defaultLanguage === "en") {
-      configuredDefaultLanguage = langConfig.defaultLanguage;
+    const langConfig = langSettings?.languageConfig as {
+      defaultLanguage?: string;
+      customLanguages?: unknown;
+    } | null;
+    for (const custom of sanitizeCustomLanguages(langConfig?.customLanguages)) {
+      customLanguageDirs.set(custom.code, custom.dir);
+    }
+    const def = langConfig?.defaultLanguage;
+    if (def && (builtInLanguages.has(def) || customLanguageDirs.has(def))) {
+      configuredDefaultLanguage = def;
     }
   } catch {
     // Non-fatal: keep the hardcoded default.
   }
 
-  const initialLanguage = (
-    rawLang === "bn" || rawLang === "ar"
-      ? rawLang
-      : rawLang === "en"
-        ? "en"
-        : configuredDefaultLanguage || "en"
-  ) as "en" | "bn" | "ar";
-  const initialDir = initialLanguage === "ar" ? "rtl" : "ltr";
+  const resolveLanguage = (candidate: string | undefined): string | null => {
+    if (!candidate) return null;
+    if (builtInLanguages.has(candidate) || customLanguageDirs.has(candidate)) return candidate;
+    return null;
+  };
+  const initialLanguage = resolveLanguage(rawLang) || configuredDefaultLanguage || "en";
+  const initialDir = customLanguageDirs.get(initialLanguage) === "rtl" || initialLanguage === "ar" ? "rtl" : "ltr";
 
   let initialStoreSettings = null;
   let initialTheme: ThemeSettings | null = null;

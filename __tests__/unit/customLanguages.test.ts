@@ -7,6 +7,8 @@ import {
   MAX_CUSTOM_LANGUAGES,
   sanitizeCustomLanguages,
   validateCustomLanguage,
+  adminTranslationLanguages,
+  ADMIN_TRANSLATION_BUILT_INS,
 } from "@/lib/custom-languages";
 
 describe("validateCustomLanguage", () => {
@@ -78,5 +80,36 @@ describe("sanitizeCustomLanguages", () => {
       label: `Lang ${i}`,
     }));
     expect(sanitizeCustomLanguages(raw)).toHaveLength(MAX_CUSTOM_LANGUAGES);
+  });
+})
+describe("adminTranslationLanguages", () => {
+  it("always leads with the built-in bn/ar translation languages", () => {
+    const list = adminTranslationLanguages(null);
+
+    expect(list.slice(0, 2)).toEqual(ADMIN_TRANSLATION_BUILT_INS);
+    expect(list.map((l) => l.code)).toEqual(["bn", "ar"]);
+  });
+
+  it("appends configured custom languages after the built-ins", () => {
+    const list = adminTranslationLanguages({
+      customLanguages: [
+        { code: "hi", label: "Hindi", flag: "\ud83c\uddee\ud83c\uddf3", dir: "ltr" },
+      ],
+    });
+
+    expect(list.map((l) => l.code)).toEqual(["bn", "ar", "hi"]);
+    expect(list[2]).toEqual({ code: "hi", label: "Hindi", flag: "\ud83c\uddee\ud83c\uddf3", dir: "ltr" });
+  });
+
+  it("neutralizes malformed settings so translation tabs never crash", () => {
+    const list = adminTranslationLanguages({ customLanguages: [{ code: "EN" }, 42, "x"] });
+
+    expect(list.map((l) => l.code)).toEqual(["bn", "ar"]);
+  });
+
+  it("keeps the built-in Arabic direction so renamed/edited settings cannot break RTL", () => {
+    const arabic = adminTranslationLanguages(null).find((l) => l.code === "ar");
+
+    expect(arabic?.dir).toBe("rtl");
   });
 });
