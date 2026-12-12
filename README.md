@@ -95,6 +95,7 @@ Each capability below is implemented in this codebase and reachable through the 
 | `EMAIL_FROM` | String | Verified sender email address (e.g. `Maison <orders@yourdomain.com>`) | *Optional* |
 | `TELEGRAM_BOT_TOKEN` | String | Telegram bot token for instant admin push notifications on new orders | *Optional* |
 | `TELEGRAM_CHAT_ID` | String | Telegram group or admin channel chat ID | *Optional* |
+| `ALLOW_DEMO_RESEED` | String | Set to `true` to enable the dashboard **Import Demo Content** button (and `POST /api/admin/seed`) in **production**. The button is always available in development without it. Only turn this on while you actually need a demo reset — it lets an admin wipe all products, blogs, size charts, outlets, shipping zones, reviews and Q&A in one click — then remove the variable and redeploy | *Optional* |
 | `DEMO_MODE` | String | Set to `true` only on public demo deployments: enables the one-click demo login provider (`/login` → `/account`) | *Optional* |
 | `NEXT_PUBLIC_DEMO_MODE` | String | Set to `true` alongside `DEMO_MODE` to render the demo login buttons in the browser | *Optional* |
 | `DEMO_ADMIN_EMAIL` | String | Overrides the demo admin account email (default `admin@maison-demo.com`) | *Optional* |
@@ -179,7 +180,7 @@ Every mutating endpoint (`POST`/`PUT`/`PATCH`/`DELETE`) is accounted for; read-o
 | `/api/admin/homepage-sections` | PATCH | requireAdmin (session + role, independent of middleware) |
 | `/api/admin/patrons` | PATCH, DELETE | requireAdmin (session + role, independent of middleware) |
 | `/api/admin/products/import` | POST | requireAdmin (session + role, independent of middleware) |
-| `/api/admin/seed` | POST | requireAdmin + production guard + confirm flag |
+| `/api/admin/seed` | GET, POST | requireAdmin; `GET` reports whether reseeding is enabled (drives the dashboard button state); `POST` additionally requires the production guard (`ALLOW_DEMO_RESEED=true`) and the `{ "confirm": true }` flag |
 | `/api/admin/settings` | PATCH | requireAdmin (session + role, independent of middleware) |
 | `/api/admin/settings/test-email` | POST | requireAdmin (session + role, independent of middleware) |
 | `/api/admin/settings/test-stripe` | POST | requireAdmin (session + role, independent of middleware) |
