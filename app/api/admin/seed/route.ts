@@ -134,7 +134,9 @@ export async function POST(request: Request) {
       // seeder at the same moment would otherwise race on the shared demo ids
       // and fail one transaction with a unique-constraint error. The
       // transaction-scoped advisory lock pins the seeder to one connection.
-      await tx.$queryRaw`SELECT pg_advisory_xact_lock(842137)`;
+      // pg_advisory_xact_lock returns void, which Prisma's $queryRaw cannot
+      // deserialize, so the result is cast to text.
+      await tx.$queryRaw`SELECT pg_advisory_xact_lock(842137)::text AS "lock"`;
 
       // 2. Clean up existing records to avoid primary key or foreign key collisions
       await tx.answer.deleteMany({});
