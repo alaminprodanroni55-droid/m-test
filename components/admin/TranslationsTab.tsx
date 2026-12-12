@@ -40,7 +40,9 @@ import type {
   AboutPillarBase,
   PrivacySectionBase,
 } from "./translations/editorTypes";
-import { MODEL_ENTITIES, EDITABLE_LANGUAGES, FIELD_LABELS, toEntries } from "./translations/editorConfig";
+import { MODEL_ENTITIES, FIELD_LABELS, toEntries } from "./translations/editorConfig";
+import { adminTranslationLanguages } from "@/lib/custom-languages";
+import { useOptionalStoreSettings } from "@/context/ProductsContext";
 import {
   TabTranslationEditor,
   FooterNavTranslationEditor,
@@ -144,6 +146,14 @@ const TranslationsTab: FC = () => {
 
   const entity = MODEL_ENTITIES.find((e) => e.model === activeModel)!;
 
+  // Built-in Bengali/Arabic plus the buyer's configured custom languages,
+  // so every translation tab edits exactly the languages the store offers.
+  const storeSettings = useOptionalStoreSettings();
+  const languages = useMemo(
+    () => adminTranslationLanguages(storeSettings?.languageConfig),
+    [storeSettings?.languageConfig]
+  );
+
   const loadList = useCallback(async (model: TranslatableModel) => {
     setIsLoading(true);
     setStatus("");
@@ -228,15 +238,15 @@ const TranslationsTab: FC = () => {
       if (prev[draftKey]) return prev;
       const saved = toEntries(selectedItem.translations) || {};
       const next = { ...prev, [draftKey]: {} } as Record<string, Record<string, Record<string, string>>>;
-      EDITABLE_LANGUAGES.forEach((lang) => {
-        next[draftKey][lang] = {};
+      languages.forEach((lang) => {
+        next[draftKey][lang.code] = {};
         entity.fields.forEach((field) => {
-          next[draftKey][lang][field] = saved[lang]?.[field] || "";
+          next[draftKey][lang.code][field] = (saved as Record<string, Record<string, string> | undefined>)[lang.code]?.[field] || "";
         });
       });
       return next;
     });
-  }, [draftKey, selectedItem, selectedId, entity.fields]);
+  }, [draftKey, selectedItem, selectedId, entity.fields, languages]);
 
   // Effective About page English base: the admin-configured Page Manager
   // copy when set, otherwise the designed English defaults, so translators
@@ -525,17 +535,18 @@ const TranslationsTab: FC = () => {
     setStatus("");
     try {
       const results = await Promise.all(
-        EDITABLE_LANGUAGES.map(async (lang) => {
-          const values = currentDraft?.[lang] || {};
+        languages.map(async (lang) => {
+          const values = currentDraft?.[lang.code] || {};
+          const language = lang.code;
           const res = await fetch("/api/admin/translations", {
             method: "PUT",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ model: activeModel, id: selectedId, language: lang, values }),
+            body: JSON.stringify({ model: activeModel, id: selectedId, language, values }),
           });
           return res.ok;
         })
       );
-      setStatus(results.every((ok) => ok) ? "\u2713 Translations saved for both languages." : "Save failed for a language. Try again.");
+      setStatus(results.every((ok) => ok) ? "\u2713 Translations saved for all languages." : "Save failed for a language. Try again.");
     } catch (err) {
       console.error("Translation save error:", err);
       setStatus("Failed to save translations.");
@@ -597,13 +608,13 @@ const TranslationsTab: FC = () => {
 
       {selectedItem && currentDraft && (
         <div className="mt-6 space-y-6">
-          {EDITABLE_LANGUAGES.map((lang) => (
-            <div key={lang} className="border border-[var(--border)] rounded-xl p-4 bg-[var(--card-bg)]/40">
+          {languages.map((lang) => (
+            <div key={lang.code} className="border border-[var(--border)] rounded-xl p-4 bg-[var(--card-bg)]/40">
               <span className="text-[9px] uppercase tracking-[0.2em] text-[var(--gold)] font-extrabold block mb-3">
-                {lang === "bn" ? "\ud83c\udde7\ud83c\udde9 Bengali (\u09ac\u09be\u0982\u09b2\u09be)" : "\ud83c\uddf8\ud83c\udde6 Arabic (\u0627\u0644\u0639\u0631\u0628\u064a\u0629)"}
+                {lang.flag} {lang.label}
               </span>
               {entity.fields.map((field) => {
-                const isRTL = lang === "ar";
+                const isRTL = lang.dir === "rtl";
                 if (activeModel === "product" && field === "customTrustBadges" && baseBadges && baseBadges.length > 0) {
                   return (
                     <label key={field} className="block mb-3 last:mb-0">
@@ -612,9 +623,9 @@ const TranslationsTab: FC = () => {
                       </span>
                       <BadgeTranslationEditor
                         baseBadges={baseBadges}
-                        value={currentDraft[lang]?.[field] || ""}
+                        value={currentDraft[lang.code]?.[field] || ""}
                         dir={isRTL ? "rtl" : "ltr"}
-                        onChange={(next) => updateDraft(lang, field, next)}
+                        onChange={(next) => updateDraft(lang.code, field, next)}
                       />
                     </label>
                   );
@@ -627,9 +638,9 @@ const TranslationsTab: FC = () => {
                       </span>
                       <PassportTranslationEditor
                         basePassport={basePassport}
-                        value={currentDraft[lang]?.[field] || ""}
+                        value={currentDraft[lang.code]?.[field] || ""}
                         dir={isRTL ? "rtl" : "ltr"}
-                        onChange={(next) => updateDraft(lang, field, next)}
+                        onChange={(next) => updateDraft(lang.code, field, next)}
                       />
                     </label>
                   );
@@ -642,9 +653,9 @@ const TranslationsTab: FC = () => {
                       </span>
                       <HeaderNavTranslationEditor
                         baseLinks={baseHeaderNav}
-                        value={currentDraft[lang]?.[field] || ""}
+                        value={currentDraft[lang.code]?.[field] || ""}
                         dir={isRTL ? "rtl" : "ltr"}
-                        onChange={(next) => updateDraft(lang, field, next)}
+                        onChange={(next) => updateDraft(lang.code, field, next)}
                       />
                     </label>
                   );
@@ -657,9 +668,9 @@ const TranslationsTab: FC = () => {
                       </span>
                       <StoreTrustBadgesTranslationEditor
                         baseBadges={baseStoreBadges}
-                        value={currentDraft[lang]?.[field] || ""}
+                        value={currentDraft[lang.code]?.[field] || ""}
                         dir={isRTL ? "rtl" : "ltr"}
-                        onChange={(next) => updateDraft(lang, field, next)}
+                        onChange={(next) => updateDraft(lang.code, field, next)}
                       />
                     </label>
                   );
@@ -672,9 +683,9 @@ const TranslationsTab: FC = () => {
                       </span>
                       <PrivacySectionsTranslationEditor
                         baseSections={baseRefundSections}
-                        value={currentDraft[lang]?.[field] || ""}
+                        value={currentDraft[lang.code]?.[field] || ""}
                         dir={isRTL ? "rtl" : "ltr"}
-                        onChange={(next) => updateDraft(lang, field, next)}
+                        onChange={(next) => updateDraft(lang.code, field, next)}
                       />
                     </label>
                   );
@@ -687,9 +698,9 @@ const TranslationsTab: FC = () => {
                       </span>
                       <PrivacySectionsTranslationEditor
                         baseSections={baseTermsSections}
-                        value={currentDraft[lang]?.[field] || ""}
+                        value={currentDraft[lang.code]?.[field] || ""}
                         dir={isRTL ? "rtl" : "ltr"}
-                        onChange={(next) => updateDraft(lang, field, next)}
+                        onChange={(next) => updateDraft(lang.code, field, next)}
                       />
                     </label>
                   );
@@ -702,9 +713,9 @@ const TranslationsTab: FC = () => {
                       </span>
                       <PrivacySectionsTranslationEditor
                         baseSections={basePrivacySections}
-                        value={currentDraft[lang]?.[field] || ""}
+                        value={currentDraft[lang.code]?.[field] || ""}
                         dir={isRTL ? "rtl" : "ltr"}
-                        onChange={(next) => updateDraft(lang, field, next)}
+                        onChange={(next) => updateDraft(lang.code, field, next)}
                       />
                     </label>
                   );
@@ -717,9 +728,9 @@ const TranslationsTab: FC = () => {
                       </span>
                       <AboutPillarsTranslationEditor
                         basePillars={baseAboutPillars}
-                        value={currentDraft[lang]?.[field] || ""}
+                        value={currentDraft[lang.code]?.[field] || ""}
                         dir={isRTL ? "rtl" : "ltr"}
-                        onChange={(next) => updateDraft(lang, field, next)}
+                        onChange={(next) => updateDraft(lang.code, field, next)}
                       />
                     </label>
                   );
@@ -732,9 +743,9 @@ const TranslationsTab: FC = () => {
                       </span>
                       <FooterNavTranslationEditor
                         baseColumns={baseNavColumns}
-                        value={currentDraft[lang]?.[field] || ""}
+                        value={currentDraft[lang.code]?.[field] || ""}
                         dir={isRTL ? "rtl" : "ltr"}
-                        onChange={(next) => updateDraft(lang, field, next)}
+                        onChange={(next) => updateDraft(lang.code, field, next)}
                       />
                     </label>
                   );
@@ -747,9 +758,9 @@ const TranslationsTab: FC = () => {
                       </span>
                       <BlockTranslationEditor
                         baseBlocks={baseBlocks}
-                        value={currentDraft[lang]?.[field] || ""}
+                        value={currentDraft[lang.code]?.[field] || ""}
                         dir={isRTL ? "rtl" : "ltr"}
-                        onChange={(next) => updateDraft(lang, field, next)}
+                        onChange={(next) => updateDraft(lang.code, field, next)}
                       />
                     </label>
                   );
@@ -762,9 +773,9 @@ const TranslationsTab: FC = () => {
                       </span>
                       <TabTranslationEditor
                         baseTabs={baseTabs}
-                        value={currentDraft[lang]?.[field] || ""}
+                        value={currentDraft[lang.code]?.[field] || ""}
                         dir={isRTL ? "rtl" : "ltr"}
-                        onChange={(next) => updateDraft(lang, field, next)}
+                        onChange={(next) => updateDraft(lang.code, field, next)}
                       />
                     </label>
                   );
@@ -777,9 +788,9 @@ const TranslationsTab: FC = () => {
                       </span>
                       <BlockTranslationEditor
                         baseBlocks={baseBlocks}
-                        value={currentDraft[lang]?.[field] || ""}
+                        value={currentDraft[lang.code]?.[field] || ""}
                         dir={isRTL ? "rtl" : "ltr"}
-                        onChange={(next) => updateDraft(lang, field, next)}
+                        onChange={(next) => updateDraft(lang.code, field, next)}
                       />
                     </label>
                   );
@@ -791,10 +802,10 @@ const TranslationsTab: FC = () => {
                     </span>
                     <textarea
                       dir={isRTL ? "rtl" : "ltr"}
-                      rows={field === "content" ? 8 : (currentDraft[lang]?.[field] || "").length > 120 ? 4 : 2}
-                      value={currentDraft[lang]?.[field] || ""}
+                      rows={field === "content" ? 8 : (currentDraft[lang.code]?.[field] || "").length > 120 ? 4 : 2}
+                      value={currentDraft[lang.code]?.[field] || ""}
                       placeholder={baseValues[field]}
-                      onChange={(e) => updateDraft(lang, field, e.target.value)}
+                      onChange={(e) => updateDraft(lang.code, field, e.target.value)}
                       className="w-full bg-[var(--bg)] border border-[var(--border)] rounded-lg px-3 py-2 text-xs text-[var(--text)] focus:border-[var(--gold)] outline-none"
                     />
                   </label>

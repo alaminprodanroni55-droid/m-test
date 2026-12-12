@@ -91,3 +91,26 @@ export function sanitizeCustomLanguages(raw: unknown): CustomLanguageConfig[] {
 
   return result;
 }
+
+// The two built-in storefront languages that accept admin translations,
+// expressed in the same shape as custom languages so translation tabs can
+// render built-ins and customs from one list.
+export const ADMIN_TRANSLATION_BUILT_INS: CustomLanguageConfig[] = [
+  { code: "bn", label: "Bengali (বাংলা)", flag: "🇧🇩", dir: "ltr" },
+  { code: "ar", label: "Arabic (العربية)", flag: "🇸🇦", dir: "rtl" },
+];
+
+// Full language list for the admin translation tabs: built-in bn/ar plus the
+// buyer's configured custom languages. Accepts either the whole
+// StoreSetting.languageConfig object or the raw customLanguages array.
+// Corrupted or hostile settings blobs are neutralized by
+// sanitizeCustomLanguages, so the list is always safe.
+export function adminTranslationLanguages(raw: unknown): CustomLanguageConfig[] {
+  const customs =
+    Array.isArray(raw)
+      ? raw
+      : raw && typeof raw === "object" && !Array.isArray(raw)
+        ? (raw as { customLanguages?: unknown }).customLanguages
+        : null;
+  return [...ADMIN_TRANSLATION_BUILT_INS, ...sanitizeCustomLanguages(customs)];
+}

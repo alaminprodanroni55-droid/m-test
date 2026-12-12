@@ -4,7 +4,6 @@
 
 import type { TranslatableModel, LocalizedTranslations } from "@/lib/i18n-content";
 import {
-  CONTENT_LANGUAGES,
   TRANSLATABLE_FIELDS
 } from "@/lib/i18n-content";
 import type { RichDetailBlock } from "@/types/ecommerce";
@@ -25,8 +24,6 @@ const MODEL_ENTITIES: Array<{ model: TranslatableModel; key: string; label: stri
   { model: "termsPage", key: "termsPage", label: "Terms Page", fields: TRANSLATABLE_FIELDS.termsPage },
   { model: "refundPage", key: "refundPage", label: "Refund Page", fields: TRANSLATABLE_FIELDS.refundPage },
 ];
-
-const EDITABLE_LANGUAGES = CONTENT_LANGUAGES.filter((l) => l !== "en");
 
 const FIELD_LABELS: Record<string, string> = {
   title: "Title",
@@ -102,4 +99,4 @@ function toEntries(raw: LocalizedTranslations | string | null | undefined) {
   return raw;
 }
 
-export { EDITABLE_LANGUAGES, MODEL_ENTITIES, FIELD_LABELS, BLOCK_TYPE_LABELS, toEntries };
+export { MODEL_ENTITIES, FIELD_LABELS, BLOCK_TYPE_LABELS, toEntries };
