@@ -30,7 +30,7 @@ export function PdpRelatedCarousel({ relatedProducts, scrollRef }: PdpRelatedCar
                 as="h2"
                 className="text-2xl md:text-3xl font-normal font-serif text-[var(--text)] tracking-wide"
               />
-              <div className="w-10 h-0.5 bg-[var(--gold)] mt-3" />
+              <div className="luxe-hairline w-10 mt-3" />
             </div>
 
             {/* Scroll controls — hidden when there's only one item */}

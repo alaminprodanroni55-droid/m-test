@@ -101,7 +101,7 @@ export default async function BlogPage(props: BlogPageProps) {
           <h1 className="text-3xl md:text-5xl font-normal font-serif text-[var(--text)] tracking-wide">
             {t("blog.index.heroTitle", "Styling & Heritage Editorial")}
           </h1>
-          <div className="w-12 h-0.5 bg-[var(--gold)] mt-4 mx-auto" aria-hidden="true" />
+          <div className="luxe-hairline w-12 mt-4 mx-auto" aria-hidden="true" />
         </header>
 
         {/* Blog Posts Grid */}

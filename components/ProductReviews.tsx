@@ -449,7 +449,7 @@ export function ProductReviews({
       <div className="text-left mb-10">
         <span className="font-sans text-[10px] tracking-[0.4em] text-[var(--gold)] uppercase block mb-3 font-semibold">{t("pdpComm.reviews.tag", "Client Feedback")}</span>
         <h2 className="text-2xl md:text-3xl font-normal font-serif text-[var(--text)] tracking-wide">{t("pdpComm.reviews.title", "Patron Correspondence")}</h2>
-        <div className="w-10 h-0.5 bg-[var(--gold)] mt-4" />
+        <div className="luxe-hairline w-10 mt-4" />
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">

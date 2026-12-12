@@ -308,7 +308,7 @@ export function CategoriesSection({
             as="h2"
             className="text-2xl md:text-3xl font-normal font-serif text-[var(--text)] tracking-wide"
           />
-          <div className="w-12 h-0.5 bg-[var(--gold)] mt-3" />
+          <div className="luxe-hairline w-12 mt-3" />
         </div>
 
         <div className="flex items-center gap-2 self-end sm:self-auto shrink-0">

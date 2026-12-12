@@ -107,7 +107,7 @@ export default function FAQClient({ initialFaqs, kicker, title }: FAQClientProps
           <h1 className="text-3xl md:text-4xl font-normal font-serif text-[var(--text)] tracking-wide">
             {title || t("faq.title", "Care & Support Directory")}
           </h1>
-          <div className="w-10 h-0.5 bg-[var(--gold)] mt-4 mx-auto" aria-hidden="true" />
+          <div className="luxe-hairline w-10 mt-4 mx-auto" aria-hidden="true" />
         </header>
 
         {/* Google SEO rich snippet injection */}

@@ -727,7 +727,7 @@ export default function ShopClient({
           <h1 className="text-3xl md:text-5xl font-normal font-serif text-[var(--text)] tracking-wide">
             {t("shop.pageHeading", "The {brand} Shop").replace("{brand}", storeSettings?.storeName || "Maison")}
           </h1>
-          <div className="w-12 h-0.5 bg-[var(--gold)] mt-4 mx-auto" />
+          <div className="luxe-hairline w-12 mt-4 mx-auto" />
         </div>
 
         {/* Category hero — only shown when a single category is filtered. */}

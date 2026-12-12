@@ -263,7 +263,7 @@ export const TestimonialsSection: FC<TestimonialsSectionProps> = ({
             as="h2"
             className="text-2xl sm:text-3xl md:text-4xl font-normal font-serif text-[var(--text)] tracking-wide"
             />
-          <div className="w-12 h-0.5 bg-[var(--gold)] mt-3 mx-auto sm:mx-0" />
+          <div className="luxe-hairline w-12 mt-3 mx-auto sm:mx-0" />
         </div>
 
         {stories.length > 1 && (

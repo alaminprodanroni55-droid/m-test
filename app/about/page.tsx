@@ -98,7 +98,7 @@ export default async function AboutPage() {
             {storyTitle}
           </h1>
           {/* Decorative accent underline */}
-          <div className="w-12 h-0.5 bg-[var(--gold)] mt-4 mx-auto" aria-hidden="true" />
+          <div className="luxe-hairline w-12 mt-4 mx-auto" aria-hidden="true" />
         </header>
 
         {/* Artisanal heritage section: image and craftsmanship philosophy */}

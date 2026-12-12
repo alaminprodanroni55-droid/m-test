@@ -47,7 +47,7 @@ export default async function AuthErrorPage(props: AuthErrorPageProps) {
         <h1 className="text-xl font-serif text-[var(--text)] tracking-wider mb-2">
           Sign-in Issue
         </h1>
-        <div className="w-10 h-0.5 bg-[var(--gold)] mx-auto mb-5" />
+        <div className="luxe-hairline w-10 mx-auto mb-5" />
         <p className="text-xs text-[var(--muted)] leading-relaxed mb-6">{message}</p>
         <Link
           href="/account"

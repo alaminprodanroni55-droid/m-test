@@ -66,7 +66,7 @@ export default async function PrivacyPage() {
           <h1 className="text-3xl md:text-5xl font-serif text-[var(--text)] font-normal tracking-wide">
             {title}
           </h1>
-          <div className="w-12 h-0.5 bg-[var(--gold)] mt-4 mx-auto" aria-hidden="true" />
+          <div className="luxe-hairline w-12 mt-4 mx-auto" aria-hidden="true" />
         </header>
 
         {/* Policy Content Card */}
