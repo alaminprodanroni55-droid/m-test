@@ -197,8 +197,10 @@ export const ProductCard: FC<ProductCardProps> = ({ product, priority = false })
         ...tiltStyle,
         transformStyle: "preserve-3d",
       }}
-      className="group relative flex flex-col bg-[var(--card-bg)] border border-[var(--border)] hover:border-[var(--gold)]/70 hover:shadow-2xl transition-all duration-300 cursor-pointer overflow-hidden rounded-2xl w-full max-w-sm select-none"
+      className="group relative flex flex-col bg-[var(--card-bg)] border border-[var(--border)] hover:border-[var(--gold)]/70 hover:shadow-luxe transition-luxe cursor-pointer overflow-hidden rounded-2xl w-full max-w-sm select-none"
     >
+      {/* Gold hairline accent revealed along the top edge on hover */}
+      <div className="luxe-hairline absolute top-0 inset-x-0 z-30 opacity-0 group-hover:opacity-100 transition-opacity duration-500 pointer-events-none" />
       {/* Dynamic ambient spotlight glow tracking mouse */}
       {isFinePointer && (
         <div
@@ -232,7 +234,7 @@ export const ProductCard: FC<ProductCardProps> = ({ product, priority = false })
           <button
             type="button"
             onClick={handleQuickViewTrigger}
-            className="pointer-events-auto inline-flex items-center gap-1.5 font-sans text-[9px] tracking-[0.2em] uppercase text-[#FAF9F6] border-b border-[#FAF9F6]/60 pb-0.5 translate-y-2 group-hover:translate-y-0 transition-all duration-500 hover:text-[var(--gold)] hover:border-[var(--gold)] cursor-pointer bg-black/50 backdrop-blur-md px-3.5 py-1.5 rounded-full shadow-lg"
+            className="pointer-events-auto inline-flex items-center gap-1.5 font-sans text-[9px] tracking-[0.2em] uppercase text-[#FAF9F6] border-b border-[#FAF9F6]/60 pb-0.5 translate-y-2 group-hover:translate-y-0 transition-all duration-500 hover:text-[var(--gold)] hover:border-[var(--gold)] hover:shadow-gold-glow cursor-pointer bg-black/50 backdrop-blur-md px-3.5 py-1.5 rounded-full shadow-lg"
           >
             <Eye size={11} strokeWidth={1.5} /> {t("product.quick_view", "Quick View")}
           </button>

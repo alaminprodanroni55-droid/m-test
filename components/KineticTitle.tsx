@@ -80,9 +80,9 @@ export function KineticTitle({
                   ? "translate3d(0, 0%, 0)"
                   : "translate3d(0, 115%, 0)",
                 opacity: isRevealed ? 1 : 0.05,
-                transition: `transform 1.15s cubic-bezier(0.16, 1, 0.3, 1) ${
+                transition: `transform 1.15s var(--ease-luxe, cubic-bezier(0.16, 1, 0.3, 1)) ${
                   delay + idx * stagger
-                }s, opacity 0.9s cubic-bezier(0.16, 1, 0.3, 1) ${
+                }s, opacity 0.9s var(--ease-luxe, cubic-bezier(0.16, 1, 0.3, 1)) ${
                   delay + idx * stagger
                 }s`,
                 willChange: "transform, opacity",
