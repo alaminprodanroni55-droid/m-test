@@ -22,6 +22,7 @@ import { useCart } from "@/context/CartContext";
 import { useProducts } from "@/context/ProductsContext";
 import { useThemeSettings } from "@/context/ThemeContext";
 import { useTranslation } from "@/context/LanguageContext";
+import { usePatronAvatar } from "@/hooks/usePatronAvatar";
 import { localizeHeaderNav } from "@/lib/i18n-content";
 import NavSlider from "./header/NavSlider";
 import BrandLogo from "./header/BrandLogo";
@@ -60,7 +61,6 @@ export const Header: FC = (): JSX.Element => {
   const [mounted, setMounted] = useState<boolean>(false);
   const [visible, setVisible] = useState<boolean>(true);
 
-  const [userAvatar, setUserAvatar] = useState<string | null>(null);
   const prevScrollPos = useRef<number>(0);
   const isHomePage = pathname === "/";
   const isTransparentHero = isHomePage && !isScrolled;
@@ -80,27 +80,17 @@ export const Header: FC = (): JSX.Element => {
     };
   }, [mobileMenuOpen, searchOpen]);
 
-  // Fetch the user's avatar for the account button.
-  useEffect(() => {
-    const fetchLiveAvatar = async () => {
-      try {
-        const res = await fetch("/api/patron");
-        if (res.ok) {
-          const data = await res.json();
-          if (data.image) {
-            setUserAvatar(data.image);
-          }
-        }
-      } catch (_error) {}
-    };
+  // Shared with BottomNavigation: one /api/patron request per page load.
+  const fetchedAvatar = usePatronAvatar(session?.user?.email ?? null);
+  const displayAvatar = fetchedAvatar || session?.user?.image || null;
 
-    void fetchLiveAvatar();
-    const handleAvatarUpdate = () => fetchLiveAvatar();
-    window.addEventListener("user-avatar-updated", handleAvatarUpdate);
-    return () => window.removeEventListener("user-avatar-updated", handleAvatarUpdate);
-  }, [session]);
-
-  const displayAvatar = userAvatar || session?.user?.image || null;
+  // Clear a pending dropdown close timer so it never fires after unmount.
+  useEffect(
+    () => () => {
+      if (dropdownCloseTimer.current) clearTimeout(dropdownCloseTimer.current);
+    },
+    []
+  );
 
   useEffect(() => {
     if (wishlist.length > 0) {
@@ -209,18 +199,22 @@ export const Header: FC = (): JSX.Element => {
     return () => window.removeEventListener("scroll", handleScroll);
   }, [themeSettings.enableStickyHeader, mobileMenuOpen, searchOpen]);
 
-  // Keyboard shortcut: Ctrl+K opens the search modal.
+  // Keyboard shortcut: Ctrl+K opens the search modal; Escape closes an open
+  // desktop sub-menu popover (its links are plain Links with no own Escape
+  // handling of their own).
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
         setSearchOpen(!searchOpen);
+      } else if (e.key === "Escape" && activeDropdown) {
+        setActiveDropdown(null);
       }
     };
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [searchOpen, setSearchOpen]);
+  }, [searchOpen, setSearchOpen, activeDropdown]);
 
   const headerBgClass = isHomePage
     ? isScrolled
@@ -306,6 +300,7 @@ export const Header: FC = (): JSX.Element => {
         setMobileMenuOpen={setMobileMenuOpen}
         links={allNavLinks}
         displayAvatar={displayAvatar}
+        inert={!mobileMenuOpen}
       />
     </>
   );

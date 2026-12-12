@@ -21,9 +21,10 @@ interface MobileMenuDrawerProps {
   setMobileMenuOpen: (open: boolean) => void;
   links: DynamicHeaderLink[];
   displayAvatar: string | null;
+  inert?: boolean;
 }
 
-export default function MobileMenuDrawer({ mobileMenuOpen, setMobileMenuOpen, links, displayAvatar }: MobileMenuDrawerProps) {
+export default function MobileMenuDrawer({ mobileMenuOpen, setMobileMenuOpen, links, displayAvatar, inert = false }: MobileMenuDrawerProps) {
   const router = useRouter();
   const pathname = usePathname();
   const { data: session } = useSession();
@@ -51,6 +52,7 @@ export default function MobileMenuDrawer({ mobileMenuOpen, setMobileMenuOpen, li
 
   return (
       <div
+        inert={inert}
         className={`fixed inset-0 z-50 bg-black/60 backdrop-blur-sm transition-opacity duration-300 ${
           mobileMenuOpen ? "opacity-100 pointer-events-auto" : "opacity-0 pointer-events-none"
         }`}

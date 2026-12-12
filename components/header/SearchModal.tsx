@@ -203,11 +203,9 @@ export default function SearchModal() {
                     } else if (searchQuery.trim()) {
                       executeSearch(searchQuery);
                     }
-                  } else if (e.key === "Escape") {
-                    setSearchOpen(false);
-                    setSearchQuery("");
-                    setSelectedResultIndex(-1);
                   }
+                  // Escape is owned by useModalKeyboard's document capture
+                  // listener, which also stops an active voice session.
                 }}
                 className="w-full bg-transparent border-b-2 border-[var(--border)] focus:border-[var(--gold)] pb-3 text-xl md:text-3xl text-center text-[var(--text)] placeholder-[var(--muted)]/50 focus:outline-none transition-colors font-serif tracking-wide pr-14 pl-14"
               />
