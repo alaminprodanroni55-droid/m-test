@@ -1,4 +1,4 @@
-// app/blog/page.tsx
+// app/blog/page.tsx 
 // Server-rendered page component for the store's blog/journal index.
 // Dynamically resolves store branding from cached database settings for complete
 // white-label flexibility. Fetches the latest editorial articles with fallback support.
