@@ -47,6 +47,7 @@ export default function UiStringsTab() {
 
   const editableLanguages = useMemo<EditableLanguage[]>(() => {
     const base: EditableLanguage[] = [
+      { code: "en", label: "English", dir: "ltr" },
       { code: "bn", label: "Bangla", dir: "ltr" },
       { code: "ar", label: "Arabic", dir: "rtl" },
     ];

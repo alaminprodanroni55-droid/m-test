@@ -6,7 +6,7 @@
 // row's `uiStringOverrides` JSON column as { [language]: { [dottedKey]: value } }.
 //
 // Only the `admin` role can read or write here. English is the source of
-// truth for the dictionary itself, so overrides for "en" are rejected.
+// dictionary defaults stay reachable by clearing a field, including English.
 
 import { requireAdmin } from "@/lib/api/requireAdmin";
 
@@ -58,12 +58,10 @@ export async function PATCH(request: Request) {
     const parsed = UiStringsSchema.parse(await request.json());
     const { language, entries } = parsed;
 
-    if (language === "en") {
-      return NextResponse.json(
-        { error: "English is the source dictionary — only bn, ar, and custom languages can be overridden." },
-        { status: 400 }
-      );
-    }
+    // Accept any language the storefront actually offers, including English:
+    // overrides resolve ahead of the bundled dictionary on both server and
+    // client, so admins can reword the theme's English text too. Clearing a
+    // field restores the bundled default.
 
     // Accept any language the storefront actually offers: the three bundled
     // locales plus every admin-registered custom language.
@@ -77,7 +75,7 @@ export async function PATCH(request: Request) {
     const customCodes = sanitizeCustomLanguages(
       (row.languageConfig as { customLanguages?: unknown } | null)?.customLanguages
     ).map((c) => c.code);
-    const known = ["bn", "ar", ...customCodes];
+    const known = ["en", "bn", "ar", ...customCodes];
     if (!known.includes(language)) {
       return NextResponse.json({ error: "Unknown language." }, { status: 400 });
     }
