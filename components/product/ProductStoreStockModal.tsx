@@ -116,7 +116,7 @@ export function ProductStoreStockModal({
       const outletIcon = L.divIcon({
         className: "custom-outlet-pin",
         html: `
-          <div style="width: 12px; height: 12px; border-radius: 50%; background: #C5A880; border: 2px solid #000; box-shadow: 0 0 8px #C5A880; cursor: pointer;"></div>
+          <div style="width: 12px; height: 12px; border-radius: 50%; background: var(--gold); border: 2px solid #000; box-shadow: 0 0 8px var(--gold); cursor: pointer;"></div>
         `,
         iconSize: [16, 16],
         iconAnchor: [8, 8],

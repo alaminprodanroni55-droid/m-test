@@ -206,7 +206,7 @@ export const ProductCard: FC<ProductCardProps> = ({ product, priority = false })
         <div
           style={{
             opacity: isHovered ? 1 : 0,
-            background: `radial-gradient(380px circle at ${glowPos.x}px ${glowPos.y}px, rgba(197, 168, 128, 0.14), transparent 75%)`,
+            background: `radial-gradient(380px circle at ${glowPos.x}px ${glowPos.y}px, var(--gold-glow-soft), transparent 75%)`,
             transition: "opacity 0.4s ease-out",
           }}
           className="pointer-events-none absolute inset-0 z-30 will-change-transform"

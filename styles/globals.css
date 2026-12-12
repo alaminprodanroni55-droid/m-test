@@ -69,6 +69,8 @@ html, body {
   --gold-light: #C39A66;
   --gold-dark: #8A6A3F;
   --gold-glow: rgba(163, 127, 78, 0.28);
+  --gold-glow-soft: rgba(163, 127, 78, 0.14);
+  --gold-glow-strong: rgba(163, 127, 78, 0.8);
   --surface-inset: #F3F4F6;
   --overlay: rgba(17, 24, 39, 0.55);
   --ring: rgba(163, 127, 78, 0.45);
@@ -95,6 +97,8 @@ html, body {
   --gold-light: #DCC49E;
   --gold-dark: #B08D5C;
   --gold-glow: rgba(197, 168, 128, 0.3);
+  --gold-glow-soft: rgba(197, 168, 128, 0.14);
+  --gold-glow-strong: rgba(197, 168, 128, 0.8);
   --surface-inset: #191919;
   --overlay: rgba(0, 0, 0, 0.65);
   --ring: rgba(197, 168, 128, 0.5);

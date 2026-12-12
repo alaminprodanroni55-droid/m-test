@@ -281,7 +281,7 @@ const SidebarContent: React.FC<{
                 />
                 <div className={`w-4 h-4 border rounded-md flex items-center justify-center transition-all duration-200 shrink-0 ${
                   isSelected 
-                    ? "border-[var(--gold)] bg-[var(--gold)] text-black shadow-[0_0_8px_rgba(197,168,128,0.25)]" 
+                    ? "border-[var(--gold)] bg-[var(--gold)] text-black shadow-[0_0_8px_var(--gold-glow)]" 
                     : "border-[var(--border)] bg-transparent group-hover:border-[var(--gold)]/60"
                 }`}>
                   {isSelected && (

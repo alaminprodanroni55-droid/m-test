@@ -491,7 +491,7 @@ export const HeroSlider: FC<HeroSliderProps> = ({ initialSlides }): JSX.Element 
             animationDuration: `${SLIDE_DURATION}ms`,
             animationPlayState: isPaused || prefersReducedMotion ? "paused" : "running",
           }}
-          className="h-full bg-[var(--gold)] animate-progress-bar shadow-[0_0_8px_rgba(197,168,128,0.8)]"
+          className="h-full bg-[var(--gold)] animate-progress-bar shadow-[0_0_8px_var(--gold-glow-strong)]"
         />
       </div>
     </section>
