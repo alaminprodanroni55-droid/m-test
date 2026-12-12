@@ -182,6 +182,13 @@ describe("demo reseed endpoint", () => {
 
       expect(res.status).toBe(200);
       expect(callOrder[0]).toBe("lock");
+
+      // pg_advisory_xact_lock returns void, which Prisma's $queryRaw cannot
+      // deserialize — the query must keep the ::text cast.
+      const lockSql = txMock.$queryRaw.mock.calls[0][0].join("${}");
+      expect(lockSql).toContain("pg_advisory_xact_lock");
+      expect(lockSql).toContain("::text");
+
       expect(callOrder).toContain("answer.deleteMany");
       expect(callOrder.indexOf("answer.deleteMany")).toBeLessThan(
         callOrder.indexOf("question.deleteMany")
