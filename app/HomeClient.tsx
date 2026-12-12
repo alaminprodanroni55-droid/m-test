@@ -109,8 +109,15 @@ export default function HomeClient({
   initialFaqs = [],
   initialCoupons = [],
 }: HomeClientProps) {
-  const { products: contextProducts, storeSettings: contextSettings } = useProducts();
+  const { products: contextProducts, storeSettings: contextSettings, seedCatalog } = useProducts();
   const storeSettings = initialStoreSettings || contextSettings;
+
+  // Seeds the shared catalog with the server-rendered products so context
+  // consumers (search, cart, any context-driven UI) have real data on first
+  // paint — no waiting for the client-side bootstrap request.
+  useEffect(() => {
+    seedCatalog(initialProducts);
+  }, [seedCatalog, initialProducts]);
 
   // Resolve the product list from server props or context, preferring server data for zero-flicker.
   const safeProducts = useMemo<Product[]>(() => {

@@ -25,6 +25,7 @@ export interface Coupon {
 interface ProductsContextType {
   products: Product[];
   catalogReady: boolean;
+  seedCatalog: (items: Product[]) => void;
   addProduct: (newProduct: Omit<Product, "id" | "rating" | "reviewsCount">) => Promise<{ success: boolean; error?: string }>;
   updateProduct: (id: number, updatedProduct: Partial<Product>) => void;
   updateProductPrice: (id: number, adjustment: number) => void;
@@ -124,7 +125,9 @@ export function ProductsProvider({ children, initialStoreSettings }: ProductsPro
     }
   }, [initialStoreSettings]);
 
-  // Fetches live data from the API on mount (products, settings, zones, coupons, charts).
+  // Fetches live data on mount. The primary path is a single aggregated
+  // request to /api/bootstrap (one round trip instead of five); if that
+  // request fails, the legacy per-resource endpoints are used as a fallback.
   useEffect(() => {
     const fetchLiveProducts = async () => {
       try {
@@ -201,11 +204,68 @@ export function ProductsProvider({ children, initialStoreSettings }: ProductsPro
       }
     };
 
-    void fetchLiveSettings();
-    void fetchLiveProducts();
-    void fetchLiveShippingZones();
-    void fetchLiveCoupons();
-    void fetchLiveSizeCharts();
+    // Applies the aggregated bootstrap payload with the same per-resource
+    // fallback semantics as the legacy endpoints. Each field is validated so
+    // a partial or malformed payload degrades independently.
+    const applyBootstrap = (data: unknown) => {
+      const payload = (data ?? {}) as Record<string, unknown>;
+
+      if (Array.isArray(payload.products)) {
+        setProducts(payload.products as Product[]);
+      } else {
+        setProducts(PRODUCTS_DATA);
+      }
+      setCatalogReady(true);
+
+      const liveSettings = payload.storeSettings as StoreSettings | null | undefined;
+      if (liveSettings && typeof liveSettings === "object" && liveSettings.storeName) {
+        setStoreSettings(liveSettings);
+        if (typeof window !== "undefined") {
+          localStorage.setItem("maison_cached_settings", JSON.stringify(liveSettings));
+        }
+      }
+
+      if (Array.isArray(payload.shippingZones) && payload.shippingZones.length > 0) {
+        setShippingZones(payload.shippingZones as ShippingZone[]);
+      } else {
+        setShippingZones(DEMO_SHIPPING_ZONES);
+      }
+
+      if (Array.isArray(payload.coupons)) {
+        setCoupons(payload.coupons as Coupon[]);
+      }
+
+      if (Array.isArray(payload.sizeCharts)) {
+        setSizeCharts(payload.sizeCharts as SizeChartTemplate[]);
+      }
+    };
+
+    const fetchBootstrap = async () => {
+      try {
+        const response = await fetch("/api/bootstrap");
+        if (!response.ok) {
+          throw new Error(`Bootstrap request failed: ${response.status}`);
+        }
+        applyBootstrap(await response.json());
+      } catch (_e) {
+        void fetchLiveSettings();
+        void fetchLiveProducts();
+        void fetchLiveShippingZones();
+        void fetchLiveCoupons();
+        void fetchLiveSizeCharts();
+      }
+    };
+
+    void fetchBootstrap();
+  }, []);
+
+  // Hydrates the catalog from server-rendered props so context consumers
+  // (search, cart, context-driven sections) render real content immediately —
+  // no skeleton and no extra request on pages that already SSR their data.
+  const seedCatalog = useCallback((items: Product[]) => {
+    if (!Array.isArray(items) || items.length === 0) return;
+    setProducts(items);
+    setCatalogReady(true);
   }, []);
 
   // Product CRUD operations with optimistic local updates and API calls.
@@ -419,13 +479,13 @@ export function ProductsProvider({ children, initialStoreSettings }: ProductsPro
 
   const productsValue = useMemo(
     () => ({
-      products, catalogReady, addProduct, updateProduct, updateProductPrice, deleteProduct,
+      products, catalogReady, seedCatalog, addProduct, updateProduct, updateProductPrice, deleteProduct,
       sizeCharts, addSizeChart, updateSizeChart, deleteSizeChart,
       shippingZones, addShippingZone, updateShippingZone, deleteShippingZone,
       coupons, addCoupon, updateCoupon, deleteCoupon,
       storeSettings
     }),
-    [products, catalogReady, sizeCharts, shippingZones, coupons, storeSettings, addProduct, updateProduct, updateProductPrice, deleteProduct, addSizeChart, updateSizeChart, deleteSizeChart, addShippingZone, updateShippingZone, deleteShippingZone, addCoupon, updateCoupon, deleteCoupon]
+    [products, catalogReady, seedCatalog, sizeCharts, shippingZones, coupons, storeSettings, addProduct, updateProduct, updateProductPrice, deleteProduct, addSizeChart, updateSizeChart, deleteSizeChart, addShippingZone, updateShippingZone, deleteShippingZone, addCoupon, updateCoupon, deleteCoupon]
   );
 
   return (

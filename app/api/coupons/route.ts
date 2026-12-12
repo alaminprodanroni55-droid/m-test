@@ -10,14 +10,9 @@ import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { CouponSchema } from "@/lib/validations";
 import { handleApiError } from "@/lib/error-handler";
+import { DEFAULT_COUPONS } from "@/lib/seedData";
 
 export const dynamic = "force-dynamic";
-
-// Default coupon set to seed the database if no coupons exist.
-const DEFAULT_COUPONS = [
-  { code: "WELCOME10", discountType: "percentage", value: 10, minSubtotal: 0 },
-  { code: "BLACKFRIDAY20", discountType: "percentage", value: 20, minSubtotal: 100 },
-];
 
 // GET handler: retrieves all coupons, ordered by creation date descending.
 // If no coupons exist, seeds the default coupons and returns them.
