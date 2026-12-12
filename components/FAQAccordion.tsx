@@ -176,7 +176,7 @@ export const FAQAccordion: FC<FAQAccordionProps> = ({
             as="h2"
             className="text-2xl sm:text-3xl md:text-4xl font-normal font-serif text-[var(--text)] tracking-wide"
             />
-        <div className="w-12 h-0.5 bg-[var(--gold)] mt-4 mx-auto" />
+        <div className="luxe-hairline w-12 mt-4 mx-auto" />
       </div>
 
       {/* Live search input, displayed when there are more than 4 items */}

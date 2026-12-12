@@ -151,7 +151,7 @@ export default function ContactClient({
           <h1 className="text-3xl md:text-5xl font-normal font-serif text-[var(--text)] tracking-wide">
             {title || t("contact.title", "Boutique Correspondence")}
           </h1>
-          <div className="w-12 h-0.5 bg-[var(--gold)] mt-4 mx-auto" />
+          <div className="luxe-hairline w-12 mt-4 mx-auto" />
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-12 gap-8 md:gap-10 items-start">

@@ -65,7 +65,7 @@ export default async function TermsPage() {
           <h1 className="text-3xl md:text-5xl font-serif text-[var(--text)] font-normal tracking-wide">
             {title}
           </h1>
-          <div className="w-12 h-0.5 bg-[var(--gold)] mt-4 mx-auto" />
+          <div className="luxe-hairline w-12 mt-4 mx-auto" />
         </div>
 
         <div className="bg-[var(--card-bg)] border border-[var(--border)] rounded-3xl p-6 md:p-10 shadow-sm space-y-8 text-xs text-[var(--muted)] leading-relaxed font-light">

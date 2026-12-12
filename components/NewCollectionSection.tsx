@@ -133,7 +133,7 @@ export const NewCollectionSection: FC<NewCollectionSectionProps> = ({
           as="h2"
           className="text-3xl md:text-4xl font-serif text-[var(--text)] tracking-wide"
         />
-        <div className="w-12 h-0.5 bg-[var(--gold)] mt-4 mx-auto" />
+        <div className="luxe-hairline w-12 mt-4 mx-auto" />
       </div>
 
       {/* Responsive category filter pills with no scroll clipping */}

@@ -438,7 +438,7 @@ export default function AccountClient({
             <h1 className="text-2xl font-serif font-normal text-[var(--text)] tracking-wider">
               {t("account.auth.resetTitle", "Choose a New Password")}
             </h1>
-            <div className="w-10 h-0.5 bg-[var(--gold)] mt-2" />
+            <div className="luxe-hairline w-10 mt-2" />
           </div>
 
           <form onSubmit={handlePasswordReset} className="space-y-4 text-left">
@@ -513,7 +513,7 @@ export default function AccountClient({
             <h1 className="text-2xl font-serif font-normal text-[var(--text)] tracking-wider">
               {t("account.auth.forgotTitle", "Reset Your Password")}
             </h1>
-            <div className="w-10 h-0.5 bg-[var(--gold)] mt-2" />
+            <div className="luxe-hairline w-10 mt-2" />
           </div>
 
           {forgotSent ? (
@@ -584,7 +584,7 @@ export default function AccountClient({
             <h1 className="text-2xl font-serif font-normal text-[var(--text)] tracking-wider">
               {t("account.auth.memberBrand", "{store} Private Member").replace("{store}", storeName)}
             </h1>
-            <div className="w-10 h-0.5 bg-[var(--gold)] mt-2" />
+            <div className="luxe-hairline w-10 mt-2" />
           </div>
 
           <form onSubmit={handleCredentialsLogin} className="space-y-4 text-left">
@@ -772,7 +772,7 @@ export default function AccountClient({
           <h1 className="text-3xl md:text-4xl font-normal font-serif text-[var(--text)] tracking-wide">
             {t("account.dashboard.myAccount", "My Account")}
           </h1>
-          <div className="w-10 h-0.5 bg-[var(--gold)] mt-4 mx-auto" />
+          <div className="luxe-hairline w-10 mt-4 mx-auto" />
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-12 gap-8 items-start">

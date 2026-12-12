@@ -3,6 +3,12 @@
 All notable changes to MAISON are documented here. Per-version feature details
 also live in [`README.md`](./README.md#-version-history--changelog).
 
+## [1.4.7] — Visual Cohesion: Unified Gold Hairline Across All Section Headings
+
+### Changed
+- The refined gold `luxe-hairline` underline (transparent → gold → transparent gradient, introduced with the Hero and Product Card polish) now replaces the solid gold bar under every section heading storefront-wide — 26 occurrences across the Journal, Categories, Testimonials, New Collection, Trending Now, Best Sellers-adjacent sections, product page reviews/Q&A/related carousels, Mix & Match, UGC gallery, FAQ, plus the blog, shop, about, terms, privacy, refund, wishlist, account, contact and auth pages. Every heading underline across the storefront now shares the same token-driven treatment, completing the visual cohesion pass.
+- Purely presentational: widths, margins, alignment and `aria-hidden` attributes are preserved; the hairline renders 1px instead of the previous 2px for a more delicate finish.
+
 ## [1.4.6] — Visual Polish: Design Tokens Applied to Hero, Product Card & Kinetic Title
 
 ### Changed

@@ -238,7 +238,7 @@ export function MixAndMatch({ currentProduct, allProducts }: MixAndMatchProps) {
           as="h2"
           className="text-2xl md:text-3xl font-normal font-serif text-[var(--text)] tracking-wide"
         />
-        <div className="w-10 h-0.5 bg-[var(--gold)] mt-4" />
+        <div className="luxe-hairline w-10 mt-4" />
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 bg-[var(--card-bg)] border border-[var(--border)] rounded-[2.5rem] overflow-hidden p-6 md:p-10 shadow-sm relative text-left">

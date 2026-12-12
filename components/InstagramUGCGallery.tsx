@@ -219,7 +219,7 @@ export const InstagramUGCGallery: FC<InstagramUGCGalleryProps> = ({
             as="h2"
             className="text-2xl md:text-3xl font-normal font-serif text-[var(--text)] tracking-wide"
             />
-        <div className="w-12 h-0.5 bg-[var(--gold)] mt-4 mx-auto" />
+        <div className="luxe-hairline w-12 mt-4 mx-auto" />
       </div>
 
       {/* 6-column symmetric Instagram grid */}
