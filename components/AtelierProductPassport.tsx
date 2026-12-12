@@ -458,13 +458,13 @@ export function AtelierProductPassport({ product }: AtelierProductPassportProps)
       {/* Printable certificate container for PDF export */}
       {typeof document !== "undefined" && createPortal(
         <div id="printable-certificate-content" className="hidden print:block font-sans text-left">
-          <div className="p-8 border-4 border-double border-[#C5A880] rounded-3xl bg-stone-950 text-stone-100 max-w-2xl mx-auto space-y-6 text-center relative overflow-hidden shadow-2xl">
+          <div className="p-8 border-4 border-double border-[var(--gold)] rounded-3xl bg-stone-950 text-stone-100 max-w-2xl mx-auto space-y-6 text-center relative overflow-hidden shadow-2xl">
             <div className="absolute inset-0 flex items-center justify-center opacity-5 pointer-events-none select-none">
-              <Award size={320} className="text-[#C5A880]" />
+              <Award size={320} className="text-[var(--gold)]" />
             </div>
 
-            <div className="space-y-1.5 border-b-2 border-[#C5A880]/40 pb-5">
-              <span className="text-[10px] uppercase tracking-[0.4em] text-[#C5A880] font-extrabold block">
+            <div className="space-y-1.5 border-b-2 border-[var(--gold)]/40 pb-5">
+              <span className="text-[10px] uppercase tracking-[0.4em] text-[var(--gold)] font-extrabold block">
                 {t("passport.ateliers_line", "{brand} ATELIERS & HAUTE HORLOGERIE").replace("{brand}", brandName)}
               </span>
               <h1 className="font-serif text-2xl font-bold text-white tracking-wider uppercase">
@@ -483,7 +483,7 @@ export function AtelierProductPassport({ product }: AtelierProductPassportProps)
 
               <div className="space-y-1">
                 <span className="text-[8px] uppercase font-bold text-stone-400 tracking-wider block">{t("passport.registration_code", "Registration Code")}</span>
-                <strong className="font-mono text-xs font-bold text-[#C5A880] block">{displayDetails.certificationCode}</strong>
+                <strong className="font-mono text-xs font-bold text-[var(--gold)] block">{displayDetails.certificationCode}</strong>
               </div>
 
               {displayDetails.manufacturingDate && (
@@ -502,7 +502,7 @@ export function AtelierProductPassport({ product }: AtelierProductPassportProps)
             </div>
 
             <div className="text-left space-y-1 bg-black/80 p-4 rounded-2xl border border-stone-800 font-mono text-[9px]">
-              <span className="text-[8px] uppercase font-bold text-[#C5A880] font-sans block">
+              <span className="text-[8px] uppercase font-bold text-[var(--gold)] font-sans block">
                 {t("passport.ledger_hash_label", "Blockchain Immutable SHA-256 Ledger Hash:")}
               </span>
               <p className="text-stone-200 font-bold break-all leading-relaxed">
@@ -510,9 +510,9 @@ export function AtelierProductPassport({ product }: AtelierProductPassportProps)
               </p>
             </div>
 
-            <div className="pt-5 border-t-2 border-[#C5A880]/40 flex justify-between items-end font-sans">
+            <div className="pt-5 border-t-2 border-[var(--gold)]/40 flex justify-between items-end font-sans">
               <div className="text-left space-y-1">
-                <span style={{ fontFamily: "'Brush Script MT', 'Great Vibes', cursive" }} className="text-2xl text-[#C5A880] block">
+                <span style={{ fontFamily: "'Brush Script MT', 'Great Vibes', cursive" }} className="text-2xl text-[var(--gold)] block">
                   Alessandro Rossi
                 </span>
                 <span className="text-[8px] uppercase tracking-widest text-stone-400 font-bold block border-t border-stone-700 pt-1">
@@ -520,9 +520,9 @@ export function AtelierProductPassport({ product }: AtelierProductPassportProps)
                 </span>
               </div>
 
-              <div className="flex items-center gap-1.5 bg-[#C5A880]/10 border border-[#C5A880]/40 px-3 py-1.5 rounded-full">
-                <Lock size={12} className="text-[#C5A880]" />
-                <span className="text-[8.5px] font-bold text-[#C5A880] uppercase tracking-wider font-mono">
+              <div className="flex items-center gap-1.5 bg-[var(--gold)]/10 border border-[var(--gold)]/40 px-3 py-1.5 rounded-full">
+                <Lock size={12} className="text-[var(--gold)]" />
+                <span className="text-[8.5px] font-bold text-[var(--gold)] uppercase tracking-wider font-mono">
                   {t("passport.block_verified", "Block #{block} Verified").replace("{block}", String(blockId))}
                 </span>
               </div>

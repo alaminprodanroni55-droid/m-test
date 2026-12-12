@@ -516,7 +516,7 @@ export function Lookbook({
           <div className="w-full max-w-xs mx-auto h-1.5 bg-[var(--border)]/60 rounded-full overflow-hidden mt-2 shadow-inner">
             <div
               style={{ width: `${Math.min(100, Math.max(0, scrollProgress))}%` }}
-              className="h-full bg-gradient-to-r from-[var(--gold)] to-amber-500 rounded-full transition-all duration-150 ease-out shadow-[0_0_8px_rgba(197,168,128,0.5)]"
+              className="h-full bg-gradient-to-r from-[var(--gold)] to-amber-500 rounded-full transition-all duration-150 ease-out shadow-[0_0_8px_var(--gold-glow-strong)]"
             />
           </div>
         )}

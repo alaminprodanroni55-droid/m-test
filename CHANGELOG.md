@@ -3,6 +3,15 @@
 All notable changes to MAISON are documented here. Per-version feature details
 also live in [`README.md`](./README.md#-version-history--changelog).
 
+## [1.4.9] — Atelier SVG Tokenization & Storefront-Wide Glow Tokens
+
+### Fixed
+- The Atelier SVG components (`AtelierMadeToMeasure`, `AtelierProductPassport`, `AtelierSourcingMap`) hardcoded the dark-theme gold hex (`#C5A880`) in SVG `fill`/`stroke` presentation attributes, so in light mode — where the brand gold is `#A37F4E` — decorative accents mismatched the active theme. Since SVG presentation attributes cannot use `var()`, each element now carries a Tailwind override class (`fill-[var(--gold)]` / `stroke-[var(--gold)]` / `fill-[var(--gold-glow-soft)]`), which beats the attribute in CSS priority while the original attribute remains as a no-JS fallback. The sourcing map's active/inactive marker colors, marker glow, popup border/background and drop-shadow now all derive from the token scale too.
+- Progress-bar and gallery glow shadows on pages outside the homepage (`CategoriesSection`, `Lookbook`, `PdpGalleryStage`, `Product360Viewer`) were hardcoded to the dark-theme gold rgba; they now use `var(--gold-glow-strong)` so light mode and custom admin brand colors apply there as well.
+
+### Changed
+- The 3D Atelier showcase (made-to-measure animation, product passport, sourcing map) now fully participates in the admin theme system: custom brand colors configured in the admin panel propagate to every SVG accent, marker and glow across these components.
+
 ## [1.4.8] — Gold Glow Tokenization: Theme-Responsive Glows & Spotlight
 
 ### Fixed

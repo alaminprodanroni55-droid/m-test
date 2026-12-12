@@ -180,7 +180,7 @@ export function PdpGalleryStage({ product, currency, setIs360Open, sel, pricing,
                         onClick={() => handleThumbnailClick(imgUrl, imgIdx)}
                         className={`relative w-14 h-16 sm:w-16 sm:h-20 rounded-2xl overflow-hidden cursor-pointer border-2 transition-all duration-300 shrink-0 bg-[var(--card-bg)] shadow-sm ${
                           imgIdx === selectedImageIndex || imgUrl === currentDisplayImage
-                            ? "border-[var(--gold)] shadow-[0_0_12px_rgba(197,168,128,0.45)] scale-105"
+                            ? "border-[var(--gold)] shadow-[0_0_12px_var(--gold-glow-strong)] scale-105"
                             : "border-[var(--border)] opacity-60 hover:opacity-100"
                         }`}
                       >
