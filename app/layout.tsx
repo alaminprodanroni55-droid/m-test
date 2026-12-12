@@ -7,9 +7,6 @@ import type { ThemeSettings } from "@/types/theme";
 // branding is resolved from the DB so the same build can run under any
 // white-label domain.
 
-export const dynamic = "force-dynamic";
-export const revalidate = 0;
-
 import type { Metadata, Viewport } from "next";
 import { Inter, Playfair_Display } from "next/font/google";
 import "@/styles/globals.css";
@@ -17,7 +14,6 @@ import { Providers } from "./providers";
 import { ClientLayoutWrapper } from "./ClientLayoutWrapper";
 import { prisma } from "@/lib/prisma";
 import { maskConfigForResponse } from "@/lib/secure-settings";
-import { cookies } from "next/headers";
 import { sanitizeCustomLanguages } from "@/lib/custom-languages";
 
 const inter = Inter({
@@ -74,11 +70,6 @@ export const viewport: Viewport = {
 };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  // Read the persisted language cookie so the correct locale (and RTL
-  // direction) is set on the very first server render.
-  const cookieStore = await cookies();
-  const rawLang = cookieStore.get("maison_language")?.value;
-
   // Fall back to the admin-configured default language when the visitor has
   // not chosen one yet. The DB read happens inside the settings fetch below,
   // so this pre-pass only resolves the cookie-independent default.
@@ -108,13 +99,19 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     // Non-fatal: keep the hardcoded default.
   }
 
-  const resolveLanguage = (candidate: string | undefined): string | null => {
-    if (!candidate) return null;
-    if (builtInLanguages.has(candidate) || customLanguageDirs.has(candidate)) return candidate;
-    return null;
-  };
-  const initialLanguage = resolveLanguage(rawLang) || configuredDefaultLanguage || "en";
+  const initialLanguage = configuredDefaultLanguage || "en";
   const initialDir = customLanguageDirs.get(initialLanguage) === "rtl" || initialLanguage === "ar" ? "rtl" : "ltr";
+
+  // Persisted language resolution moved to a pre-paint inline script below:
+  // reading the cookie on the server forced every route into dynamic
+  // rendering, which blocked full-route caching (ISR) for opt-in pages.
+  // The script applies the saved language and direction before the first
+  // paint, and LanguageProvider reconciles the same localStorage value after
+  // hydration, so both stay in agreement.
+  const languageDirMap: Record<string, string> = { en: "ltr", bn: "ltr", ar: "rtl" };
+  for (const [code, dir] of customLanguageDirs) {
+    languageDirMap[code] = dir;
+  }
 
   let initialStoreSettings = null;
   let initialTheme: ThemeSettings | null = null;
@@ -197,6 +194,26 @@ export default async function RootLayout({ children }: { children: React.ReactNo
                 --primary-color: ${primaryColor} !important;
                 --gold: ${primaryColor} !important;
               }
+            `,
+          }}
+        />
+
+        {/* Applies the persisted language and direction before the first
+            paint so RTL visitors never see an LTR flash. Reads the same
+            localStorage key the LanguageProvider reconciles from. */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `
+              (function() {
+                try {
+                  var saved = localStorage.getItem("maison_language");
+                  var map = ${JSON.stringify(languageDirMap)};
+                  if (saved && map[saved]) {
+                    document.documentElement.lang = saved;
+                    document.documentElement.dir = map[saved];
+                  }
+                } catch (e) {}
+              })();
             `,
           }}
         />

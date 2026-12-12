@@ -6,6 +6,8 @@
 
 import type { Metadata } from "next";
 import WishlistClient from "./WishlistClient";
+
+export const dynamic = "force-dynamic";
 import { getCachedStoreSettings } from "@/lib/cachedData";
 
 export async function generateMetadata(): Promise<Metadata> {
