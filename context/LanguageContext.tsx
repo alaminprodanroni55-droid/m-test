@@ -133,6 +133,16 @@ export function LanguageProvider({ children, initialLanguage = resolveDefaultLan
     });
   }, []);
 
+  // Always load the dictionary for the active language on mount. The
+  // reconcile effect below only fires when localStorage disagrees with the
+  // provider state, so a reload where both already agree (e.g. the server
+  // served the cookie language) would otherwise leave that dictionary
+  // unloaded and `t` would silently fall back to English. ensureDictionary
+  // no-ops for English, custom languages, and already-cached dictionaries.
+  useEffect(() => {
+    ensureDictionary(language);
+  }, [language, ensureDictionary]);
+
   // Reconcile the persisted language on mount. The dictionary is fetched in
   // parallel and applied only once ready, so `t` never resolves against a
   // missing dictionary: until then English remains the active source.
