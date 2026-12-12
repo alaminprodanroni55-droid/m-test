@@ -3,7 +3,7 @@
 // Fetches cached catalog data, branding settings, hero banners, and press partners in parallel.
 // Implements resilient fallback handling to prevent 500 crashes during database latency or unconfigured environments.
 
-export const dynamic = "force-dynamic";
+export const revalidate = 60;
 
 import type { Metadata } from "next";
 import HomeClient from "./HomeClient";

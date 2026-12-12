@@ -3,6 +3,16 @@
 All notable changes to MAISON are documented here. Per-version feature details
 also live in [`README.md`](./README.md#-version-history--changelog).
 
+## [1.4.5] — Home ISR Caching & Extended Design Tokens
+
+### Changed
+- The homepage is now ISR-cached (`revalidate = 60`) instead of rendering from scratch on every request — full-route HTML is served from cache and regenerated once per minute, cutting TTFB and per-request database load. Admin-configured content (hero slides, products, coupons, layout order) still propagates within 60 seconds.
+- Language resolution moved out of the root layout's server-side cookie read into a pre-paint inline script: the saved locale and direction (including custom-language RTL) apply before the first paint, and `LanguageProvider` reconciles the same localStorage value after hydration. The cookie read forced every route into dynamic rendering and blocked full-route caching; the 404 page now translates client-side via `LanguageContext` for the same reason.
+- Routes that must render per-request now declare it explicitly (`force-dynamic` on `/wishlist` and the admin theme-options page, which moved to a server wrapper + client component) so their behavior is unchanged.
+
+### Added
+- Extended luxury design tokens in `globals.css` for both themes: gold shade scale (`--gold-light`/`--gold-dark`/`--gold-glow`), inset surface, overlay, focus ring, elevated shadow scale, and a gradient-gold ramp — all consumed through new Tailwind mappings (`gold`, `surface`, `shadow-luxe`, `font-serif`, `tracking-luxe`, `animate-shimmer`) plus `text-gradient-gold`, `luxe-hairline`, and `transition-luxe` utilities with `prefers-contrast` fallbacks.
+
 ## [1.4.4] — Home Audit Pass 18: VIP Circle Newsletter Fixes
 
 ### Fixed

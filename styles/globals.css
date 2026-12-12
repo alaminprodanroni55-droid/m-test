@@ -64,6 +64,18 @@ html, body {
   --text: #111827;
   --muted: #4B5563; /* High-contrast fix: resolves PageSpeed contrast errors. */
   --black: #111111;
+
+  /* Extended Luxury Tokens — Light */
+  --gold-light: #C39A66;
+  --gold-dark: #8A6A3F;
+  --gold-glow: rgba(163, 127, 78, 0.28);
+  --surface-inset: #F3F4F6;
+  --overlay: rgba(17, 24, 39, 0.55);
+  --ring: rgba(163, 127, 78, 0.45);
+  --shadow-luxe: 0 24px 48px -12px rgba(17, 24, 39, 0.14);
+  --shadow-luxe-sm: 0 12px 24px -8px rgba(17, 24, 39, 0.1);
+  --gradient-gold: linear-gradient(135deg, #C39A66 0%, #A37F4E 45%, #8A6A3F 100%);
+  --ease-luxe: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 /* Dark Theme — 7:1 Contrast Ratio Compliant */
@@ -78,6 +90,17 @@ html, body {
   --text: #F9FAFB;
   --muted: #9CA3AF; /* High-contrast fix for dark mode. */
   --black: #FAFAFA;
+
+  /* Extended Luxury Tokens — Dark */
+  --gold-light: #DCC49E;
+  --gold-dark: #B08D5C;
+  --gold-glow: rgba(197, 168, 128, 0.3);
+  --surface-inset: #191919;
+  --overlay: rgba(0, 0, 0, 0.65);
+  --ring: rgba(197, 168, 128, 0.5);
+  --shadow-luxe: 0 24px 48px -12px rgba(0, 0, 0, 0.6);
+  --shadow-luxe-sm: 0 12px 24px -8px rgba(0, 0, 0, 0.5);
+  --gradient-gold: linear-gradient(135deg, #DCC49E 0%, #C5A880 45%, #A98A5C 100%);
 }
 
 body {
@@ -250,7 +273,41 @@ html.header-style-overlay header {
   z-index: 1;
 }
 
-/* ── 9. Global Motion Safety Engine (WCAG 2.1 Standard) ── */
+/* ── 9. Luxury Utility Layer ── */
+@layer utilities {
+  .text-gradient-gold {
+    background: var(--gradient-gold);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+
+  .luxe-hairline {
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--gold), transparent);
+  }
+
+  .bg-surface-inset {
+    background-color: var(--surface-inset);
+  }
+
+  .bg-overlay {
+    background-color: var(--overlay);
+  }
+
+  .transition-luxe {
+    transition-property: color, background-color, border-color, box-shadow, transform, opacity;
+    transition-duration: 450ms;
+    transition-timing-function: var(--ease-luxe, cubic-bezier(0.22, 1, 0.36, 1));
+  }
+}
+
+::selection {
+  background: var(--gold);
+  color: #FFFFFF;
+}
+
+/* ── 10. Global Motion Safety Engine (WCAG 2.1 Standard) ── */
 @media (prefers-reduced-motion: reduce) {
   *,
   ::before,
@@ -259,5 +316,14 @@ html.header-style-overlay header {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+}
+
+@media (prefers-contrast: more) {
+  .text-gradient-gold {
+    background: none;
+    -webkit-background-clip: initial;
+    background-clip: initial;
+    color: var(--text);
   }
 }
