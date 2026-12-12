@@ -99,7 +99,7 @@ export function mergeUiStringOverrides(
 ): UiStringOverrides {
   const blob = parseUiStringOverrides(current);
   const lang = language.trim();
-  if (!lang || lang === "en") return blob;
+  if (!lang) return blob;
   const merged: Record<string, string> = { ...(blob[lang] || {}) };
   for (const [key, value] of Object.entries(entries)) {
     if (!key) continue;

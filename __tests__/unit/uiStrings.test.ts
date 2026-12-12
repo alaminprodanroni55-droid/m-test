@@ -74,8 +74,13 @@ describe("mergeUiStringOverrides", () => {
     expect(merged).toEqual({});
   });
 
-  it("ignores the en source language", () => {
-    const merged = mergeUiStringOverrides({}, "en", { "a.b": "nope" });
+  it("merges en overrides so admins can reword the English dictionary", () => {
+    const merged = mergeUiStringOverrides({}, "en", { "a.b": "Custom Cart" });
+    expect(merged.en?.["a.b"]).toBe("Custom Cart");
+  });
+
+  it("prunes en overrides entirely once every field is cleared", () => {
+    const merged = mergeUiStringOverrides({ en: { "a.b": "Custom" } }, "en", { "a.b": "" });
     expect(merged).toEqual({});
   });
 
