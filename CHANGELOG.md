@@ -3,6 +3,15 @@
 All notable changes to MAISON are documented here. Per-version feature details
 also live in [`README.md`](./README.md#-version-history--changelog).
 
+## [1.4.8] — Gold Glow Tokenization: Theme-Responsive Glows & Spotlight
+
+### Fixed
+- The ProductCard hover spotlight tracked the mouse with a hardcoded dark-theme gold (`rgba(197,168,128,0.14)`), so in light mode — where the brand gold is `#A37F4E` — the glow tint never matched the active brand color. It now uses the new `--gold-glow-soft` token and follows the theme and any admin-configured custom brand color in both modes.
+- The store-locator outlet pins on the product page were hardcoded to the dark-theme gold hex; they now use `var(--gold)` so custom brand colors apply there too.
+
+### Changed
+- Added glow-scale tokens `--gold-glow-soft` (spotlight) and `--gold-glow-strong` (progress/hero glow) to both themes, alongside the existing `--gold-glow`. The HeroSlider progress-bar glow, the shop page's active filter glow, and the product store-stock map pins now derive from the token scale instead of raw rgba/hex literals — custom admin brand colors propagate everywhere consistently.
+
 ## [1.4.7] — Visual Cohesion: Unified Gold Hairline Across All Section Headings
 
 ### Changed
