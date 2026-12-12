@@ -8,7 +8,7 @@
 "use client";
 
 import type { FC} from "react";
-import { useState, useEffect, useCallback } from "react";
+import { useCallback } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
@@ -16,6 +16,7 @@ import { useSession } from "next-auth/react";
 import { Home, Heart, Search, ShoppingBag, User } from "lucide-react";
 import { useCart } from "@/context/CartContext";
 import { useTranslation } from "@/context/LanguageContext";
+import { usePatronAvatar } from "@/hooks/usePatronAvatar";
 
 interface BadgeProps {
   count: number;
@@ -38,8 +39,8 @@ export const BottomNavigation: FC = (): JSX.Element => {
   const { totalItems, setCartOpen, setSearchOpen, wishlist, hideBottomNav } = useCart();
   const { t } = useTranslation();
 
-  // State for the live user avatar fetched from the patron API.
-  const [userAvatar, setUserAvatar] = useState<string | null>(null);
+  // Shared with the header: one /api/patron request per page load.
+  const fetchedAvatar = usePatronAvatar(session?.user?.email ?? null);
 
   // Provides haptic feedback on mobile devices.
   const triggerHaptic = useCallback(() => {
@@ -50,29 +51,7 @@ export const BottomNavigation: FC = (): JSX.Element => {
     }
   }, []);
 
-  // Fetch the user's avatar when the session changes or on mount.
-  useEffect(() => {
-    const fetchLiveAvatar = async () => {
-      try {
-        const res = await fetch("/api/patron");
-        if (res.ok) {
-          const data = await res.json();
-          if (data.image) setUserAvatar(data.image);
-        }
-      } catch (e) {
-        console.warn("[BottomNavigation] Failed to fetch user avatar:", e);
-      }
-    };
-
-    void fetchLiveAvatar();
-
-    // Listen for avatar update events from profile changes.
-    const handleAvatarUpdate = () => fetchLiveAvatar();
-    window.addEventListener("user-avatar-updated", handleAvatarUpdate);
-    return () => window.removeEventListener("user-avatar-updated", handleAvatarUpdate);
-  }, [session]);
-
-  const displayAvatar = userAvatar || session?.user?.image || null;
+  const displayAvatar = fetchedAvatar || session?.user?.image || null;
 
   const isActive = (path: string): boolean => pathname === path;
   const activeClass = (active: boolean): string =>
@@ -97,7 +76,7 @@ export const BottomNavigation: FC = (): JSX.Element => {
         className={`flex flex-col items-center justify-center gap-1 w-14 h-12 transition-all duration-300 active:scale-90 ${activeClass(
           isActive("/")
         )}`}
-        aria-label="Home"
+        aria-label={t("common.home", "Home")}
       >
         <Home size={18} />
         <span className="text-[8.5px] font-sans font-semibold tracking-wider uppercase truncate max-w-full">
@@ -113,7 +92,7 @@ export const BottomNavigation: FC = (): JSX.Element => {
           setSearchOpen(true);
         }}
         className="flex flex-col items-center justify-center gap-1 w-14 h-12 text-[var(--text)]/65 hover:text-[var(--gold)] active:scale-90 transition-all cursor-pointer"
-        aria-label="Open global search dialog"
+        aria-label={t("bottomnav.open_search", "Open global search dialog")}
       >
         <Search size={18} />
         <span className="text-[8.5px] font-sans font-semibold tracking-wider uppercase truncate max-w-full">
@@ -129,7 +108,7 @@ export const BottomNavigation: FC = (): JSX.Element => {
           setCartOpen(true);
         }}
         className="relative flex flex-col items-center justify-center gap-1 w-14 h-12 text-[var(--text)]/65 hover:text-[var(--gold)] active:scale-90 transition-all cursor-pointer"
-        aria-label={`Open shopping cart containing ${totalItems} items`}
+        aria-label={t("bottomnav.open_cart", "Open shopping cart containing {count} items").replace("{count}", String(totalItems))}
       >
         <div className="relative">
           <ShoppingBag size={18} />
@@ -147,7 +126,7 @@ export const BottomNavigation: FC = (): JSX.Element => {
         className={`relative flex flex-col items-center justify-center gap-1 w-14 h-12 transition-all duration-300 active:scale-90 ${activeClass(
           isActive("/wishlist")
         )}`}
-        aria-label={`View wishlist containing ${wishlist.length} items`}
+        aria-label={t("bottomnav.view_wishlist", "View wishlist containing {count} items").replace("{count}", String(wishlist.length))}
       >
         <div className="relative">
           <Heart size={18} />
@@ -165,7 +144,7 @@ export const BottomNavigation: FC = (): JSX.Element => {
         className={`flex flex-col items-center justify-center gap-1 w-14 h-12 transition-all duration-300 active:scale-90 ${activeClass(
           isActive("/account")
         )}`}
-        aria-label="View member profile and orders"
+        aria-label={t("bottomnav.open_account", "View member profile and orders")}
       >
         {displayAvatar ? (
           <div className="relative w-5 h-5 rounded-full overflow-hidden border border-[var(--gold)] shadow-sm shrink-0">

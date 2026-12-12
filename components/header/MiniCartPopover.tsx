@@ -41,9 +41,10 @@ export default function MiniCartPopover({ pulseBag, currency }: MiniCartPopoverP
               )}
             </button>
 
-            {/* Desktop hover mini-cart popover */}
+            {/* Desktop hover mini-cart popover. `invisible` while closed keeps
+                its links out of the tab order — pointer-events alone doesn't. */}
             {cart.length > 0 && (
-              <div className="absolute top-full right-0 mt-2 w-72 bg-[var(--card-bg)] text-[var(--text)] border border-[var(--border)] rounded-2xl shadow-2xl p-4 z-50 opacity-0 pointer-events-none group-hover/cart:opacity-100 group-hover/cart:pointer-events-auto group-focus-within/cart:opacity-100 group-focus-within/cart:pointer-events-auto transition-all duration-300 transform translate-y-2 group-hover/cart:translate-y-0 group-focus-within/cart:translate-y-0 text-left space-y-3 font-sans">
+              <div className="invisible absolute top-full right-0 mt-2 w-72 bg-[var(--card-bg)] text-[var(--text)] border border-[var(--border)] rounded-2xl shadow-2xl p-4 z-50 opacity-0 pointer-events-none group-hover/cart:visible group-hover/cart:opacity-100 group-hover/cart:pointer-events-auto group-focus-within/cart:visible group-focus-within/cart:opacity-100 group-focus-within/cart:pointer-events-auto transition-all duration-300 transform translate-y-2 group-hover/cart:translate-y-0 group-focus-within/cart:translate-y-0 text-left space-y-3 font-sans">
                 <div className="flex justify-between items-center border-b border-[var(--border)]/40 pb-2">
                   <span className="text-[8.5px] uppercase tracking-widest text-[var(--gold)] font-bold flex items-center gap-1">
                     <Sparkles size={10} className="animate-pulse" /> {t("header.bag_preview", "Shopping Bag Preview")}
