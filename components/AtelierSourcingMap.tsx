@@ -261,7 +261,7 @@ export function AtelierSourcingMap({ product }: AtelierSourcingMapProps) {
     const routeLatLngs = stages.map((s) => [s.lat, s.lng] as [number, number]);
     if (routeLatLngs.length > 1) {
       const routePolyline = L.polyline(routeLatLngs, {
-        color: "#C5A880",
+        color: "var(--gold)",
         weight: 2.5,
         dashArray: "8, 10",
         opacity: 0.85,
@@ -282,15 +282,15 @@ export function AtelierSourcingMap({ product }: AtelierSourcingMapProps) {
           <div style="position: relative; width: 32px; height: 32px; display: flex; align-items: center; justify-content: center;">
             ${
               isActive
-                ? '<div style="position: absolute; width: 30px; height: 30px; border-radius: 50%; border: 1.5px solid #C5A880; background: rgba(197, 168, 128, 0.35); animation: ping 1.5s cubic-bezier(0, 0, 0.2, 1) infinite;"></div>'
+                ? '<div style="position: absolute; width: 30px; height: 30px; border-radius: 50%; border: 1.5px solid var(--gold); background: var(--gold-glow); animation: ping 1.5s cubic-bezier(0, 0, 0.2, 1) infinite;"></div>'
                 : ""
             }
             <div style="width: ${isActive ? "14px" : "9px"}; height: ${
           isActive ? "14px" : "9px"
         }; border-radius: 50%; background: ${
-          isActive ? "#C5A880" : "#aaaaaa"
+          isActive ? "var(--gold)" : "#aaaaaa"
         }; border: 2px solid #000; box-shadow: ${
-          isActive ? "0 0 14px #C5A880" : "0 0 4px rgba(0,0,0,0.5)"
+          isActive ? "0 0 14px var(--gold)" : "0 0 4px rgba(0,0,0,0.5)"
         }; cursor: pointer; transition: all 0.3s ease;"></div>
           </div>
         `,
@@ -340,7 +340,7 @@ export function AtelierSourcingMap({ product }: AtelierSourcingMapProps) {
         }
         .custom-leaflet-golden-route path {
           animation: dashFlow 2.5s linear infinite;
-          filter: drop-shadow(0 0 6px rgba(197, 168, 128, 0.6));
+          filter: drop-shadow(0 0 6px var(--gold-glow-strong));
         }
       `}</style>
 

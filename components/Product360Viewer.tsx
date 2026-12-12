@@ -402,7 +402,7 @@ export function Product360Viewer({
               type="button"
               onClick={() => { stopInertiaAnimation(); setIsAutoSpin(false); setCurrentFrame(i); triggerHaptic(); }}
               className={`h-1.5 rounded-full transition-all duration-300 cursor-pointer ${
-                i === currentFrame ? "bg-[var(--gold)] w-6 shadow-[0_0_8px_rgba(197,168,128,0.6)]" : "bg-white/20 w-1.5 hover:bg-white/40"
+                i === currentFrame ? "bg-[var(--gold)] w-6 shadow-[0_0_8px_var(--gold-glow-strong)]" : "bg-white/20 w-1.5 hover:bg-white/40"
               }`}
               aria-label={`Jump to frame ${i + 1}`}
             />

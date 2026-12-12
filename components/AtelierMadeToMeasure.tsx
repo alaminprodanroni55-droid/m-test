@@ -51,10 +51,10 @@ function BodyDiagramSVG({ focusedInput, isSneakers, t }: { focusedInput: string 
         {/* Foot length highlight */}
         {focusedInput === "footLength" && (
           <g className="animate-fadein">
-            <line x1="25" y1="60" x2="180" y2="60" stroke="#C5A880" strokeWidth="2" strokeDasharray="4 2" />
-            <circle cx="25" cy="60" r="4" fill="#C5A880" className="animate-ping" />
-            <circle cx="180" cy="60" r="4" fill="#C5A880" className="animate-ping" />
-            <text x="100" y="52" fill="#C5A880" fontSize="9" fontWeight="bold" textAnchor="middle">
+            <line x1="25" y1="60" x2="180" y2="60" stroke="#C5A880" strokeWidth="2" strokeDasharray="4 2" className="stroke-[var(--gold)]" />
+            <circle cx="25" cy="60" r="4" fill="#C5A880" className="fill-[var(--gold)] animate-ping" />
+            <circle cx="180" cy="60" r="4" fill="#C5A880" className="fill-[var(--gold)] animate-ping" />
+            <text x="100" y="52" fill="#C5A880" fontSize="9" fontWeight="bold" textAnchor="middle" className="fill-[var(--gold)]">
               {t("pdpComm.mtm.svgHeelToToe", "HEEL TO TOE LENGTH")}
             </text>
           </g>
@@ -63,9 +63,9 @@ function BodyDiagramSVG({ focusedInput, isSneakers, t }: { focusedInput: string 
         {/* Ball girth highlight */}
         {focusedInput === "ballGirth" && (
           <g className="animate-fadein">
-            <ellipse cx="135" cy="58" rx="12" ry="28" fill="rgba(197, 168, 128, 0.2)" stroke="#C5A880" strokeWidth="2" />
-            <circle cx="135" cy="58" r="5" fill="#C5A880" className="animate-ping" />
-            <text x="135" y="20" fill="#C5A880" fontSize="9" fontWeight="bold" textAnchor="middle">
+            <ellipse cx="135" cy="58" rx="12" ry="28" fill="rgba(197, 168, 128, 0.2)" stroke="#C5A880" strokeWidth="2" className="stroke-[var(--gold)] fill-[var(--gold-glow-soft)]" />
+            <circle cx="135" cy="58" r="5" fill="#C5A880" className="fill-[var(--gold)] animate-ping" />
+            <text x="135" y="20" fill="#C5A880" fontSize="9" fontWeight="bold" textAnchor="middle" className="fill-[var(--gold)]">
               {t("pdpComm.mtm.svgBallGirth", "BALL GIRTH")}
             </text>
           </g>
@@ -74,9 +74,9 @@ function BodyDiagramSVG({ focusedInput, isSneakers, t }: { focusedInput: string 
         {/* Arch type highlight */}
         {focusedInput === "archType" && (
           <g className="animate-fadein">
-            <path d="M 65,75 Q 95,50 125,78" fill="none" stroke="#C5A880" strokeWidth="3" className="animate-pulse" />
-            <circle cx="95" cy="60" r="4" fill="#C5A880" />
-            <text x="95" y="42" fill="#C5A880" fontSize="9" fontWeight="bold" textAnchor="middle">
+            <path d="M 65,75 Q 95,50 125,78" fill="none" stroke="#C5A880" strokeWidth="3" className="stroke-[var(--gold)] animate-pulse" />
+            <circle cx="95" cy="60" r="4" fill="#C5A880" className="fill-[var(--gold)]" />
+            <text x="95" y="42" fill="#C5A880" fontSize="9" fontWeight="bold" textAnchor="middle" className="fill-[var(--gold)]">
               {t("pdpComm.mtm.svgArch", "FOOT ARCH CONTOUR")}
             </text>
           </g>
@@ -99,10 +99,10 @@ function BodyDiagramSVG({ focusedInput, isSneakers, t }: { focusedInput: string 
       {/* Shoulder width highlight */}
       {focusedInput === "shoulder" && (
         <g className="animate-fadein">
-          <line x1="58" y1="58" x2="142" y2="58" stroke="#C5A880" strokeWidth="2.5" strokeDasharray="3 2" />
-          <circle cx="60" cy="58" r="4" fill="#C5A880" className="animate-ping" />
-          <circle cx="140" cy="58" r="4" fill="#C5A880" className="animate-ping" />
-          <text x="100" y="52" fill="#C5A880" fontSize="9" fontWeight="bold" textAnchor="middle">
+          <line x1="58" y1="58" x2="142" y2="58" stroke="#C5A880" strokeWidth="2.5" strokeDasharray="3 2" className="stroke-[var(--gold)]" />
+          <circle cx="60" cy="58" r="4" fill="#C5A880" className="fill-[var(--gold)] animate-ping" />
+          <circle cx="140" cy="58" r="4" fill="#C5A880" className="fill-[var(--gold)] animate-ping" />
+          <text x="100" y="52" fill="#C5A880" fontSize="9" fontWeight="bold" textAnchor="middle" className="fill-[var(--gold)]">
             {t("pdpComm.mtm.svgShoulder", "SHOULDER WIDTH")}
           </text>
         </g>
@@ -111,9 +111,9 @@ function BodyDiagramSVG({ focusedInput, isSneakers, t }: { focusedInput: string 
       {/* Chest girth highlight */}
       {focusedInput === "chest" && (
         <g className="animate-fadein">
-          <ellipse cx="100" cy="78" rx="28" ry="10" fill="rgba(197, 168, 128, 0.25)" stroke="#C5A880" strokeWidth="2" />
-          <circle cx="100" cy="78" r="4" fill="#C5A880" className="animate-ping" />
-          <text x="100" y="64" fill="#C5A880" fontSize="9" fontWeight="bold" textAnchor="middle">
+          <ellipse cx="100" cy="78" rx="28" ry="10" fill="rgba(197, 168, 128, 0.25)" stroke="#C5A880" strokeWidth="2" className="stroke-[var(--gold)] fill-[var(--gold-glow-soft)]" />
+          <circle cx="100" cy="78" r="4" fill="#C5A880" className="fill-[var(--gold)] animate-ping" />
+          <text x="100" y="64" fill="#C5A880" fontSize="9" fontWeight="bold" textAnchor="middle" className="fill-[var(--gold)]">
             {t("pdpComm.mtm.svgChest", "CHEST GIRTH")}
           </text>
         </g>
@@ -122,10 +122,10 @@ function BodyDiagramSVG({ focusedInput, isSneakers, t }: { focusedInput: string 
       {/* Sleeve length highlight */}
       {focusedInput === "sleeve" && (
         <g className="animate-fadein">
-          <path d="M 140,60 L 148,110" stroke="#C5A880" strokeWidth="3" strokeDasharray="4 2" />
-          <circle cx="140" cy="60" r="3.5" fill="#C5A880" />
-          <circle cx="148" cy="110" r="4" fill="#C5A880" className="animate-ping" />
-          <text x="155" y="85" fill="#C5A880" fontSize="9" fontWeight="bold" textAnchor="start">
+          <path d="M 140,60 L 148,110" stroke="#C5A880" strokeWidth="3" strokeDasharray="4 2" className="stroke-[var(--gold)]" />
+          <circle cx="140" cy="60" r="3.5" fill="#C5A880" className="fill-[var(--gold)]" />
+          <circle cx="148" cy="110" r="4" fill="#C5A880" className="fill-[var(--gold)] animate-ping" />
+          <text x="155" y="85" fill="#C5A880" fontSize="9" fontWeight="bold" textAnchor="start" className="fill-[var(--gold)]">
             {t("pdpComm.mtm.svgSleeve", "SLEEVE")}
           </text>
         </g>
@@ -134,12 +134,12 @@ function BodyDiagramSVG({ focusedInput, isSneakers, t }: { focusedInput: string 
       {/* Total height highlight */}
       {focusedInput === "height" && (
         <g className="animate-fadein">
-          <line x1="30" y1="10" x2="30" y2="150" stroke="#C5A880" strokeWidth="2" strokeDasharray="4 2" />
-          <line x1="22" y1="10" x2="38" y2="10" stroke="#C5A880" strokeWidth="2" />
-          <line x1="22" y1="150" x2="38" y2="150" stroke="#C5A880" strokeWidth="2" />
-          <circle cx="30" cy="10" r="3" fill="#C5A880" className="animate-ping" />
-          <circle cx="30" cy="150" r="3" fill="#C5A880" className="animate-ping" />
-          <text x="18" y="80" fill="#C5A880" fontSize="9" fontWeight="bold" textAnchor="middle" transform="rotate(-90 18 80)">
+          <line x1="30" y1="10" x2="30" y2="150" stroke="#C5A880" strokeWidth="2" strokeDasharray="4 2" className="stroke-[var(--gold)]" />
+          <line x1="22" y1="10" x2="38" y2="10" stroke="#C5A880" strokeWidth="2" className="stroke-[var(--gold)]" />
+          <line x1="22" y1="150" x2="38" y2="150" stroke="#C5A880" strokeWidth="2" className="stroke-[var(--gold)]" />
+          <circle cx="30" cy="10" r="3" fill="#C5A880" className="fill-[var(--gold)] animate-ping" />
+          <circle cx="30" cy="150" r="3" fill="#C5A880" className="fill-[var(--gold)] animate-ping" />
+          <text x="18" y="80" fill="#C5A880" fontSize="9" fontWeight="bold" textAnchor="middle" transform="rotate(-90 18 80)" className="fill-[var(--gold)]">
             {t("pdpComm.mtm.svgHeight", "TOTAL HEIGHT")}
           </text>
         </g>
