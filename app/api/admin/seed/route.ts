@@ -74,6 +74,20 @@ function parseJsonField(val: unknown) {
   return val;
 }
 
+// Status probe for the dashboard: reports whether reseeding is currently
+// permitted so the UI can disable the button with a clear reason instead of
+// letting the admin discover a 403 toast after clicking.
+export async function GET() {
+  const denied = await requireAdmin();
+  if (denied) return denied;
+
+  const enabled =
+    process.env.NODE_ENV !== "production" ||
+    process.env.ALLOW_DEMO_RESEED === "true";
+
+  return NextResponse.json({ enabled });
+}
+
 export async function POST(request: Request) {
   const denied = await requireAdmin();
   if (denied) return denied;
@@ -116,6 +130,12 @@ export async function POST(request: Request) {
 
   try {
     await prisma.$transaction(async (tx) => {
+      // Serialize concurrent reseeds: two admins (or two tabs) triggering the
+      // seeder at the same moment would otherwise race on the shared demo ids
+      // and fail one transaction with a unique-constraint error. The
+      // transaction-scoped advisory lock pins the seeder to one connection.
+      await tx.$queryRaw`SELECT pg_advisory_xact_lock(842137)`;
+
       // 2. Clean up existing records to avoid primary key or foreign key collisions
       await tx.answer.deleteMany({});
       await tx.question.deleteMany({});
@@ -296,8 +316,7 @@ export async function POST(request: Request) {
 
     return NextResponse.json({
       success: true,
-      message:
-        "Demo content and 20 luxury masterpieces successfully loaded into database.",
+      message: `Demo content and ${DEMO_PRODUCTS.length} luxury masterpieces successfully loaded into database.`,
     });
   } catch (error) {
     return handleApiError(error, "Seed Demo Content");

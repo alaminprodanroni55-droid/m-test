@@ -12,12 +12,20 @@ export function useAdminLayoutBuilder() {
   const [homeSections, setHomeSections] = useState<{ id: string; label: string; enabled: boolean }[]>([]);
   const [isSavingLayout, setIsSavingLayout] = useState(false);
   const [isImporting, setIsImporting] = useState(false);
+  // null = status unknown (probe still running or failed); false = the API
+  // reported reseeding is disabled (e.g. production without ALLOW_DEMO_RESEED).
+  const [seedEnabled, setSeedEnabled] = useState<boolean | null>(null);
 
   useEffect(() => {
     fetch("/api/admin/homepage-sections")
       .then(res => res.json())
       .then(data => setHomeSections(data))
       .catch(() => {});
+
+    fetch("/api/admin/seed")
+      .then(res => res.json())
+      .then(data => setSeedEnabled(Boolean(data?.enabled)))
+      .catch(() => setSeedEnabled(null));
   }, []);
 
   // Swaps the section at `index` with its neighbour in the given direction.
@@ -46,8 +54,13 @@ export function useAdminLayoutBuilder() {
       });
       if (res.ok) {
         showToast("Homepage layout sequence updated live!", "success");
+      } else {
+        const data = await res.json().catch(() => null);
+        showToast(data?.error || data?.message || "Failed to update the homepage layout.", "error");
       }
-    } catch {} finally {
+    } catch {
+      showToast("Network connection error while updating the homepage layout.", "error");
+    } finally {
       setIsSavingLayout(false);
     }
   };
@@ -57,7 +70,13 @@ export function useAdminLayoutBuilder() {
   const handleImportDemoContent = () => {
     showConfirm({
       title: "Import Demo Content",
-      message: "WARNING: This will restore the default demo data. Are you sure?",
+      message:
+        "WARNING — this permanently DELETES your current catalog before importing the demo dataset:\n\n" +
+        "• All products (including their translations)\n" +
+        "• All blog posts (including their translations)\n" +
+        "• All size charts, store outlets and shipping zones\n" +
+        "• All product reviews, Q&A threads and waitlist entries\n\n" +
+        "Orders, customers and admin settings (pages, translations, UI strings) are kept. This action cannot be undone. Continue?",
       onConfirm: async () => {
         setIsImporting(true);
         try {
@@ -96,6 +115,7 @@ export function useAdminLayoutBuilder() {
     toggleSectionVisibility,
     saveHomepageLayout,
     handleImportDemoContent,
+    seedEnabled,
     showToast,
     showConfirm,
   };

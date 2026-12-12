@@ -21,6 +21,9 @@ interface OverviewTabProps {
   handleEditClick: (product: Product) => void;
   handleImportDemoContent: () => void;
   isImporting: boolean;
+  // null = status probe still running/failed; false = reseeding is disabled
+  // server-side (production without ALLOW_DEMO_RESEED).
+  seedEnabled?: boolean | null;
   lowStockItems: LowStockItem[];
   patrons: PatronWallet[];
   salesAnalytics: {
@@ -40,6 +43,7 @@ export default function OverviewTab({
   handleEditClick,
   handleImportDemoContent,
   isImporting,
+  seedEnabled = null,
   lowStockItems = [],
   patrons = [],
   products = [],
@@ -765,12 +769,17 @@ export default function OverviewTab({
             <p className="text-xs text-[var(--muted)] font-light leading-relaxed mt-1">
               Restore demo products, categories, size charts, and blog posts into the database with one click.
             </p>
+            {seedEnabled === false && (
+              <p className="text-xs text-red-500 font-semibold mt-1">
+                Disabled in this environment — set ALLOW_DEMO_RESEED=true to enable.
+              </p>
+            )}
           </div>
           
           <button
             type="button"
             onClick={handleImportDemoContent}
-            disabled={isImporting}
+            disabled={isImporting || seedEnabled === false}
             className="py-3 px-6 bg-[var(--gold)] text-black hover:bg-white text-[9.5px] font-bold uppercase tracking-widest rounded-xl transition-all cursor-pointer disabled:opacity-50 shrink-0 shadow-md active:scale-95"
           >
             {isImporting ? "Importing Demo..." : "Import Demo Content"}
