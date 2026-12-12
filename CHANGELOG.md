@@ -3,6 +3,12 @@
 All notable changes to MAISON are documented here. Per-version feature details
 also live in [`README.md`](./README.md#-version-history--changelog).
 
+## [1.4.6] — Visual Polish: Design Tokens Applied to Hero, Product Card & Kinetic Title
+
+### Changed
+- The design-token system is now visibly applied to the three highest-impact storefront components. ProductCard: the hover elevation uses the theme-aware `shadow-luxe` token (correct soft shadow in both light and dark modes) with the shared `transition-luxe` motion curve, and a `luxe-hairline` gold accent line is revealed along the card's top edge on hover; the Quick View control gains a `shadow-gold-glow` hover halo. HeroSlider: a delicate gold `luxe-hairline` flourish animates in between the eyebrow text and the serif headline, and the CTA uses the `shadow-luxe-sm` token. KineticTitle: word-reveal motion now follows the shared `--ease-luxe` curve (with a safe fallback), unifying easing across storefront animations.
+- All changes are purely additive styling; layout, data flow, and accessibility behavior are unchanged.
+
 ## [1.4.5] — Home ISR Caching & Extended Design Tokens
 
 ### Changed

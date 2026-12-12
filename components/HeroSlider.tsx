@@ -404,7 +404,8 @@ export const HeroSlider: FC<HeroSliderProps> = ({ initialSlides }): JSX.Element 
               <span className="font-sans text-[10px] md:text-xs tracking-[0.35em] text-[var(--gold)] uppercase font-semibold animate-luxury-fadeup [animation-delay:0.2s]">
                 {localizeText(slide, language, "subtitle", slide.subtitle)}
               </span>
-              <h1 className="font-serif text-3xl md:text-5xl lg:text-6xl text-white font-normal leading-[1.15] mt-3 whitespace-pre-line animate-luxury-fadeup [animation-delay:0.4s] tracking-[0.01em]">
+              <div className="luxe-hairline w-14 mt-4 animate-luxury-fadeup [animation-delay:0.3s]" />
+              <h1 className="font-serif text-3xl md:text-5xl lg:text-6xl text-white font-normal leading-[1.15] mt-4 whitespace-pre-line animate-luxury-fadeup [animation-delay:0.4s] tracking-[0.01em]">
                 {localizeText(slide, language, "title", slide.title)}
               </h1>
               <div className="mt-6 md:mt-8">
@@ -413,7 +414,7 @@ export const HeroSlider: FC<HeroSliderProps> = ({ initialSlides }): JSX.Element 
                   <Link
                     href={slide.ctaLink || "/shop"}
                     onClick={triggerHaptic}
-                    className="inline-block px-7 py-3 md:px-9 md:py-4 border border-white/60 text-white text-[10px] md:text-xs uppercase tracking-[0.22em] hover:bg-[var(--gold)] hover:border-[var(--gold)] hover:text-black transition-all duration-500 font-semibold animate-luxury-fadeup [animation-delay:0.6s] shadow-lg active:scale-95"
+                    className="inline-block px-7 py-3 md:px-9 md:py-4 border border-white/60 text-white text-[10px] md:text-xs uppercase tracking-[0.22em] hover:bg-[var(--gold)] hover:border-[var(--gold)] hover:text-black transition-all duration-500 font-semibold animate-luxury-fadeup [animation-delay:0.6s] shadow-luxe-sm active:scale-95"
                   >
                     {localizeText(slide, language, "ctaText", slide.ctaText || "Explore Collection")}
                   </Link>
