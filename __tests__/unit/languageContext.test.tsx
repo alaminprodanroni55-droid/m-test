@@ -67,6 +67,27 @@ describe("LanguageProvider dictionary loading", () => {
     expect(result.current.t("checkout.empty.title")).toBe("Your Shopping Bag is Empty");
   });
 
+  it("loads the persisted dictionary on reload when the server-served language already matches localStorage", async () => {
+    localStorage.setItem("maison_language", "bn");
+
+    // Reload scenario: the cookie already says "bn", so the server renders
+    // the provider with initialLanguage="bn" and localStorage agrees. The
+    // reconcile effect skips (saved === language), but the Bengali
+    // dictionary must still load — otherwise every `t` call falls back to
+    // English while the picker keeps showing Bangla.
+    const reloadWrapper = ({ children }: { children: ReactNode }) => (
+      <LanguageProvider initialLanguage="bn">{children}</LanguageProvider>
+    );
+
+    const { result } = renderHook(() => useTranslation(), { wrapper: reloadWrapper });
+
+    expect(result.current.language).toBe("bn");
+
+    await waitFor(() => {
+      expect(result.current.t("checkout.empty.title")).toBe("আপনার শপিং ব্যাগ খালি");
+    });
+  });
+
   it("reconciles a persisted custom language on mount via the English fallback", async () => {
     localStorage.setItem("maison_language", "es");
 
