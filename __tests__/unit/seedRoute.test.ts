@@ -183,6 +183,14 @@ describe("demo reseed endpoint", () => {
       expect(res.status).toBe(200);
       expect(callOrder[0]).toBe("lock");
 
+      // The seed loop is far slower than Prisma's 5s default transaction
+      // timeout — the options must always raise it or the seed aborts
+      // mid-flight with "Transaction not found".
+      expect(transactionMock).toHaveBeenCalledWith(
+        expect.any(Function),
+        expect.objectContaining({ timeout: 180_000 })
+      );
+
       // pg_advisory_xact_lock returns void, which Prisma's $queryRaw cannot
       // deserialize — the query must keep the ::text cast.
       const lockSql = txMock.$queryRaw.mock.calls[0][0].join("${}");

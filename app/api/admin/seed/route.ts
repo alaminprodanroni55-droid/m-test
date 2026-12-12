@@ -129,7 +129,13 @@ export async function POST(request: Request) {
   }
 
   try {
-    await prisma.$transaction(async (tx) => {
+    // The seed writes the full catalog sequentially inside one transaction.
+    // Prisma's interactive-transaction timeout defaults to only 5 seconds,
+    // which this workload exceeds - the transaction then aborts mid-flight
+    // and every later query fails with "Transaction not found". Allow 3
+    // minutes so the seeder can always finish.
+    await prisma.$transaction(
+      async (tx) => {
       // Serialize concurrent reseeds: two admins (or two tabs) triggering the
       // seeder at the same moment would otherwise race on the shared demo ids
       // and fail one transaction with a unique-constraint error. The
@@ -297,7 +303,9 @@ export async function POST(request: Request) {
           }
         }
       }
-    });
+      },
+      { timeout: 180_000, maxWait: 20_000 },
+    );
 
     // 10. Purge Next.js on-demand cache tags so storefront reflects fresh data instantly
     try {
