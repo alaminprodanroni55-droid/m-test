@@ -9,6 +9,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { handleApiError } from "@/lib/error-handler";
 import type { StoreSettings } from "@/types/ecommerce";
+import { DEFAULT_PUBLIC_SETTINGS } from "@/lib/seedData";
 
 export const dynamic = "force-dynamic";
 const DEFAULT_ID = "store-config-default";
@@ -25,24 +26,7 @@ export async function GET() {
     // If settings do not exist, create a default record to ensure
     // the frontend always has a valid configuration.
     if (!settings) {
-      settings = await prisma.storeSetting.create({
-        data: {
-          id: DEFAULT_ID,
-          storeName: "Maison",
-          supportEmail: "hello@maison.com",
-          contactPhone: "+1 (555) 019-2834",
-          storeAddress: "123 Luxury Ave, New York, NY 10001",
-          currencySymbol: "$",
-          facebookUrl: "https://facebook.com",
-          instagramUrl: "https://instagram.com",
-          twitterUrl: "https://twitter.com",
-          enableSocialToast: true,
-          socialToastMode: "real",
-          socialToastInterval: 15,
-          socialToastNames: "Rahat, Tanvir, Sofia, James, Sarah, Amina",
-          socialToastCities: "Dhaka, Chittagong, New York, London, Sylhet",
-        },
-      });
+      settings = await prisma.storeSetting.create({ data: DEFAULT_PUBLIC_SETTINGS });
     }
 
     // The public payload must never include admin-managed integration

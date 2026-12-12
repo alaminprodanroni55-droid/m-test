@@ -3,6 +3,13 @@
 All notable changes to MAISON are documented here. Per-version feature details
 also live in [`README.md`](./README.md#-version-history--changelog).
 
+## [1.5.0] — Homepage Load Optimization: Single Bootstrap Request & SSR Catalog Seeding
+
+### Changed
+- The client data layer now loads through one aggregated request: the new `GET /api/bootstrap` returns the full catalog, store settings, shipping zones, coupons and size charts in a single response, replacing the five separate `force-dynamic` API calls the app previously fired on every page load. On high-latency connections and serverless cold starts this removes four network round trips and four serverless invocations per load; the legacy per-resource endpoints remain untouched and are used as an automatic fallback if the bootstrap request ever fails.
+- The homepage now seeds the shared product context directly from its server-rendered catalog (`seedCatalog`), so search, cart and any context-driven UI render real content on first paint instead of waiting for a client-side fetch to settle.
+- The default coupon set, size chart presets and default store settings row moved to `lib/seedData.ts` so the bootstrap route and the individual public GET endpoints share identical seeding semantics on an empty database.
+
 ## [1.4.9] — Atelier SVG Tokenization & Storefront-Wide Glow Tokens
 
 ### Fixed
