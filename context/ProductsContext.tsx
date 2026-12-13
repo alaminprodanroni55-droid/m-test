@@ -29,6 +29,7 @@ interface ProductsContextType {
   addProduct: (newProduct: Omit<Product, "id" | "rating" | "reviewsCount">) => Promise<{ success: boolean; error?: string; product?: Product }>;
   updateProduct: (id: number, updatedProduct: Partial<Product>) => Promise<{ success: boolean; error?: string }>;
   updateProductPrice: (id: number, adjustment: number) => void;
+  patchProductTranslations: (id: number, language: string, values: Record<string, string>) => void;
   deleteProduct: (id: number) => void;
 
   sizeCharts: SizeChartTemplate[];
@@ -336,6 +337,25 @@ export function ProductsProvider({ children, initialStoreSettings }: ProductsPro
     }
   }, [products]);
 
+  // Local-only merge of saved translation overrides into the catalog so the
+  // admin edit modal rebuilds its translation drafts from what was just
+  // saved, without waiting for the next full refetch. Mirrors the
+  // replace-one-language semantics of PUT /api/admin/translations.
+  const patchProductTranslations = useCallback((id: number, language: string, values: Record<string, string>) => {
+    setProducts((prev) => prev.map((p) => {
+      if (p.id !== id) return p;
+      const raw = p.translations;
+      const stored = (() => {
+        if (!raw) return {};
+        if (typeof raw === "string") {
+          try { return JSON.parse(raw) as Record<string, Record<string, string>>; } catch { return {}; }
+        }
+        return raw as Record<string, Record<string, string>>;
+      })();
+      return { ...p, translations: { ...stored, [language]: values } };
+    }));
+  }, []);
+
   const deleteProduct = useCallback(async (id: number) => {
     setProducts((prev) => prev.filter((p) => p.id !== id));
 
@@ -487,13 +507,13 @@ export function ProductsProvider({ children, initialStoreSettings }: ProductsPro
 
   const productsValue = useMemo(
     () => ({
-      products, catalogReady, seedCatalog, addProduct, updateProduct, updateProductPrice, deleteProduct,
+      products, catalogReady, seedCatalog, addProduct, updateProduct, updateProductPrice, deleteProduct, patchProductTranslations,
       sizeCharts, addSizeChart, updateSizeChart, deleteSizeChart,
       shippingZones, addShippingZone, updateShippingZone, deleteShippingZone,
       coupons, addCoupon, updateCoupon, deleteCoupon,
       storeSettings
     }),
-    [products, catalogReady, seedCatalog, sizeCharts, shippingZones, coupons, storeSettings, addProduct, updateProduct, updateProductPrice, deleteProduct, addSizeChart, updateSizeChart, deleteSizeChart, addShippingZone, updateShippingZone, deleteShippingZone, addCoupon, updateCoupon, deleteCoupon]
+    [products, catalogReady, seedCatalog, sizeCharts, shippingZones, coupons, storeSettings, addProduct, updateProduct, updateProductPrice, deleteProduct, patchProductTranslations, addSizeChart, updateSizeChart, deleteSizeChart, addShippingZone, updateShippingZone, deleteShippingZone, addCoupon, updateCoupon, deleteCoupon]
   );
 
   return (
@@ -516,4 +536,11 @@ export function useProducts() {
 // Returns null when no provider is mounted.
 export function useOptionalStoreSettings() {
   return useContext(ProductsContext)?.storeSettings ?? null;
+}
+
+// Non-throwing full-context accessor for components that only need optional
+// catalog mutations (e.g. syncing saved translations) and must also render
+// outside a ProductsProvider.
+export function useOptionalProducts() {
+  return useContext(ProductsContext);
 }
