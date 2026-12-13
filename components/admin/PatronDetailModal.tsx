@@ -7,10 +7,13 @@
 
 "use client";
 
-import "react";
 import type { PatronDetailModalProps } from "@/types/admin";
+import { useProducts } from "@/context/ProductsContext";
 
 export default function PatronDetailModal({ selectedPatron, setSelectedPatron }: PatronDetailModalProps) {
+  const { storeSettings } = useProducts();
+  const currency = storeSettings?.currencySymbol || "$";
+
   // If no patron is selected, render nothing.
   if (!selectedPatron) return null;
 
@@ -47,7 +50,7 @@ export default function PatronDetailModal({ selectedPatron, setSelectedPatron }:
             </div>
             <div className="bg-[var(--bg)]/35 p-3 rounded-lg border border-[var(--border)]/40">
               <span className="text-[8px] uppercase tracking-wider text-[var(--muted)] font-bold block mb-1">Wallet Credit</span>
-              <span className="text-[11px] font-semibold text-[var(--gold)] font-serif">${selectedPatron.balance.toFixed(2)}</span>
+              <span className="text-[11px] font-semibold text-[var(--gold)] font-serif">{currency}{Number(selectedPatron.balance || 0).toFixed(2)}</span>
             </div>
           </div>
 

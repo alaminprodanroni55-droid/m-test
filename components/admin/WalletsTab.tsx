@@ -8,9 +8,9 @@
 
 "use client";
 
-import "react";
 import { Search, Users } from "lucide-react";
 import type { WalletsTabProps, PatronWallet } from "@/types/admin";
+import { useProducts } from "@/context/ProductsContext";
 
 import AdminEmptyState from "@/components/admin/AdminEmptyState";
 
@@ -23,6 +23,8 @@ export default function WalletsTab({
   setSelectedPatron,
   togglePatronStatus,
 }: WalletsTabProps) {
+  const { storeSettings } = useProducts();
+  const currency = storeSettings?.currencySymbol || "$";
   return (
     <div className="bg-[var(--card-bg)] border border-[var(--border)] rounded-3xl overflow-hidden shadow-sm animate-fadein">
       {/* Header section */}
@@ -99,7 +101,7 @@ export default function WalletsTab({
                 </td>
                 {/* Wallet balance */}
                 <td className="py-4 px-6 text-center font-serif text-base font-semibold text-[var(--gold)]">
-                  ${Number(p.balance || 0).toFixed(2)}
+                  {currency}{Number(p.balance || 0).toFixed(2)}
                 </td>
                 {/* Action buttons: view profile, adjust balance, toggle status, delete */}
                 <td className="py-4 px-6 text-right">

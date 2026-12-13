@@ -51,8 +51,10 @@ export function useAdminPatrons({ initialPatrons }: { initialPatrons: PatronWall
       });
 
       if (response.ok) {
-        // Clamp at zero — balance is never allowed to go negative.
-        setPatrons(prev => prev.map(p => p.id === patronId ? { ...p, balance: Math.max(0, p.balance + amount) } : p));
+        // The server clamps at zero and returns the persisted balance —
+        // mirror that exact value so the UI can never diverge from the DB.
+        const updated = await response.json().catch(() => null);
+        setPatrons(prev => prev.map(p => p.id === patronId ? { ...p, balance: Number(updated?.balance ?? Math.max(0, p.balance + amount)) } : p));
         showToast(`Wallet balance adjusted by $${amount > 0 ? `+${amount}` : amount}`, "success");
       } else {
         const body = await response.json().catch(() => null);

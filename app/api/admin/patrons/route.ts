@@ -17,7 +17,7 @@ export const dynamic = "force-dynamic";
 const PatronPatchSchema = z.object({
   id: z.string().min(1).max(80),
   adjustment: z.number().finite().min(-1_000_000).max(1_000_000).optional(),
-  status: z.string().min(1).max(80).optional(),
+  status: z.enum(["Active", "Suspended"]).optional(),
 });
 
 // GET handler: retrieves all patron records from the database,
@@ -36,7 +36,7 @@ export async function GET() {
   }
 }
 
-// PATCH handler: updates a patron's balance (via increment) and/or account status.
+// PATCH handler: updates a patron's balance and/or account status.
 // Expects either an "adjustment" (numeric, can be positive or negative) and/or
 // a "status" string in the request body.
 export async function PATCH(request: Request) {
@@ -58,13 +58,14 @@ export async function PATCH(request: Request) {
 
     const updateData: Prisma.UserUpdateInput = {};
 
-    // If an adjustment amount is provided, apply it as an increment
-    // (negative values will decrement the balance).
+    // Balance is clamped at zero server-side so a deduction larger than the
+    // stored balance can never persist a negative wallet credit. The absolute
+    // set (instead of an increment) is what enforces the floor in the DB.
     if (typeof adjustment === "number") {
-      updateData.balance = { increment: adjustment };
+      updateData.balance = Math.max(0, Number(target.balance || 0) + adjustment);
     }
     // If a status is provided, update the account status.
-    if (status && typeof status === "string") {
+    if (status) {
       updateData.status = status;
     }
 
