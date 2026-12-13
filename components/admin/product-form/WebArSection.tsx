@@ -26,6 +26,8 @@ export default function WebArSection() {
     if (uploadedUrl) {
       form.setField("arGltfUrlInput", uploadedUrl);
       showToast("Android GLB model uploaded successfully!", "success");
+    } else {
+      showToast("Failed to upload Android GLB model.", "error");
     }
 
     setIsUploadingGltf(false);
@@ -43,6 +45,8 @@ export default function WebArSection() {
     if (uploadedUrl) {
       form.setField("arUsdzUrlInput", uploadedUrl);
       showToast("iOS USDZ model uploaded successfully!", "success");
+    } else {
+      showToast("Failed to upload iOS USDZ model.", "error");
     }
 
     setIsUploadingUsdz(false);

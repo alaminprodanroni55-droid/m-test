@@ -7,7 +7,7 @@
 
 "use client";
 
-import React from "react";
+import React, { useEffect, useRef } from "react";
 import { X } from "lucide-react";
 import { useProductFormStore } from "@/stores/useProductFormStore";
 import type { ProductFormModalProps } from "@/types/admin";
@@ -44,6 +44,15 @@ export default function ProductFormModal({
   // Bind to the Zustand store for all form state and actions.
   const form = useProductFormStore();
 
+  // Snapshot the form when the modal opens so closing can detect unsaved
+  // edits — a stray backdrop click must not silently destroy work.
+  const formSnapshotRef = useRef("");
+  useEffect(() => {
+    if (isOpen) {
+      formSnapshotRef.current = JSON.stringify(useProductFormStore.getState());
+    }
+  }, [isOpen]);
+
   if (!isOpen) return null;
 
   // Validation and saving live in useAdminProductWorkspace (onSaveSuccess) —
@@ -53,9 +62,17 @@ export default function ProductFormModal({
     onSaveSuccess();
   };
 
+  const requestClose = () => {
+    const isDirty = JSON.stringify(useProductFormStore.getState()) !== formSnapshotRef.current;
+    if (isDirty && !window.confirm("You have unsaved changes to this masterpiece. Discard them?")) {
+      return;
+    }
+    onClose();
+  };
+
   return (
     <>
-      <div onClick={onClose} className="fixed inset-0 bg-black/60 backdrop-blur-sm z-[300] animate-fadein" />
+      <div onClick={requestClose} className="fixed inset-0 bg-black/60 backdrop-blur-sm z-[300] animate-fadein" />
       <div className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[95%] max-w-xl h-[85vh] overflow-y-auto no-scrollbar bg-[var(--card-bg)] border border-[var(--border)] rounded-3xl p-6 shadow-2xl z-[350] animate-fadein text-left font-sans select-none">
 
         {/* Modal Header */}
@@ -63,7 +80,7 @@ export default function ProductFormModal({
           <h3 className="font-serif text-lg font-medium text-[var(--text)]">
             {form.editingProduct ? `Edit Masterpiece: ${form.editingProduct.title}` : "Add New Masterpiece"}
           </h3>
-          <button type="button" onClick={onClose} className="text-[var(--muted)] hover:text-white cursor-pointer">
+          <button type="button" onClick={requestClose} className="text-[var(--muted)] hover:text-white cursor-pointer">
             <X size={18} />
           </button>
         </div>

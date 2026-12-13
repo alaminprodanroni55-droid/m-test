@@ -42,6 +42,8 @@ export default function CompleteTheLookSection({ products }: CompleteTheLookSect
     if (uploadedUrl) {
       form.setField("mamImage", uploadedUrl);
       showToast("Styling model photo uploaded!", "success");
+    } else {
+      showToast("Failed to upload styling model photo.", "error");
     }
 
     setIsUploadingMamImg(false);
