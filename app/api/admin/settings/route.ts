@@ -16,6 +16,7 @@ import { handleApiError } from "@/lib/error-handler";
 import { encryptSecret, maskConfigForResponse } from "@/lib/secure-settings";
 import { SECRET_FIELDS, isMaskedSecret } from "@/lib/secret-fields";
 import { sanitizeCustomCurrencies } from "@/lib/currency-presets";
+import { normalizeFooterNavColumns } from "@/lib/footer-nav";
 import { Prisma } from "@prisma/client";
 
 // Settings are user-specific and must never be served from a static cache.
@@ -171,7 +172,7 @@ export async function PATCH(request: Request) {
           if (typeof body.footerNavConfig === "string") {
             const trimmed = body.footerNavConfig.trim();
             if (!trimmed) return Prisma.JsonNull;
-            try { return JSON.parse(trimmed); } catch { return Prisma.JsonNull; }
+            try { return normalizeFooterNavColumns(JSON.parse(trimmed)); } catch { return Prisma.JsonNull; }
           }
           return body.footerNavConfig ?? Prisma.JsonNull;
         })(),

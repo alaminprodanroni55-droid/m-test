@@ -261,13 +261,16 @@ export const Footer: FC<FooterProps> = ({ storeSettings: propStoreSettings }) =>
 
     if (storeSettings?.footerNavConfig) {
       try {
-        // Supports both stringified JSON and already-parsed arrays.
+        // Supports both stringified JSON and already-parsed arrays. An
+        // explicitly empty array is honored — the admin saved a footer with
+        // no navigation columns — while only a missing config falls back to
+        // the curated defaults.
         const parsed =
           typeof storeSettings.footerNavConfig === "string"
             ? JSON.parse(storeSettings.footerNavConfig)
             : storeSettings.footerNavConfig;
 
-        if (Array.isArray(parsed) && parsed.length > 0) {
+        if (Array.isArray(parsed)) {
           return localizeFooterNav(storeSettings, language, parsed as FooterNavColumn[]);
         }
       } catch (e) {

@@ -80,13 +80,14 @@ export default function FooterConfigTab({
     }
   };
 
-  // Adds a new link to a specific column.
+  // Adds a new link to a specific column. Tolerates columns loaded from
+  // legacy configs that may be missing their links array.
   const handleAddLink = (cIdx: number) => {
     const updated = [...footerNavColumns];
     updated[cIdx] = {
       ...updated[cIdx],
       links: [
-        ...updated[cIdx].links,
+        ...(updated[cIdx]?.links || []),
         { label: "New Link", href: "/shop", openInNewTab: false },
       ],
     };
@@ -98,7 +99,7 @@ export default function FooterConfigTab({
     const updated = [...footerNavColumns];
     updated[cIdx] = {
       ...updated[cIdx],
-      links: updated[cIdx].links.filter((_, idx) => idx !== lIdx),
+      links: (updated[cIdx]?.links || []).filter((_, idx) => idx !== lIdx),
     };
     setFooterNavColumns(updated);
   };
@@ -106,7 +107,7 @@ export default function FooterConfigTab({
   // Moves a link up or down within its column for reordering.
   const handleMoveLink = (cIdx: number, lIdx: number, direction: "up" | "down") => {
     const targetIdx = direction === "up" ? lIdx - 1 : lIdx + 1;
-    const currentLinks = [...footerNavColumns[cIdx].links];
+    const currentLinks = [...(footerNavColumns[cIdx]?.links || [])];
 
     if (targetIdx < 0 || targetIdx >= currentLinks.length) return;
 
@@ -127,7 +128,7 @@ export default function FooterConfigTab({
     value: FooterNavLink[K]
   ) => {
     const updated = [...footerNavColumns];
-    const currentLinks = [...updated[cIdx].links];
+    const currentLinks = [...(updated[cIdx]?.links || [])];
     currentLinks[lIdx] = { ...currentLinks[lIdx], [field]: value };
     updated[cIdx] = { ...updated[cIdx], links: currentLinks };
     setFooterNavColumns(updated);
@@ -162,8 +163,8 @@ export default function FooterConfigTab({
           </button>
 
           <button
-            type="button"
-            onClick={handleSaveFooterConfig}
+            type="submit"
+            form="footer-config-form"
             disabled={isSavingSettings}
             className="px-6 py-2.5 bg-[var(--gold)] text-black hover:bg-white text-[10px] font-bold uppercase tracking-widest rounded-xl transition-all cursor-pointer disabled:opacity-50 shadow-md active:scale-95 border border-transparent hover:border-[var(--gold)]"
           >
@@ -172,7 +173,7 @@ export default function FooterConfigTab({
         </div>
       </div>
 
-      <form onSubmit={handleSaveFooterConfig} className="space-y-6">
+      <form id="footer-config-form" onSubmit={handleSaveFooterConfig} className="space-y-6">
         {/* Brand description field */}
         <div>
           <label className="block text-[8px] uppercase tracking-wider text-[var(--muted)] font-bold mb-1.5">
