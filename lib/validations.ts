@@ -57,14 +57,24 @@ const SourcingConfigSchema = z.union([
   z.string(),
 ]);
 
+// Variant rows: fields stay optional so historical rows keep validating, but
+// price/stock numbers are range-enforced; looseObject preserves extra keys.
+const ProductVariantSchema = z.looseObject({
+  color: z.string().optional(),
+  image: z.string().optional(),
+  price: z.coerce.number().nonnegative().optional(),
+  oldPrice: z.coerce.number().nonnegative().optional(),
+  stock: z.coerce.number().int().nonnegative().optional(),
+});
+
 export const ProductSchema = z.object({
   title: z.string().min(2, "Product title must be at least 2 characters"),
   category: z.string().min(2, "Category is required"),
   price: z.coerce.number().positive("Price must be a positive number"),
-  oldPrice: z.coerce.number().optional().nullable(),
+  oldPrice: z.coerce.number().nonnegative().optional().nullable(),
   sku: z.string().optional().nullable(),
   image: z.string().min(1, "Image URL is required"),
-  soldLast24h: z.coerce.number().optional().nullable(),
+  soldLast24h: z.coerce.number().nonnegative().optional().nullable(),
   details: z.string().optional().nullable(),
   care: z.string().optional().nullable(),
   isFlashSale: z.boolean().optional().default(false),
@@ -86,7 +96,7 @@ export const ProductSchema = z.object({
   sizeChartTemplateId: z.string().optional().nullable(),
 
   // Complex JSON fields that can be provided as arrays, objects, or JSON strings.
-  variants: z.union([z.array(z.record(z.string(), z.unknown())), z.string()]).optional().default([]),
+  variants: z.union([z.array(ProductVariantSchema), z.string()]).optional().default([]),
   sizes: z.union([z.array(z.string()), z.string()]).optional().nullable(),
   attributes: z.union([z.array(z.record(z.string(), z.unknown())), z.string()]).optional().nullable(),
   skus: z.union([z.array(z.record(z.string(), z.unknown())), z.string()]).optional().nullable(),
