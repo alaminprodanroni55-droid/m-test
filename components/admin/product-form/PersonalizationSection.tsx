@@ -18,11 +18,7 @@ export default function PersonalizationSection() {
   };
 
   return (
-          <div className="space-y-3 border-t border-[var(--border)]/60 pt-4">
-            <span className="text-[9px] uppercase tracking-[0.25em] text-[var(--gold)] font-bold block border-b border-[var(--border)]/40 pb-1">
-              6. Personalization &amp; Bespoke Tailoring
-            </span>
-
+          <div className="space-y-3">
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
               <label className="flex items-center gap-2 cursor-pointer text-[10px] text-[var(--muted)] font-bold uppercase select-none">
                 <input

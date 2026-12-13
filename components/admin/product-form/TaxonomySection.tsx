@@ -15,11 +15,7 @@ export default function TaxonomySection({ existingCategories, sizeCharts }: Taxo
   const form = useProductFormStore();
 
   return (
-          <div className="space-y-3 border-t border-[var(--border)]/60 pt-4">
-            <span className="text-[9px] uppercase tracking-[0.25em] text-[var(--gold)] font-bold block border-b border-[var(--border)]/40 pb-1">
-              3. Taxonomy &amp; Sizing Directory
-            </span>
-
+          <div className="space-y-3">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               <div>
                 <label className="block text-[8px] uppercase tracking-wider text-[var(--muted)] font-bold mb-1">
