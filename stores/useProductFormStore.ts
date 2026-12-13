@@ -4,6 +4,7 @@
 // cross-sell, outlet stock, digital passport, sourcing map, and more.
 
 import { create } from "zustand";
+import { parseSourcingConfig, withStageIds } from "@/lib/sourcing";
 import type { FormVariant } from "@/types/admin";
 import type {BnplConfig, PassportConfig, MixAndMatchConfig, 
   Product,
@@ -400,21 +401,10 @@ export const useProductFormStore = create<ProductFormState>((set, get) => ({
       } catch (_e) {}
     }
 
-    // 4. GPS Sourcing Map parsing and loading
-    let sourcingEnabled = false;
-    let sourcingStagesList: SourcingStage[] = [];
-    if (p.sourcingConfig) {
-      try {
-        const rawSourcing = typeof p.sourcingConfig === "string" ? JSON.parse(p.sourcingConfig) : p.sourcingConfig;
-        if (Array.isArray(rawSourcing)) {
-          sourcingEnabled = rawSourcing.length > 0;
-          sourcingStagesList = rawSourcing;
-        } else if (typeof rawSourcing === "object" && rawSourcing !== null) {
-          sourcingEnabled = rawSourcing.enabled !== false;
-          sourcingStagesList = Array.isArray(rawSourcing.stages) ? rawSourcing.stages : [];
-        }
-      } catch (_e) {}
-    }
+    // 4. GPS Sourcing Map parsing and loading (shared parser in lib/sourcing.ts)
+    const sourcingParsed = parseSourcingConfig(p.sourcingConfig);
+    const sourcingEnabled = sourcingParsed.enabled;
+    const sourcingStagesList = withStageIds(sourcingParsed.stages);
 
     // 5. Complete the Look (MAM) parsing and loading
     let mamParsed: MixAndMatchConfig | null = p.mixAndMatchConfig || null;

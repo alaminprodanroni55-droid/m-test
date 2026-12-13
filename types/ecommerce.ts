@@ -134,6 +134,7 @@ export interface ShippingZone {
 }
 
 export interface SourcingStage {
+  id?: string;
   phase: string;
   location: string;
   coordinates: string;

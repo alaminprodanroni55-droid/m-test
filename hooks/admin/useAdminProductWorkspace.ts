@@ -6,6 +6,7 @@ import { useMemo, useState } from "react";
 import { useProductFormStore } from "@/stores/useProductFormStore";
 import { useProducts } from "@/context/ProductsContext";
 import { useFeedback } from "@/context/FeedbackContext";
+import { isValidLatitude, isValidLongitude } from "@/lib/sourcing";
 
 import type {
   Product,
@@ -68,6 +69,21 @@ export function useAdminProductWorkspace({ productForm, outletsList }: { product
     if (state.passportEnabled && !hasPassportDetails) {
       showToast("Digital Passport is enabled but needs at least one provenance detail (date, atelier, artisan or certification code). Add details or disable the toggle.", "error");
       return;
+    }
+
+    // A sourcing map that is switched on must carry complete, plottable
+    // stages — incomplete stages would render placeholder text on the PDP.
+    if (state.sourcingEnabled) {
+      for (const [i, stage] of state.sourcingStagesInput.entries()) {
+        if (!stage.phase?.trim() || !stage.location?.trim()) {
+          showToast(`Sourcing stage ${i + 1} needs both a phase name and a location.`, "error");
+          return;
+        }
+        if (!isValidLatitude(stage.lat) || !isValidLongitude(stage.lng)) {
+          showToast(`Sourcing stage ${i + 1} needs valid GPS coordinates (lat −90…90, lng −180…180).`, "error");
+          return;
+        }
+      }
     }
 
     const finalAttributes = state.formAttributes

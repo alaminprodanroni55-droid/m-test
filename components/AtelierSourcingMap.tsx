@@ -16,6 +16,7 @@ import { useProducts } from "@/context/ProductsContext";
 import { KineticTitle } from "@/components/KineticTitle";
 import { useTranslation } from "@/context/LanguageContext";
 import { useLeaflet, type LeafletMap, type LeafletMarker, type LeafletPolyline } from "@/hooks/useLeaflet";
+import { formatCoordinates, parseSourcingConfig } from "@/lib/sourcing";
 
 interface AtelierSourcingMapProps {
   product: Product;
@@ -57,44 +58,28 @@ export function AtelierSourcingMap({ product }: AtelierSourcingMapProps) {
   }, [product]);
 
   // Parse the sourcing configuration from the product data.
-  // If a custom config exists, use it; otherwise fall back to category defaults.
+  // If a custom config exists, use it; an explicitly empty or disabled config
+  // hides the map, while a product with no config at all falls back to the
+  // curated category defaults below.
   const { isEnabled, stages } = useMemo(() => {
     if (product.sourcingConfig) {
-      try {
-        const parsed = typeof product.sourcingConfig === "string" 
-          ? JSON.parse(product.sourcingConfig) 
-          : product.sourcingConfig;
+      const { enabled: enabledStatus, stages: stagesList } = parseSourcingConfig(product.sourcingConfig);
 
-        let enabledStatus = true;
-        let stagesList: SourcingStageInput[] = [];
-
-        if (Array.isArray(parsed)) {
-          stagesList = parsed;
-        } else if (parsed && typeof parsed === "object") {
-          enabledStatus = parsed.enabled !== false;
-          stagesList = parsed.stages || [];
-        }
-
-        if (!enabledStatus) {
-          return { isEnabled: false, stages: [] };
-        }
-
-        if (stagesList.length > 0) {
-          const formatted = stagesList.map((item, idx) => ({
-            phase: item.phase || `Phase ${idx + 1}`,
-            location: item.location || `${brandName} Atelier`,
-            coordinates: item.coordinates || "00.00° N, 00.00° E",
-            artisan: item.artisan || "Master Artisan",
-            carbonOffset: item.carbonOffset || "Eco Certified",
-            details: item.details || "Artisanal sourcing details.",
-            lat: typeof item.lat === "number" ? item.lat : (item.mapY ? (50 - item.mapY * 0.4) : 43.76),
-            lng: typeof item.lng === "number" ? item.lng : (item.mapX ? (item.mapX * 1.8 - 90) : 11.25),
-          }));
-          return { isEnabled: true, stages: formatted };
-        }
-      } catch (e) {
-        console.error("Failed to parse sourcingConfig JSON:", e);
+      if (!enabledStatus || stagesList.length === 0) {
+        return { isEnabled: false, stages: [] };
       }
+
+      const formatted = stagesList.map((item, idx) => ({
+        phase: item.phase || `Phase ${idx + 1}`,
+        location: item.location || `${brandName} Atelier`,
+        coordinates: item.coordinates || (typeof item.lat === "number" && typeof item.lng === "number" ? formatCoordinates(item.lat, item.lng) : "00.00° N, 00.00° E"),
+        artisan: item.artisan || "Master Artisan",
+        carbonOffset: item.carbonOffset || "Eco Certified",
+        details: item.details || "Artisanal sourcing details.",
+        lat: typeof item.lat === "number" ? item.lat : (item.mapY ? (50 - item.mapY * 0.4) : 43.76),
+        lng: typeof item.lng === "number" ? item.lng : (item.mapX ? (item.mapX * 1.8 - 90) : 11.25),
+      }));
+      return { isEnabled: true, stages: formatted };
     }
 
     // Default stages based on product category.

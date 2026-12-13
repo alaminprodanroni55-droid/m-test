@@ -35,6 +35,28 @@ export const CouponSchema = z.object({
 });
 
 // Schema for product creation with safe numeric coercion for string-based inputs.
+// Heritage GPS sourcing map. Stage fields stay optional so historical rows
+// keep validating, but GPS numbers are range-enforced everywhere; looseObject
+// preserves any extra keys already stored in older rows.
+const SourcingStageSchema = z.looseObject({
+  phase: z.string().optional(),
+  location: z.string().optional(),
+  coordinates: z.string().optional(),
+  artisan: z.string().optional(),
+  carbonOffset: z.string().optional(),
+  details: z.string().optional(),
+  lat: z.number().min(-90).max(90).optional(),
+  lng: z.number().min(-180).max(180).optional(),
+  mapX: z.number().optional(),
+  mapY: z.number().optional(),
+});
+
+const SourcingConfigSchema = z.union([
+  z.looseObject({ enabled: z.boolean().optional(), stages: z.array(SourcingStageSchema).optional() }),
+  z.array(SourcingStageSchema),
+  z.string(),
+]);
+
 export const ProductSchema = z.object({
   title: z.string().min(2, "Product title must be at least 2 characters"),
   category: z.string().min(2, "Category is required"),
@@ -74,7 +96,7 @@ export const ProductSchema = z.object({
   mixAndMatchConfig: z.union([z.record(z.string(), z.unknown()), z.string()]).optional().nullable(),
   bnplConfig: z.union([z.record(z.string(), z.unknown()), z.string()]).optional().nullable(),
   passportConfig: z.union([z.record(z.string(), z.unknown()), z.string()]).optional().nullable(),
-  sourcingConfig: z.union([z.array(z.record(z.string(), z.unknown())), z.record(z.string(), z.unknown()), z.string()]).optional().nullable(),
+  sourcingConfig: SourcingConfigSchema.optional().nullable(),
   outletStock: z.union([z.array(z.record(z.string(), z.unknown())), z.record(z.string(), z.unknown()), z.string()]).optional().nullable(),
   fbtConfig: z.union([z.array(z.record(z.string(), z.unknown())), z.record(z.string(), z.unknown()), z.string()]).optional().nullable(),
   customTrustBadges: z.union([z.array(z.record(z.string(), z.unknown())), z.string()]).optional().nullable(),
