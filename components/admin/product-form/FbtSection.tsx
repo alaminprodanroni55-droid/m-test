@@ -15,11 +15,7 @@ export default function FbtSection({ products }: FbtSectionProps) {
   const form = useProductFormStore();
 
   return (
-          <div className="space-y-3 border-t border-[var(--border)]/60 pt-4">
-            <span className="text-[9px] uppercase tracking-[0.25em] text-[var(--gold)] font-bold block border-b border-[var(--border)]/40 pb-1">
-              8. Cross-Sell &amp; Recommended Accessories ({form.fbtSelectedIds.length} Tagged)
-            </span>
-
+          <div className="space-y-3">
             <div className="relative">
               <input
                 type="text"

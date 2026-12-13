@@ -11,10 +11,6 @@ export default function BasicInfoSection() {
   return (
     <>
           <div className="space-y-4">
-            <span className="text-[9px] uppercase tracking-[0.25em] text-[var(--gold)] font-bold block border-b border-[var(--border)]/40 pb-1">
-              1. Basic Product Identity &amp; Base Price
-            </span>
-
             <div className="grid grid-cols-3 gap-3">
               <div className="col-span-2">
                 <label className="block text-[8px] uppercase tracking-wider text-[var(--muted)] font-bold mb-1">
