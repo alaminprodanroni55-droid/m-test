@@ -10,7 +10,6 @@
 import React from "react";
 import { X } from "lucide-react";
 import { useProductFormStore } from "@/stores/useProductFormStore";
-import { useFeedback } from "@/context/FeedbackContext";
 import type { ProductFormModalProps } from "@/types/admin";
 import FormSection from "./product-form/FormSection";
 import BasicInfoSection from "./product-form/BasicInfoSection";
@@ -42,20 +41,15 @@ export default function ProductFormModal({
   outletsList = [],
   products = [],
 }: ProductFormModalProps) {
-  const { showToast } = useFeedback();
-
   // Bind to the Zustand store for all form state and actions.
   const form = useProductFormStore();
 
   if (!isOpen) return null;
 
-  // Form submission handler: validates required fields and calls the parent save callback.
+  // Validation and saving live in useAdminProductWorkspace (onSaveSuccess) —
+  // this shell only forwards the submit event so error messages stay in one place.
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!form.newTitle || !form.variants[0]?.image) {
-      showToast("Please provide product title and first variant image.", "error");
-      return;
-    }
     onSaveSuccess();
   };
 

@@ -119,8 +119,8 @@ export function BuyPanel({ product, currency, storeName, storeSettings, skuCopie
           )}
         </div>
 
-        {/* "Top Rated" badge shows only when the rating is 4.7+. */}
-        {product.rating >= 4.7 && (
+        {/* "Top Rated" badge shows only when real reviews back the rating. */}
+        {product.rating >= 4.7 && (product.reviewsCount ?? 0) > 0 && (
           <div className="mt-2 mb-1 select-none">
             <span className="inline-flex items-center gap-1 bg-[var(--gold)]/10 border border-[var(--gold)]/30 text-[var(--gold)] text-[8.5px] font-extrabold uppercase tracking-widest px-2.5 py-0.5 rounded-full shadow-sm">
               <Award size={10} className="text-[var(--gold)]" /> {t("pdp.topRatedBadge", "Top Rated Choice")}

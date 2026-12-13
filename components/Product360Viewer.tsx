@@ -22,7 +22,7 @@ interface Product360ViewerProps {
   isOpen: boolean;
   onClose: () => void;
   productTitle: string;
-  customFrames?: string[];
+  customFrames?: string[] | null;
   storeName?: string;
 }
 

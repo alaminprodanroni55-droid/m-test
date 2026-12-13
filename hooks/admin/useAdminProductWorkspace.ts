@@ -48,6 +48,55 @@ export function useAdminProductWorkspace({ productForm, outletsList }: { product
       return;
     }
 
+    // Numeric sanity: a typo must not silently zero a price or stock, and
+    // negative or inverted price pairs would corrupt catalog math downstream.
+    const basePrice = Number(state.newPrice);
+    if (!Number.isFinite(basePrice) || basePrice <= 0) {
+      showToast("Base price must be a positive number.", "error");
+      return;
+    }
+    if (state.newOldPrice !== undefined && state.newOldPrice !== null && String(state.newOldPrice) !== "" && Number(state.newOldPrice) <= basePrice) {
+      showToast("Old price must be higher than the selling price.", "error");
+      return;
+    }
+    for (const [i, v] of state.variants.entries()) {
+      if (!v.color?.trim()) {
+        showToast(`Variant ${i + 1} needs a color / finish name.`, "error");
+        return;
+      }
+      if (v.price !== "" && v.price !== undefined && v.price !== null && Number(v.price) < 0) {
+        showToast(`Variant ${i + 1} price cannot be negative.`, "error");
+        return;
+      }
+      if (v.stock !== "" && v.stock !== undefined && v.stock !== null && Number(v.stock) < 0) {
+        showToast(`Variant ${i + 1} stock cannot be negative.`, "error");
+        return;
+      }
+      if (v.oldPrice && Number(v.oldPrice) < 0) {
+        showToast(`Variant ${i + 1} old price cannot be negative.`, "error");
+        return;
+      }
+    }
+
+    // External asset URLs must be real URLs — an invalid one breaks the
+    // viewer silently on the storefront.
+    const looksLikeUrl = (u: string) => /^https?:\/\//i.test(u) || u.startsWith("/");
+    const externalUrls: Array<[string, string]> = [
+      ["AR model (GLTF)", state.arGltfUrlInput],
+      ["AR model (USDZ)", state.arUsdzUrlInput],
+    ];
+    for (const [label, url] of externalUrls) {
+      if (url && url.trim() && !looksLikeUrl(url.trim())) {
+        showToast(`${label} must be a valid http(s) URL.`, "error");
+        return;
+      }
+    }
+    const frameUrls = state.threeSixtyInput ? state.threeSixtyInput.split(",").map((s) => s.trim()).filter(Boolean) : [];
+    if (frameUrls.some((u) => !looksLikeUrl(u))) {
+      showToast("360° frame URLs must be valid http(s) URLs.", "error");
+      return;
+    }
+
     // A 360° toggle without usable frames would ship a viewer that cannot
     // spin — block the save and tell the admin exactly what is missing.
     const threeSixtyFrameCount = state.threeSixtyInput
@@ -108,26 +157,26 @@ export function useAdminProductWorkspace({ productForm, outletsList }: { product
         stages: state.sourcingStagesInput,
       }),
       title: state.newTitle,
-      sku: state.newSku || `MS-${Math.random().toString(36).substring(2, 6).toUpperCase()}`,
+      sku: state.newSku || `MS-${Date.now().toString(36).toUpperCase().slice(-5)}${Math.random().toString(36).substring(2, 5).toUpperCase()}`,
       details: state.newDetails.trim() || null,
       category: state.newCategory,
       price: Number(state.newPrice) || 0,
-      oldPrice: state.newOldPrice,
+      oldPrice: state.newOldPrice ?? null,
       soldLast24h: state.soldLast24h,
       image: state.variants[0]?.image || "",
       variants: state.variants.map((v) => ({
         color: v.color,
         image: v.image,
         images: v.images && Array.isArray(v.images) && v.images.length > 0 ? v.images : (v.image ? [v.image] : []),
-        zoomImage: v.zoomImage ? String(v.zoomImage) : undefined,
+        zoomImage: v.zoomImage ? String(v.zoomImage) : null,
         zoomMap: v.zoomMap || undefined,
         price: v.price !== "" && v.price !== undefined && v.price !== null ? Number(v.price) : (Number(state.newPrice) || 0),
         oldPrice: v.oldPrice ? Number(v.oldPrice) : undefined,
         stock: v.stock !== "" && v.stock !== undefined && v.stock !== null ? Number(v.stock) : 0,
       })),
-      sizes: legacySizes,
+      sizes: legacySizes ?? null,
       attributes: finalAttributes,
-      skus: state.skuMatrix.length > 0 ? state.skuMatrix : undefined,
+      skus: state.skuMatrix.length > 0 ? state.skuMatrix : null,
       sizeChartTemplateId: state.selectedSizeChartId || undefined,
       richDetails: state.richDetails.filter((b) => b.content || (b.bullets && b.bullets.length > 0)),
       tabs: combinedTabs,
@@ -164,8 +213,8 @@ export function useAdminProductWorkspace({ productForm, outletsList }: { product
       monogramWidth: state.monogramAllowed ? state.monogramWidth : undefined,
       monogramRotation: state.monogramRotation ? state.monogramRotation : undefined,
       arEnabled: state.arEnabled,
-      arGltfUrl: state.arGltfUrlInput || undefined,
-      arUsdzUrl: state.arUsdzUrlInput || undefined,
+      arGltfUrl: state.arGltfUrlInput.trim() || null,
+      arUsdzUrl: state.arUsdzUrlInput.trim() || null,
       threeSixtyEnabled: state.threeSixtyEnabled,
       passportConfig: {
         enabled: state.passportEnabled,
@@ -174,9 +223,9 @@ export function useAdminProductWorkspace({ productForm, outletsList }: { product
         masterArtisan: state.passportArtisan || undefined,
         certificationCode: state.passportCertCode || undefined,
       },
-      fbtConfig: state.fbtSelectedIds.length > 0 ? JSON.stringify({ productIds: state.fbtSelectedIds }) : undefined,
-      threeSixtyFrames: state.threeSixtyInput ? state.threeSixtyInput.split(",").map((s) => s.trim()).filter(Boolean) : undefined,
-      customTrustBadges: state.customTrustBadgesInput.length > 0 ? state.customTrustBadgesInput : undefined,
+      fbtConfig: state.fbtSelectedIds.length > 0 ? JSON.stringify({ productIds: state.fbtSelectedIds }) : null,
+      threeSixtyFrames: state.threeSixtyInput ? state.threeSixtyInput.split(",").map((s) => s.trim()).filter(Boolean) : null,
+      customTrustBadges: state.customTrustBadgesInput.length > 0 ? state.customTrustBadgesInput : null,
       // Denormalise outlet name alongside id so display never has to re-lookup.
       outletStock: JSON.stringify(
         Object.entries(state.productOutletStock).map(([outletId, stock]) => {
@@ -192,12 +241,16 @@ export function useAdminProductWorkspace({ productForm, outletsList }: { product
 
     if (state.editingProduct) {
       // Preserve rating/review counters that aren't part of the form.
-      updateProduct(state.editingProduct.id, {
+      const result = await updateProduct(state.editingProduct.id, {
         ...productPayload,
         id: state.editingProduct.id,
         rating: state.editingProduct.rating,
         reviewsCount: state.editingProduct.reviewsCount,
       });
+      if (!result.success) {
+        showToast(result.error || "Failed to update product in database.", "error");
+        return;
+      }
       showToast("Masterpiece updated successfully.", "success");
       setIsAddModalOpen(false);
       productForm.resetForm();

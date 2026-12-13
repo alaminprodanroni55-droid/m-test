@@ -300,7 +300,7 @@ export interface Product {
   care?: string | null;
   richCare?: RichCareBlock[];
   variants: Variant[];
-  sizes?: string[];
+  sizes?: string[] | null;
   bundleConfig?: BundleDiscountConfig;
   translations?: LocalizedTranslations;
   fbtConfig?: FbtConfig | string | null;
@@ -311,7 +311,7 @@ export interface Product {
   badgeText?: string | null;
 
   attributes?: ProductAttribute[];
-  skus?: ProductSKU[];
+  skus?: ProductSKU[] | null;
   sizeChartTemplateId?: string | null;
 
   tabs?: { title: string; content: string }[];
@@ -333,7 +333,7 @@ export interface Product {
   monogramWidth?: number | null;
   monogramRotation?: number | null;
   mtmAllowed?: boolean;
-  threeSixtyFrames?: string[];
+  threeSixtyFrames?: string[] | null;
   passportConfig?: PassportConfig | string;
   sourcingConfig?: SourcingStage[] | string | null;
   outletStock?: OutletStockItem[] | string | null;

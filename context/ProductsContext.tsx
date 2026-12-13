@@ -27,7 +27,7 @@ interface ProductsContextType {
   catalogReady: boolean;
   seedCatalog: (items: Product[]) => void;
   addProduct: (newProduct: Omit<Product, "id" | "rating" | "reviewsCount">) => Promise<{ success: boolean; error?: string }>;
-  updateProduct: (id: number, updatedProduct: Partial<Product>) => void;
+  updateProduct: (id: number, updatedProduct: Partial<Product>) => Promise<{ success: boolean; error?: string }>;
   updateProductPrice: (id: number, adjustment: number) => void;
   deleteProduct: (id: number) => void;
 
@@ -309,7 +309,8 @@ export function ProductsProvider({ children, initialStoreSettings }: ProductsPro
     }
   }, [products]);
 
-  const updateProduct = useCallback(async (id: number, updatedProduct: Partial<Product>) => {
+  const updateProduct = useCallback(async (id: number, updatedProduct: Partial<Product>): Promise<{ success: boolean; error?: string }> => {
+    const previous = products.find((p) => p.id === id);
     setProducts((prev) => prev.map((p) => (p.id === id ? { ...p, ...updatedProduct } : p)));
 
     try {
@@ -322,11 +323,18 @@ export function ProductsProvider({ children, initialStoreSettings }: ProductsPro
       if (res.ok) {
         const data = await res.json();
         setProducts((prev) => prev.map((p) => (p.id === id ? { ...p, ...data } : p)));
+        return { success: true };
       }
+
+      const data = await res.json().catch(() => ({}));
+      if (previous) setProducts((prev) => prev.map((p) => (p.id === id ? previous : p)));
+      return { success: false, error: data.error || `Failed to update product (HTTP ${res.status}).` };
     } catch (e) {
       console.error("Failed to update product in DB:", e);
+      if (previous) setProducts((prev) => prev.map((p) => (p.id === id ? previous : p)));
+      return { success: false, error: (e instanceof Error ? e.message : "") || "Connection error." };
     }
-  }, []);
+  }, [products]);
 
   const deleteProduct = useCallback(async (id: number) => {
     setProducts((prev) => prev.filter((p) => p.id !== id));

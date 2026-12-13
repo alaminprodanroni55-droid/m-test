@@ -56,7 +56,7 @@ export async function POST(request: Request) {
       createdProduct = await prisma.product.create({
         data: {
           ...dbPayload,
-          rating: 5.0,
+          rating: 0,
           reviewsCount: 0,
         },
       });
@@ -70,7 +70,7 @@ export async function POST(request: Request) {
         createdProduct = await prisma.product.create({
           data: {
             ...dbPayload,
-            rating: 5.0,
+            rating: 0,
             reviewsCount: 0,
           },
         });
