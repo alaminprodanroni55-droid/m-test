@@ -250,7 +250,7 @@ export const ProductCard: FC<ProductCardProps> = ({ product, priority = false })
             )}
             {item.badgeText && (
               <span className="bg-black/85 backdrop-blur-md text-[var(--gold)] border border-[var(--gold)]/40 font-sans text-[7.5px] md:text-[8px] font-black uppercase tracking-widest px-2 py-0.5 rounded-xs shadow-md">
-                {item.badgeText}
+                {localizeText(item, language, "badgeText", item.badgeText)}
               </span>
             )}
           </div>
@@ -281,7 +281,7 @@ export const ProductCard: FC<ProductCardProps> = ({ product, priority = false })
           {/* Category and rating row */}
           <div className="flex justify-between items-center gap-2 min-w-0">
             <span className="font-sans text-[8px] md:text-[10px] tracking-wider text-[var(--gold)] uppercase font-semibold truncate block min-w-0 flex-1">
-              {item.category}
+              {localizeText(item, language, "category", item.category)}
             </span>
             <div className="flex items-center gap-0.5 shrink-0 select-none">
               {(item.reviewsCount || 0) > 0 && (

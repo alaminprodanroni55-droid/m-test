@@ -5,6 +5,7 @@ import React from "react";
 import { useProductFormStore } from "@/stores/useProductFormStore";
 import type { SourcingStage } from "@/types/ecommerce";
 import { formatCoordinates, isValidLatitude, isValidLongitude, newStageId } from "@/lib/sourcing";
+import TranslationButton from "./TranslationButton";
 
 // Section 10d: heritage GPS sourcing map stage editor. Every stage field is
 // editable; the display coordinate string is always derived from the GPS
@@ -61,6 +62,7 @@ export default function SourcingSection() {
                 }`}>
                   {form.sourcingEnabled ? "Shown" : "Hidden"}
                 </span>
+                <TranslationButton field="sourcing" />
               </div>
 
               {form.sourcingEnabled && (

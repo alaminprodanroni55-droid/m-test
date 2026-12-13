@@ -4,6 +4,7 @@
 import React from "react";
 import { useProductFormStore } from "@/stores/useProductFormStore";
 import { fieldLengthLimit } from "@/lib/i18n-content";
+import TranslationButton from "./TranslationButton";
 
 // Section 1: product title, SKU, pricing, summary description.
 export default function BasicInfoSection() {
@@ -14,9 +15,12 @@ export default function BasicInfoSection() {
           <div className="space-y-4">
             <div className="grid grid-cols-3 gap-3">
               <div className="col-span-2">
-                <label className="block text-[8px] uppercase tracking-wider text-[var(--muted)] font-bold mb-1">
-                  Product Title
-                </label>
+                <div className="flex items-center justify-between gap-2">
+                  <label className="block text-[8px] uppercase tracking-wider text-[var(--muted)] font-bold mb-1">
+                    Product Title
+                  </label>
+                  <TranslationButton field="title" />
+                </div>
                 <input
                   type="text"
                   required
@@ -83,9 +87,12 @@ export default function BasicInfoSection() {
             </div>
 
             <div>
-              <label className="block text-[8px] uppercase tracking-wider text-[var(--muted)] font-bold mb-1">
-                Short Description / Summary
-              </label>
+              <div className="flex items-center justify-between gap-2">
+                <label className="block text-[8px] uppercase tracking-wider text-[var(--muted)] font-bold mb-1">
+                  Short Description / Summary
+                </label>
+                <TranslationButton field="details" />
+              </div>
               <textarea
                 rows={3}
                 value={form.newDetails || ""}

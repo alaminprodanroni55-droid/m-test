@@ -26,7 +26,7 @@ interface ProductsContextType {
   products: Product[];
   catalogReady: boolean;
   seedCatalog: (items: Product[]) => void;
-  addProduct: (newProduct: Omit<Product, "id" | "rating" | "reviewsCount">) => Promise<{ success: boolean; error?: string }>;
+  addProduct: (newProduct: Omit<Product, "id" | "rating" | "reviewsCount">) => Promise<{ success: boolean; error?: string; product?: Product }>;
   updateProduct: (id: number, updatedProduct: Partial<Product>) => Promise<{ success: boolean; error?: string }>;
   updateProductPrice: (id: number, adjustment: number) => void;
   deleteProduct: (id: number) => void;
@@ -269,7 +269,7 @@ export function ProductsProvider({ children, initialStoreSettings }: ProductsPro
   }, []);
 
   // Product CRUD operations with optimistic local updates and API calls.
-  const addProduct = useCallback(async (newProduct: Omit<Product, "id" | "rating" | "reviewsCount">): Promise<{ success: boolean; error?: string }> => {
+  const addProduct = useCallback(async (newProduct: Omit<Product, "id" | "rating" | "reviewsCount">): Promise<{ success: boolean; error?: string; product?: Product }> => {
     try {
       const response = await fetch("/api/products", {
         method: "POST",
@@ -281,7 +281,7 @@ export function ProductsProvider({ children, initialStoreSettings }: ProductsPro
 
       if (response.ok) {
         setProducts((prev) => [data, ...prev]);
-        return { success: true };
+        return { success: true, product: data as Product };
       } else {
         return { success: false, error: data.error || "Failed to create product." };
       }

@@ -324,12 +324,15 @@ describe("language gate and field whitelist", () => {
       "title",
       "details",
       "care",
+      "category",
+      "badgeText",
       "richDetails",
       "tabs",
       "mamTitle",
       "mamQuote",
       "customTrustBadges",
       "passport",
+      "sourcing",
     ]);
     TRANSLATABLE_FIELDS.heroSlide.forEach((field) =>
       expect(localizeText(slideWithOverrides, "bn", field, `base-${field}`)).toBeTruthy()

@@ -3,6 +3,7 @@
 
 import React from "react";
 import { useProductFormStore } from "@/stores/useProductFormStore";
+import TranslationButton from "./TranslationButton";
 
 // Section 10c: digital passport & provenance metadata.
 export default function DigitalPassportSection() {
@@ -35,6 +36,7 @@ export default function DigitalPassportSection() {
                 }`}>
                   {passportIncomplete ? "Needs details" : form.passportEnabled ? "Shown" : "Hidden"}
                 </span>
+                <TranslationButton field="passport" />
               </div>
 
               {passportIncomplete && (

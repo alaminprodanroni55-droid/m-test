@@ -28,6 +28,8 @@ export const FIELD_LENGTH_LIMITS: Record<string, number> = {
   mamQuote: 1000,
   customTrustBadges: 20000,
   passport: 5000,
+  sourcing: 20000,
+  category: 200,
   footerNavConfig: 20000,
   headerNavConfig: 20000,
   trustBadgesConfig: 20000,
@@ -70,7 +72,7 @@ export const TRANSLATABLE_FIELDS: Record<
 > = {
   heroSlide: ["title", "subtitle", "ctaText"],
   blogPost: ["title", "excerpt", "content"],
-  product: ["title", "details", "care", "richDetails", "tabs", "mamTitle", "mamQuote", "customTrustBadges", "passport"],
+  product: ["title", "details", "care", "category", "badgeText", "richDetails", "tabs", "mamTitle", "mamQuote", "customTrustBadges", "passport", "sourcing"],
   lookbook: ["title", "description", "designerNote"],
   faq: ["question", "answer"],
   footerConfig: ["footerBrandDesc", "footerCopyrightText", "footerNavConfig"],
@@ -275,6 +277,56 @@ export function localizeTrustBadgeList<
   badges: T[]
 ): T[] {
   return mergeTranslatedBadges(entity, language, "customTrustBadges", badges);
+}
+
+// Merges translated heritage sourcing stages (stored as a serialized
+// [{ phase, location, artisan, carbonOffset, details }] array) into the base
+// stage list by index, so coordinates, GPS numbers, and ordering stay
+// base-driven while every display string resolves per language.
+export function localizeSourcingStages<
+  T extends {
+    phase?: string;
+    location?: string;
+    artisan?: string;
+    carbonOffset?: string;
+    details?: string;
+  }
+>(
+  entity: unknown,
+  language: unknown,
+  stages: T[]
+): T[] {
+  if (!language || language === "en" || stages.length === 0) return stages;
+  const translations = parseTranslations(
+    (entity as { translations?: unknown } | null)?.translations
+  );
+  if (!translations) return stages;
+  const entries = translations[language as Exclude<ContentLanguage, "en">];
+  const raw = entries?.["sourcing"];
+  if (typeof raw !== "string" || raw.trim().length === 0) return stages;
+  let overrides: unknown;
+  try {
+    overrides = JSON.parse(raw);
+  } catch {
+    return stages;
+  }
+  if (!Array.isArray(overrides)) return stages;
+  return stages.map((stage, i) => {
+    const override = overrides[i] as Record<string, unknown> | undefined;
+    if (!override || typeof override !== "object") return stage;
+    const pick = (key: string, base: string | undefined) =>
+      typeof override[key] === "string" && (override[key] as string).trim()
+        ? (override[key] as string)
+        : base;
+    return {
+      ...stage,
+      phase: pick("phase", stage.phase),
+      location: pick("location", stage.location),
+      artisan: pick("artisan", stage.artisan),
+      carbonOffset: pick("carbonOffset", stage.carbonOffset),
+      details: pick("details", stage.details),
+    };
+  });
 }
 
 // Merges translated universal store trust badges (stored as a serialized
