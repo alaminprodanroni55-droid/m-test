@@ -111,6 +111,14 @@ export const StoreConfigPanels = ({ activeTab, coupons }: { activeTab: TabType; 
     isSavingSettings,
     handleSaveTrustBadges,
     handleSaveFooterConfig,
+    footerTranslationsOpen,
+    setFooterTranslationsOpen,
+    footerTranslationsActiveLang,
+    setFooterTranslationsActiveLang,
+    footerTranslationDrafts,
+    footerTranslationsEdited,
+    updateFooterTranslationField,
+    updateFooterTranslationNav,
     handleLogoUpload,
     handleDarkLogoUpload,
     handlePwaIconUpload,
@@ -242,6 +250,16 @@ export const StoreConfigPanels = ({ activeTab, coupons }: { activeTab: TabType; 
           setFooterBrandDesc={setFooterBrandDesc}
           setFooterCopyrightText={setFooterCopyrightText}
           setFooterNavColumns={setFooterNavColumns}
+          translationsOpen={footerTranslationsOpen}
+          onToggleTranslations={() => setFooterTranslationsOpen(!footerTranslationsOpen)}
+          translationsController={{
+            activeLang: footerTranslationsActiveLang,
+            drafts: footerTranslationDrafts,
+            edited: footerTranslationsEdited,
+            onLangChange: setFooterTranslationsActiveLang,
+            onFieldChange: updateFooterTranslationField,
+            onNavChange: updateFooterTranslationNav,
+          }}
         />
       )}
     </>

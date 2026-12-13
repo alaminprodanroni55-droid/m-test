@@ -9,10 +9,12 @@
 "use client";
 
 import React from "react";
-import { Trash2, ArrowUp, ArrowDown, ExternalLink, LayoutTemplate, Sparkles, FolderPlus } from "lucide-react";
+import { Trash2, ArrowUp, ArrowDown, ExternalLink, LayoutTemplate, Sparkles, FolderPlus, Globe } from "lucide-react";
 import { useFeedback } from "@/context/FeedbackContext";
 
 import { confirmAction } from "@/lib/confirm";
+import FooterTranslationsPanel from "./FooterTranslationsPanel";
+import type { FooterTranslationsController } from "./FooterTranslationsPanel";
 export interface FooterNavLink {
   label: string;
   href: string;
@@ -33,6 +35,9 @@ interface FooterConfigTabProps {
   setFooterBrandDesc: (value: string) => void;
   setFooterCopyrightText: (value: string) => void;
   setFooterNavColumns: React.Dispatch<React.SetStateAction<FooterNavColumn[]>> | ((columns: FooterNavColumn[]) => void);
+  translationsOpen: boolean;
+  onToggleTranslations: () => void;
+  translationsController: FooterTranslationsController;
 }
 
 export default function FooterConfigTab({
@@ -44,6 +49,9 @@ export default function FooterConfigTab({
   setFooterBrandDesc,
   setFooterCopyrightText,
   setFooterNavColumns,
+  translationsOpen,
+  onToggleTranslations,
+  translationsController,
 }: FooterConfigTabProps) {
   const { showToast, showConfirm } = useFeedback();
 
@@ -163,6 +171,18 @@ export default function FooterConfigTab({
           </button>
 
           <button
+            type="button"
+            onClick={onToggleTranslations}
+            className={`px-4 py-2.5 rounded-xl border font-bold uppercase tracking-wider text-[10px] transition-all cursor-pointer active:scale-95 shadow-sm flex items-center gap-1.5 ${
+              translationsOpen
+                ? "bg-[var(--bg)] text-[var(--text)] border-[var(--gold)]/60"
+                : "bg-[var(--bg)] text-[var(--gold)] border-[var(--gold)]/40 hover:bg-[var(--gold)]/10"
+            }`}
+          >
+            <Globe size={13} /> Content Translations
+          </button>
+
+          <button
             type="submit"
             form="footer-config-form"
             disabled={isSavingSettings}
@@ -172,6 +192,15 @@ export default function FooterConfigTab({
           </button>
         </div>
       </div>
+
+      <FooterTranslationsPanel
+        open={translationsOpen}
+        controller={translationsController}
+        baseBrandDesc={footerBrandDesc}
+        baseCopyright={footerCopyrightText}
+        baseColumns={footerNavColumns}
+        onClose={onToggleTranslations}
+      />
 
       <form id="footer-config-form" onSubmit={handleSaveFooterConfig} className="space-y-6">
         {/* Brand description field */}

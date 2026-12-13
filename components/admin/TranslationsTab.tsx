@@ -4,9 +4,10 @@
 // settings section), selects the item, and provides overrides for Bengali and
 // Arabic. English lives in the model's base columns and is shown as the
 // placeholder for reference. Values are merged into the translations JSON
-// column via PUT /api/admin/translations. Product translations are edited
-// inline in the Master Products form instead, so no Products tab is listed
-// here; the product editor branches below stay intact for that flow.
+// column via PUT /api/admin/translations. Product and Footer translations
+// are edited inline in their own managers (Master Products form and the
+// Footer manager), so those tabs are not listed here; their editor branches
+// below stay intact for those flows.
 //
 // For journal posts whose base article body is structured as editorial layout
 // blocks, the content field is translated through a block editor that keeps
