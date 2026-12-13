@@ -343,6 +343,7 @@ export const useProductFormStore = create<ProductFormState>((set, get) => ({
             .replace(/\s+/g, "");
 
           generated.push({
+            id: newRowId("sku"),
             skuCode: comboCode,
             color: colorName,
             specs: specsObj,
@@ -443,7 +444,7 @@ export const useProductFormStore = create<ProductFormState>((set, get) => ({
           ? p.attributes.map((attr) => ({ id: newRowId("attr"), name: attr.name, valuesString: attr.values.join(", ") }))
           : [{ id: "attr-initial", name: "", valuesString: "" }],
 
-      skuMatrix: p.skus || [],
+      skuMatrix: (p.skus || []).map((s) => ({ ...s, id: newRowId("sku") })),
       // Matrix rows came from the DB, not from this session's inputs — the
       // fingerprint is unknown, so the stale indicator stays quiet.
       skuMatrixFingerprint: "",

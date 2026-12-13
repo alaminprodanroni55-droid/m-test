@@ -60,7 +60,7 @@ const SourcingConfigSchema = z.union([
 // Variant rows: fields stay optional so historical rows keep validating, but
 // price/stock numbers are range-enforced; looseObject preserves extra keys.
 const ProductVariantSchema = z.looseObject({
-  color: z.string().optional(),
+  color: z.string().max(100).optional(),
   image: z.string().optional(),
   price: z.coerce.number().nonnegative().optional(),
   oldPrice: z.coerce.number().nonnegative().optional(),
@@ -70,7 +70,7 @@ const ProductVariantSchema = z.looseObject({
 // SKU combo matrix rows: optional fields keep historical rows valid, but
 // price/stock numbers are range-enforced; looseObject preserves extra keys.
 const ProductSkuSchema = z.looseObject({
-  skuCode: z.string().optional(),
+  skuCode: z.string().max(100).optional(),
   color: z.string().optional(),
   specs: z.record(z.string(), z.string()).optional(),
   price: z.coerce.number().positive().optional(),
@@ -78,16 +78,23 @@ const ProductSkuSchema = z.looseObject({
   stock: z.coerce.number().int().nonnegative().optional(),
 });
 
+// Tab rows: looseObject preserves legacy extra keys; text is capped so an
+// accidental paste cannot push megabytes into the JSON column.
+const ProductTabSchema = z.looseObject({
+  title: z.string().max(200).optional(),
+  content: z.string().max(fieldLengthLimit("content")).optional(),
+});
+
 export const ProductSchema = z.object({
   title: z.string().min(2, "Product title must be at least 2 characters").max(fieldLengthLimit("title")),
-  category: z.string().min(2, "Category is required"),
+  category: z.string().min(2, "Category is required").max(200),
   price: z.coerce.number().positive("Price must be a positive number"),
   oldPrice: z.coerce.number().nonnegative().optional().nullable(),
   sku: z.string().optional().nullable(),
   image: z.string().min(1, "Image URL is required"),
   soldLast24h: z.coerce.number().nonnegative().optional().nullable(),
   details: z.string().max(fieldLengthLimit("details")).optional().nullable(),
-  care: z.string().optional().nullable(),
+  care: z.string().max(fieldLengthLimit("details")).optional().nullable(),
   isFlashSale: z.boolean().optional().default(false),
   isTrending: z.boolean().optional().default(false),
   isDealOfTheDay: z.boolean().optional().default(false),
@@ -112,7 +119,7 @@ export const ProductSchema = z.object({
   attributes: z.union([z.array(z.record(z.string(), z.unknown())), z.string()]).optional().nullable(),
   skus: z.union([z.array(ProductSkuSchema), z.string()]).optional().nullable(),
   richDetails: z.union([z.array(z.record(z.string(), z.unknown())), z.string()]).optional().nullable(),
-  tabs: z.union([z.array(z.record(z.string(), z.unknown())), z.string()]).optional().nullable(),
+  tabs: z.union([z.array(ProductTabSchema), z.string()]).optional().nullable(),
   bundleConfig: z.union([z.record(z.string(), z.unknown()), z.string()]).optional().nullable(),
   mixAndMatchConfig: z.union([z.record(z.string(), z.unknown()), z.string()]).optional().nullable(),
   bnplConfig: z.union([z.record(z.string(), z.unknown()), z.string()]).optional().nullable(),

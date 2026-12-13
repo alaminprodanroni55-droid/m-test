@@ -139,6 +139,7 @@ export default function RichDetailsSection() {
                               ) : (
                                 <iframe
                                   src={block.content.replace("watch?v=", "embed/").replace("vimeo.com/", "player.vimeo.com/video/")}
+                                  sandbox="allow-scripts allow-same-origin allow-presentation"
                                   className="w-full h-full border-0 pointer-events-none"
                                   title="Video Preview"
                                 />
