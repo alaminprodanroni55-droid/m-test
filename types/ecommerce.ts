@@ -25,6 +25,7 @@ export interface RichDetailBlock {
   type: "title" | "paragraph" | "bullet" | "warning" | "quote" | "image" | "video";
   content: string;
   bullets?: string[];
+  id?: string;
 }
 
 export interface RichCareBlock {

@@ -3,6 +3,7 @@
 
 import React from "react";
 import { useProductFormStore } from "@/stores/useProductFormStore";
+import { newRowId } from "@/lib/form-ids";
 import type { FormVariant } from "@/types/admin";
 import VariantCard from "./VariantCard";
 
@@ -21,7 +22,7 @@ export default function VariantsSection() {
           onClick={() =>
             form.setVariants((prev) => [
               ...prev,
-              { color: "", image: "", images: [], price: "", oldPrice: undefined, stock: "" },
+              { id: newRowId("var"), color: "", image: "", images: [], price: "", oldPrice: undefined, stock: "" },
             ])
           }
           className="text-[8px] uppercase tracking-wider text-[var(--gold)] border border-[var(--gold)]/30 px-2 py-0.5 rounded hover:bg-[var(--gold)]/10 cursor-pointer"
@@ -32,7 +33,7 @@ export default function VariantsSection() {
 
       <div className="flex flex-col gap-3 max-h-60 overflow-y-auto pr-1 no-scrollbar">
         {form.variants.map((v: FormVariant, index: number) => (
-          <VariantCard key={index} variant={v} index={index} />
+          <VariantCard key={v.id ?? `variant-${index}`} variant={v} index={index} />
         ))}
       </div>
     </div>

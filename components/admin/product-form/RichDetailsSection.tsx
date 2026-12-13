@@ -78,7 +78,7 @@ export default function RichDetailsSection() {
 
               <div className="flex flex-col gap-2 max-h-40 overflow-y-auto no-scrollbar">
                 {form.richDetails.map((block: RichDetailBlock, bIdx: number) => (
-                  <div key={bIdx} className="bg-[var(--bg)]/50 border border-[var(--border)]/40 p-2.5 rounded-xl flex flex-col gap-1.5 relative">
+                  <div key={block.id ?? `block-${bIdx}`} className="bg-[var(--bg)]/50 border border-[var(--border)]/40 p-2.5 rounded-xl flex flex-col gap-1.5 relative">
                     <button
                       type="button"
                       onClick={() => form.setRichDetails((prev) => prev.filter((_, i) => i !== bIdx))}

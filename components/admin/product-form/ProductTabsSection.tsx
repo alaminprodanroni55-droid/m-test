@@ -3,6 +3,7 @@
 
 import React from "react";
 import { useProductFormStore } from "@/stores/useProductFormStore";
+import { newRowId } from "@/lib/form-ids";
 
 // Section 4b: additional dynamic tab title/content pairs.
 export default function ProductTabsSection() {
@@ -16,7 +17,7 @@ export default function ProductTabsSection() {
                 </label>
                 <button
                   type="button"
-                  onClick={() => form.setProductTabs((prev) => [...prev, { title: "", content: "" }])}
+                  onClick={() => form.setProductTabs((prev) => [...prev, { id: newRowId("tab"), title: "", content: "" }])}
                   className="text-[8px] uppercase tracking-widest text-[var(--gold)] border border-[var(--gold)]/30 px-2 py-0.5 rounded hover:bg-[var(--gold)]/10 cursor-pointer"
                 >
                   + Add Tab
@@ -25,7 +26,7 @@ export default function ProductTabsSection() {
 
               <div className="flex flex-col gap-2 max-h-36 overflow-y-auto no-scrollbar">
                 {form.productTabs.map((tab, idx: number) => (
-                  <div key={idx} className="bg-[var(--bg)]/50 border border-[var(--border)]/40 p-2.5 rounded-xl flex flex-col gap-1.5 relative">
+                  <div key={tab.id ?? `tab-${idx}`} className="bg-[var(--bg)]/50 border border-[var(--border)]/40 p-2.5 rounded-xl flex flex-col gap-1.5 relative">
                     <button
                       type="button"
                       onClick={() => form.setProductTabs((prev) => prev.filter((_, i) => i !== idx))}

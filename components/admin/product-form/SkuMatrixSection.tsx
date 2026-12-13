@@ -1,12 +1,29 @@
 // components/admin/product-form/SkuMatrixSection.tsx
 "use client";
 
-import React from "react";
+import React, { useMemo } from "react";
 import { useProductFormStore } from "@/stores/useProductFormStore";
+import { AlertTriangle } from "lucide-react";
 
 // Section 2c: generated SKU combination matrix with inline price/stock editing.
 export default function SkuMatrixSection() {
   const form = useProductFormStore();
+
+  // Mirrors the fingerprint generateSKUMatrix stores at generation time —
+  // a mismatch means variants/attributes changed after the matrix was built.
+  const isStale = useMemo(() => {
+    if (form.skuMatrix.length === 0 || !form.skuMatrixFingerprint) return false;
+    const fingerprint = JSON.stringify({
+      attrs: form.formAttributes.map((a) => {
+        const values = a.valuesString.split(",").map((s) => s.trim()).filter(Boolean);
+        return [a.name, values];
+      }),
+      variants: form.variants.map((v) => [v.color, v.price ?? "", v.oldPrice ?? "", v.stock ?? ""]),
+      newSku: form.newSku,
+      newPrice: form.newPrice,
+    });
+    return fingerprint !== form.skuMatrixFingerprint;
+  }, [form.skuMatrix, form.skuMatrixFingerprint, form.formAttributes, form.variants, form.newSku, form.newPrice]);
 
   // Regenerating rebuilds every row from the current variants/attributes,
   // discarding manual price/stock edits — ask before destroying work.
@@ -31,6 +48,13 @@ export default function SkuMatrixSection() {
                   Auto-Generate Combo Matrix
                 </button>
               </div>
+
+              {isStale && (
+                <div className="flex items-center gap-1.5 p-2 mb-2 bg-amber-500/10 border border-amber-500/30 rounded-lg text-[8px] uppercase tracking-wider font-bold text-amber-500">
+                  <AlertTriangle size={11} className="shrink-0" />
+                  Matrix out of date — variants or attributes changed after generation. Regenerate to sync (manual edits will be lost).
+                </div>
+              )}
 
               {form.skuMatrix.length > 0 ? (
                 <div className="max-h-40 overflow-y-auto no-scrollbar border border-[var(--border)]/50 rounded-xl">
