@@ -1,9 +1,12 @@
 // components/admin/TranslationsTab.tsx
 // Central editor for per-language storefront content. The administrator picks
-// an entity type (hero slide, journal post, or product), selects the item,
-// and provides overrides for Bengali and Arabic. English lives in the model's
-// base columns and is shown as the placeholder for reference. Values are
-// merged into the translations JSON column via PUT /api/admin/translations.
+// an entity type (hero slide, journal post, lookbook, FAQ, or a storefront
+// settings section), selects the item, and provides overrides for Bengali and
+// Arabic. English lives in the model's base columns and is shown as the
+// placeholder for reference. Values are merged into the translations JSON
+// column via PUT /api/admin/translations. Product translations are edited
+// inline in the Master Products form instead, so no Products tab is listed
+// here; the product editor branches below stay intact for that flow.
 //
 // For journal posts whose base article body is structured as editorial layout
 // blocks, the content field is translated through a block editor that keeps

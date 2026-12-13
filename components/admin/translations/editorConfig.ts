@@ -10,7 +10,6 @@ import type { RichDetailBlock } from "@/types/ecommerce";
 const MODEL_ENTITIES: Array<{ model: TranslatableModel; key: string; label: string; fields: string[] }> = [
   { model: "heroSlide", key: "heroSlide", label: "Hero Slides", fields: TRANSLATABLE_FIELDS.heroSlide },
   { model: "blogPost", key: "blogPost", label: "Journal Posts", fields: TRANSLATABLE_FIELDS.blogPost },
-  { model: "product", key: "product", label: "Products", fields: TRANSLATABLE_FIELDS.product },
   { model: "lookbook", key: "lookbook", label: "Maison Lookbook", fields: TRANSLATABLE_FIELDS.lookbook },
   { model: "faq", key: "faq", label: "FAQ", fields: TRANSLATABLE_FIELDS.faq },
   { model: "footerConfig", key: "footerConfig", label: "Footer", fields: TRANSLATABLE_FIELDS.footerConfig },
