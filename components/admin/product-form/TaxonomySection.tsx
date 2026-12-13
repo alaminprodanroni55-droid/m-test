@@ -3,6 +3,7 @@
 
 import React from "react";
 import { useProductFormStore } from "@/stores/useProductFormStore";
+import { fieldLengthLimit } from "@/lib/i18n-content";
 import type { SizeChartTemplate } from "@/types/ecommerce";
 
 interface TaxonomySectionProps {
@@ -50,6 +51,7 @@ export default function TaxonomySection({ existingCategories, sizeCharts }: Taxo
                 </label>
                 <input
                   type="text"
+                  maxLength={fieldLengthLimit("badgeText")}
                   value={form.badgeText}
                   onChange={(e) => form.setField("badgeText", e.target.value)}
                   placeholder="e.g. New, Limited, Exclusive"

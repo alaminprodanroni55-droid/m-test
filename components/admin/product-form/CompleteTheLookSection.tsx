@@ -82,7 +82,7 @@ export default function CompleteTheLookSection({ products }: CompleteTheLookSect
                         type="number"
                         required
                         value={form.mamDiscount}
-                        onChange={(e) => form.setField("mamDiscount", Number(e.target.value))}
+                        onChange={(e) => form.setField("mamDiscount", e.target.value === "" ? 0 : Math.min(100, Math.max(0, Number(e.target.value))))}
                         placeholder="8"
                         className="w-full bg-[var(--card-bg)] border border-[var(--border)] rounded px-2.5 py-1.5 text-[10px]"
                       />
