@@ -42,7 +42,7 @@ import type {
 } from "./translations/editorTypes";
 import { MODEL_ENTITIES, FIELD_LABELS, toEntries } from "./translations/editorConfig";
 import { adminTranslationLanguages } from "@/lib/custom-languages";
-import { useOptionalStoreSettings } from "@/context/ProductsContext";
+import { useOptionalStoreSettings, useOptionalProducts } from "@/context/ProductsContext";
 import {
   TabTranslationEditor,
   FooterNavTranslationEditor,
@@ -149,6 +149,7 @@ const TranslationsTab: FC = () => {
   // Built-in Bengali/Arabic plus the buyer's configured custom languages,
   // so every translation tab edits exactly the languages the store offers.
   const storeSettings = useOptionalStoreSettings();
+  const patchProductTranslations = useOptionalProducts()?.patchProductTranslations;
   const languages = useMemo(
     () => adminTranslationLanguages(storeSettings?.languageConfig),
     [storeSettings?.languageConfig]
@@ -546,6 +547,16 @@ const TranslationsTab: FC = () => {
           return res.ok;
         })
       );
+      // Keep the shared admin catalog in sync for the product model so the
+      // inline translations panel in the product form sees the new overrides
+      // without waiting for a full refetch.
+      if (activeModel === "product" && patchProductTranslations) {
+        languages.forEach((lang, i) => {
+          if (results[i] && selectedId !== "") {
+            patchProductTranslations(Number(selectedId), lang.code, currentDraft?.[lang.code] || {});
+          }
+        });
+      }
       setStatus(results.every((ok) => ok) ? "\u2713 Translations saved for all languages." : "Save failed for a language. Try again.");
     } catch (err) {
       console.error("Translation save error:", err);

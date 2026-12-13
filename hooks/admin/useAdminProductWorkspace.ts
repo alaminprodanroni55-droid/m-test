@@ -16,7 +16,7 @@ import type { ProductFormState } from "@/stores/useProductFormStore";
 
 export function useAdminProductWorkspace({ productForm, outletsList }: { productForm: ProductFormState; outletsList: StoreOutlet[] }) {
 
-  const { products, addProduct, updateProduct, deleteProduct, updateProductPrice } = useProducts();
+  const { products, addProduct, updateProduct, deleteProduct, updateProductPrice, patchProductTranslations } = useProducts();
   const { showToast } = useFeedback();
 
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
@@ -330,6 +330,7 @@ export function useAdminProductWorkspace({ productForm, outletsList }: { product
     if (langs.length === 0) return;
 
     let failures = 0;
+    const savedLangs: Array<{ language: string; values: Record<string, string> }> = [];
     for (const lang of langs) {
       const d = draft[lang];
       const values: Record<string, unknown> = { ...d.simple };
@@ -353,11 +354,20 @@ export function useAdminProductWorkspace({ productForm, outletsList }: { product
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ model: "product", id: String(productId), language: lang, values }),
         });
-        if (!res.ok) failures += 1;
+        if (!res.ok) {
+          failures += 1;
+          continue;
+        }
+        savedLangs.push({ language: lang, values: values as Record<string, string> });
       } catch {
         failures += 1;
       }
     }
+
+    // Merge each successful language back into the catalog so reopening the
+    // edit modal rebuilds the inline panel from what was just saved instead
+    // of the stale pre-save product row.
+    savedLangs.forEach(({ language, values }) => patchProductTranslations(productId, language, values));
 
     if (failures > 0) {
       showToast(`Product saved, but ${failures} translation language(s) failed to save. Re-open translations and save again.`, "error");
