@@ -483,7 +483,10 @@ export const useProductFormStore = create<ProductFormState>((set, get) => ({
           ? p.tabs.filter((t) => t.content !== "rich_blocks_placeholder").map((t) => ({ ...t, id: newRowId("tab") }))
           : [],
 
-      bundleEnabled: (p.bundleConfig?.duoDiscount ?? 0) > 0 || (p.bundleConfig?.trioDiscount ?? 0) > 0,
+      bundleEnabled:
+        typeof p.bundleConfig?.enabled === "boolean"
+          ? p.bundleConfig.enabled
+          : (p.bundleConfig?.duoDiscount ?? 0) > 0 || (p.bundleConfig?.trioDiscount ?? 0) > 0,
       duoDiscount: p.bundleConfig?.duoDiscount ?? 10,
       trioDiscount: p.bundleConfig?.trioDiscount ?? 15,
 

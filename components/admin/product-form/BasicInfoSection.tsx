@@ -3,6 +3,7 @@
 
 import React from "react";
 import { useProductFormStore } from "@/stores/useProductFormStore";
+import { fieldLengthLimit } from "@/lib/i18n-content";
 
 // Section 1: product title, SKU, pricing, summary description.
 export default function BasicInfoSection() {
@@ -19,6 +20,7 @@ export default function BasicInfoSection() {
                 <input
                   type="text"
                   required
+                  maxLength={fieldLengthLimit("title")}
                   value={form.newTitle}
                   onChange={(e) => form.setField("newTitle", e.target.value)}
                   placeholder="e.g., Silk Summer Scarf"

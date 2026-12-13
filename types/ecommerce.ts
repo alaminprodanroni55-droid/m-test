@@ -34,6 +34,7 @@ export interface RichCareBlock {
 }
 
 export interface BundleDiscountConfig {
+  enabled?: boolean;
   duoDiscount: number; 
   trioDiscount: number; 
 }

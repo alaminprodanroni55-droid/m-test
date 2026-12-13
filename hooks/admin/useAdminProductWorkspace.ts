@@ -106,6 +106,16 @@ export function useAdminProductWorkspace({ productForm, outletsList }: { product
       return;
     }
 
+    // The Complete-the-Look percent feeds PDP pricing directly, so an invalid
+    // value must be blocked at save time just like the bundle discounts.
+    if (state.mamEnabled) {
+      const mamDiscount = Number(state.mamDiscount);
+      if (!Number.isFinite(mamDiscount) || mamDiscount < 0 || mamDiscount > 100) {
+        showToast("Complete-the-Look discount must be between 0 and 100 percent.", "error");
+        return;
+      }
+    }
+
     // External asset URLs must be real URLs — an invalid one breaks the
     // viewer silently on the storefront.
     const looksLikeUrl = (u: string) => /^https?:\/\//i.test(u) || u.startsWith("/");
@@ -219,7 +229,7 @@ export function useAdminProductWorkspace({ productForm, outletsList }: { product
         .filter((b) => b.content || (b.bullets && b.bullets.length > 0))
         .map((b) => ({ type: b.type, content: b.content, bullets: b.bullets })),
       tabs: combinedTabs,
-      bundleConfig: state.bundleEnabled ? { duoDiscount: state.duoDiscount, trioDiscount: state.trioDiscount } : { duoDiscount: 0, trioDiscount: 0 },
+      bundleConfig: state.bundleEnabled ? { enabled: true, duoDiscount: state.duoDiscount, trioDiscount: state.trioDiscount } : { enabled: false, duoDiscount: 0, trioDiscount: 0 },
       privateServicesEnabled: state.privateServicesEnabled,
       isFlashSale: state.isFlashSale,
       isTrending: state.isTrending,

@@ -14,18 +14,34 @@ export default function ThreeSixtySection() {
 
   const [isUploading360Frames, setIsUploading360Frames] = useState(false);
 
-  // Handles batch uploading frames for the 360-degree viewer.
+  // Handles batch uploading frames for the 360-degree viewer. Failures are
+  // never silent: skipped oversize files, partial batches, and full failures
+  // each surface their own toast.
   const handle360BatchFrameUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
     if (!files || files.length === 0) return;
 
+    const fileList = Array.from(files);
+    const oversized = fileList.filter((f) => f.size > 15 * 1024 * 1024);
+    const acceptable = fileList.filter((f) => f.size <= 15 * 1024 * 1024);
+
+    if (oversized.length > 0) {
+      showToast(`${oversized.length} file(s) exceed the 15MB limit and were skipped.`, "error");
+    }
+    if (acceptable.length === 0) {
+      e.target.value = "";
+      return;
+    }
+
     setIsUploading360Frames(true);
-    showToast(`Uploading ${files.length} 360° frames...`, "info");
+    showToast(`Uploading ${acceptable.length} 360° frames...`, "info");
 
     try {
-      const uploadedUrls = (await Promise.all(
-        Array.from(files).map((file) => uploadFile(file, "360"))
-      )).filter(Boolean) as string[];
+      const results = await Promise.all(
+        acceptable.map((file) => uploadFile(file, "360"))
+      );
+      const uploadedUrls = results.filter(Boolean) as string[];
+      const failedCount = acceptable.length - uploadedUrls.length;
 
       if (uploadedUrls.length > 0) {
         const existingUrls = form.threeSixtyInput
@@ -33,7 +49,13 @@ export default function ThreeSixtySection() {
           : [];
         const combined = Array.from(new Set([...existingUrls, ...uploadedUrls]));
         form.setField("threeSixtyInput", combined.join(", "));
-        showToast(`${uploadedUrls.length} 360° frame(s) attached!`, "success");
+        if (failedCount > 0) {
+          showToast(`${uploadedUrls.length} of ${acceptable.length} 360° frame(s) attached; ${failedCount} failed.`, "info");
+        } else {
+          showToast(`${uploadedUrls.length} 360° frame(s) attached!`, "success");
+        }
+      } else {
+        showToast("360° frame upload failed. Please try again.", "error");
       }
     } finally {
       setIsUploading360Frames(false);
