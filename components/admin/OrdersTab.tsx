@@ -9,7 +9,7 @@
 
 "use client";
 
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useEffect } from "react";
 import { Search, Download, Trash2, Eye, CheckSquare, Square, ShoppingBag } from "lucide-react";
 import { useProducts } from "@/context/ProductsContext";
 import { useFeedback } from "@/context/FeedbackContext";
@@ -17,7 +17,14 @@ import type { AdminOrder } from "@/types/admin";
 import { parseOrderDetails } from "@/lib/orderParser";
 
 type OrderSortOption = "newest" | "oldest" | "highest" | "lowest";
-type OrderStatusType = "Ordered" | "Processing" | "Shipped" | "Delivered" | "Cancelled";
+type OrderStatusType = "Ordered" | "Processing" | "Shipped" | "Delivered" | "Cancelled" | "Refunded";
+
+const csvCell = (value: unknown) => `"${String(value ?? "").replace(/"/g, '""')}"`;
+
+const safeTimestamp = (value: string) => {
+  const d = new Date(value);
+  return Number.isNaN(d.getTime()) ? 0 : d.getTime();
+};
 
 interface OrdersTabProps {
   deleteOrder: (orderId: string) => void;
@@ -74,6 +81,17 @@ export default function OrdersTab({
     return counts;
   }, [orders]);
 
+  // Resolve each order's payment method once so the payment filter matches
+  // on the parsed method name instead of raw substring guesses over the
+  // whole item string (a product named "Gift Card" is not a card payment).
+  const paymentMethodByOrder = useMemo(() => {
+    const map: Record<string, string> = {};
+    orders.forEach((o) => {
+      map[o.id] = parseOrderDetails(o.items || "", products).paymentMethodName.toLowerCase();
+    });
+    return map;
+  }, [orders, products]);
+
   // Apply search, status, payment, and sorting filters to the orders list.
   const filteredOrders = useMemo(() => {
     let list = [...orders];
@@ -88,13 +106,13 @@ export default function OrdersTab({
 
     if (paymentFilter !== "All") {
       list = list.filter((o) => {
-        const itemStr = (o.items || "").toLowerCase();
-        if (paymentFilter === "card") return itemStr.includes("stripe") || itemStr.includes("card");
-        if (paymentFilter === "paypal") return itemStr.includes("paypal");
-        if (paymentFilter === "mfs") return itemStr.includes("mobile banking") || itemStr.includes("bkash") || itemStr.includes("nagad");
-        if (paymentFilter === "bank") return itemStr.includes("bank wire") || itemStr.includes("bank transfer");
-        if (paymentFilter === "cod") return !itemStr.includes("payment:");
-        if (paymentFilter === "emi") return itemStr.includes("emi");
+        const method = paymentMethodByOrder[o.id] || "standard checkout";
+        if (paymentFilter === "card") return method.includes("stripe") || method.includes("card");
+        if (paymentFilter === "paypal") return method.includes("paypal");
+        if (paymentFilter === "mfs") return method.includes("mobile banking") || method.includes("bkash") || method.includes("nagad");
+        if (paymentFilter === "bank") return method.includes("bank");
+        if (paymentFilter === "cod") return method.includes("cash on delivery") || method === "standard checkout";
+        if (paymentFilter === "emi") return method.includes("emi");
         return true;
       });
     }
@@ -114,9 +132,9 @@ export default function OrdersTab({
     }
 
     if (sortBy === "newest") {
-      list.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+      list.sort((a, b) => safeTimestamp(b.date) - safeTimestamp(a.date));
     } else if (sortBy === "oldest") {
-      list.sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+      list.sort((a, b) => safeTimestamp(a.date) - safeTimestamp(b.date));
     } else if (sortBy === "highest") {
       list.sort((a, b) => (Number(b.total) || 0) - (Number(a.total) || 0));
     } else if (sortBy === "lowest") {
@@ -124,13 +142,31 @@ export default function OrdersTab({
     }
 
     return list;
-  }, [orders, statusFilter, paymentFilter, searchQuery, sortBy]);
+  }, [orders, statusFilter, paymentFilter, searchQuery, sortBy, paymentMethodByOrder]);
 
-  const _totalPages = Math.max(1, Math.ceil(filteredOrders.length / itemsPerPage));
+  const totalPages = Math.max(1, Math.ceil(filteredOrders.length / itemsPerPage));
   const paginatedOrders = useMemo(() => {
     const start = (currentPage - 1) * itemsPerPage;
     return filteredOrders.slice(start, start + itemsPerPage);
   }, [filteredOrders, currentPage, itemsPerPage]);
+
+  // Deselect hidden rows whenever the visible list changes, and clamp the
+  // page when the filtered list shrinks below the current page.
+  useEffect(() => {
+    setSelectedOrderIds([]);
+  }, [statusFilter, paymentFilter, searchQuery]);
+
+  useEffect(() => {
+    if (currentPage > totalPages) setCurrentPage(totalPages);
+  }, [currentPage, totalPages]);
+
+  const pageWindow = useMemo(() => {
+    const start = Math.max(1, Math.min(currentPage - 2, totalPages - 4));
+    const end = Math.min(totalPages, start + 4);
+    const pages: number[] = [];
+    for (let i = start; i <= end; i++) pages.push(i);
+    return pages;
+  }, [currentPage, totalPages]);
 
   // Toggle selection of a single order.
   const toggleSelectOrder = (id: string) => {
@@ -159,26 +195,38 @@ export default function OrdersTab({
     showToast(`Updating ${selectedOrderIds.length} order(s) to ${targetStatus}...`, "info");
 
     try {
-      await Promise.all(
+      const results = await Promise.all(
         selectedOrderIds.map((id) =>
           fetch(`/api/orders/${id}`, {
             method: "PATCH",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ status: targetStatus }),
-          })
+          }).then((res) => ({ id, ok: res.ok }))
         )
       );
 
-      if (setOrders) {
+      // Only rows whose PATCH actually succeeded are mirrored locally,
+      // so a silent server failure can never fake a success state.
+      const succeededIds = results.filter((r) => r.ok).map((r) => r.id);
+      const failedCount = selectedOrderIds.length - succeededIds.length;
+
+      if (succeededIds.length > 0 && setOrders) {
         setOrders((prev) =>
           prev.map((o) =>
-            selectedOrderIds.includes(o.id) ? { ...o, status: targetStatus } : o
+            succeededIds.includes(o.id) ? { ...o, status: targetStatus } : o
           )
         );
       }
 
-      showToast(`Successfully marked ${selectedOrderIds.length} order(s) as ${targetStatus}!`, "success");
-      setSelectedOrderIds([]);
+      if (failedCount === 0) {
+        showToast(`Successfully marked ${succeededIds.length} order(s) as ${targetStatus}!`, "success");
+        setSelectedOrderIds([]);
+      } else if (succeededIds.length > 0) {
+        showToast(`${succeededIds.length} updated, ${failedCount} failed. The failed order(s) are still selected.`, "error");
+        setSelectedOrderIds(succeededIds.length > 0 ? selectedOrderIds.filter((id) => !succeededIds.includes(id)) : selectedOrderIds);
+      } else {
+        showToast("Failed to update the selected orders.", "error");
+      }
     } catch {
       showToast("Failed to update some orders.", "error");
     } finally {
@@ -196,16 +244,28 @@ export default function OrdersTab({
       onConfirm: async () => {
         setIsBulkUpdating(true);
         try {
-          await Promise.all(
-            selectedOrderIds.map((id) => fetch(`/api/orders/${id}`, { method: "DELETE" }))
+          const results = await Promise.all(
+            selectedOrderIds.map((id) =>
+              fetch(`/api/orders/${id}`, { method: "DELETE" }).then((res) => ({ id, ok: res.ok }))
+            )
           );
 
-          if (setOrders) {
-            setOrders((prev) => prev.filter((o) => !selectedOrderIds.includes(o.id)));
+          const deletedIds = results.filter((r) => r.ok).map((r) => r.id);
+          const failedCount = selectedOrderIds.length - deletedIds.length;
+
+          if (deletedIds.length > 0 && setOrders) {
+            setOrders((prev) => prev.filter((o) => !deletedIds.includes(o.id)));
           }
 
-          showToast(`Deleted ${selectedOrderIds.length} order(s).`, "info");
-          setSelectedOrderIds([]);
+          if (failedCount === 0) {
+            showToast(`Deleted ${deletedIds.length} order(s).`, "info");
+            setSelectedOrderIds([]);
+          } else if (deletedIds.length > 0) {
+            showToast(`${deletedIds.length} deleted, ${failedCount} failed to delete.`, "error");
+            setSelectedOrderIds(selectedOrderIds.filter((id) => !deletedIds.includes(id)));
+          } else {
+            showToast("Failed to delete the selected orders.", "error");
+          }
         } catch {
           showToast("Failed to delete orders.", "error");
         } finally {
@@ -229,17 +289,17 @@ export default function OrdersTab({
     ];
 
     const rows = filteredOrders.map((o) => [
-      `"${o.id}"`,
-      `"${(o.patronName || "").replace(/"/g, '""')}"`,
-      `"${o.email || ""}"`,
-      `"${o.phone || ""}"`,
-      `"${(o.address || "").replace(/"/g, '""')}"`,
-      `"${o.city || ""}"`,
-      `"${o.postcode || ""}"`,
-      `"${o.status || "Ordered"}"`,
-      `"${o.total}"`,
-      `"${(o.items || "").replace(/"/g, '""')}"`,
-      `"${o.date}"`,
+      csvCell(o.id),
+      csvCell(o.patronName || ""),
+      csvCell(o.email || ""),
+      csvCell(o.phone || ""),
+      csvCell(o.address || ""),
+      csvCell(o.city || ""),
+      csvCell(o.postcode || ""),
+      csvCell(o.status || "Ordered"),
+      csvCell(o.total),
+      csvCell(o.items || ""),
+      csvCell(o.date),
     ]);
 
     const csvContent = "\uFEFF" + [headers.join(","), ...rows.map((r) => r.join(","))].join("\n");
@@ -254,26 +314,43 @@ export default function OrdersTab({
     showToast(`Exported ${filteredOrders.length} order(s) to CSV!`, "success");
   };
 
-  // Update a single order's status via the inline dropdown.
-  const handleInlineStatusChange = async (orderId: string, newStatus: string) => {
-    try {
-      const res = await fetch(`/api/orders/${orderId}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ status: newStatus }),
-      });
+  // Update a single order's status via the inline dropdown. Destructive
+  // targets (Cancelled / Refunded) ask for confirmation first because they
+  // immediately change revenue analytics.
+  const handleInlineStatusChange = (orderId: string, newStatus: string) => {
+    const apply = async () => {
+      try {
+        const res = await fetch(`/api/orders/${orderId}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ status: newStatus }),
+        });
 
-      if (res.ok) {
-        if (setOrders) {
-          setOrders((prev) =>
-            prev.map((o) => (o.id === orderId ? { ...o, status: newStatus } : o))
-          );
+        if (res.ok) {
+          if (setOrders) {
+            setOrders((prev) =>
+              prev.map((o) => (o.id === orderId ? { ...o, status: newStatus } : o))
+            );
+          }
+          showToast(`Order #${orderId} status changed to ${newStatus}`, "success");
+        } else {
+          showToast(`Failed to update order #${orderId} in database.`, "error");
         }
-        showToast(`Order #${orderId} status changed to ${newStatus}`, "success");
+      } catch {
+        showToast("Failed to update status.", "error");
       }
-    } catch {
-      showToast("Failed to update status.", "error");
+    };
+
+    if (newStatus === "Cancelled" || newStatus === "Refunded") {
+      showConfirm({
+        title: `Mark Order ${newStatus}`,
+        message: `Mark order #${orderId} as ${newStatus}? This affects revenue analytics.`,
+        onConfirm: apply,
+      });
+      return;
     }
+
+    void apply();
   };
 
   return (
@@ -542,6 +619,7 @@ export default function OrdersTab({
                         <option value="Shipped" className="bg-[var(--card-bg)] text-[var(--text)]">Shipped</option>
                         <option value="Delivered" className="bg-[var(--card-bg)] text-[var(--text)]">Delivered</option>
                         <option value="Cancelled" className="bg-[var(--card-bg)] text-[var(--text)]">Cancelled</option>
+                        <option value="Refunded" className="bg-[var(--card-bg)] text-[var(--text)]">Refunded</option>
                       </select>
                     </td>
 
@@ -592,6 +670,47 @@ export default function OrdersTab({
           </tbody>
         </table>
       </div>
+
+      {/* Pagination controls */}
+      {totalPages > 1 && (
+        <div className="p-4 border-t border-[var(--border)]/40 flex flex-col sm:flex-row items-center justify-between gap-3">
+          <span className="text-[9px] text-[var(--muted)] font-mono uppercase tracking-wider">
+            Page {currentPage} of {totalPages} &middot; {filteredOrders.length} order(s)
+          </span>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              disabled={currentPage <= 1}
+              onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+              className="px-3 py-1.5 bg-[var(--bg)] border border-[var(--border)] hover:border-[var(--gold)] text-[9px] uppercase font-bold tracking-wider rounded-lg transition-all disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer active:scale-95"
+            >
+              &larr; Prev
+            </button>
+            {pageWindow.map((page) => (
+              <button
+                key={page}
+                type="button"
+                onClick={() => setCurrentPage(page)}
+                className={`w-8 py-1.5 text-[10px] font-mono font-bold rounded-lg border transition-all cursor-pointer active:scale-95 ${
+                  page === currentPage
+                    ? "bg-[var(--gold)] text-black border-[var(--gold)]"
+                    : "bg-[var(--bg)] border-[var(--border)] text-[var(--muted)] hover:border-[var(--gold)] hover:text-[var(--gold)]"
+                }`}
+              >
+                {page}
+              </button>
+            ))}
+            <button
+              type="button"
+              disabled={currentPage >= totalPages}
+              onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+              className="px-3 py-1.5 bg-[var(--bg)] border border-[var(--border)] hover:border-[var(--gold)] text-[9px] uppercase font-bold tracking-wider rounded-lg transition-all disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer active:scale-95"
+            >
+              Next &rarr;
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
