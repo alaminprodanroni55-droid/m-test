@@ -346,7 +346,7 @@ export const useProductFormStore = create<ProductFormState>((set, get) => ({
                 ? Number(variant.price)
                 : Number(newPrice) || 0,
             oldPrice: typeof variant.oldPrice === "number" ? variant.oldPrice : undefined,
-            stock: typeof variant.stock === "number" ? variant.stock : 50,
+            stock: typeof variant.stock === "number" ? variant.stock : 0,
           });
         });
       }

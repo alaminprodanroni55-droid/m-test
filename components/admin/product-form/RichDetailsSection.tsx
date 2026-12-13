@@ -25,6 +25,8 @@ export default function RichDetailsSection() {
     if (uploadedUrl) {
       form.updateDetailBlock(blockIdx, uploadedUrl);
       showToast("Block image uploaded!", "success");
+    } else {
+      showToast("Failed to upload image.", "error");
     }
   };
 

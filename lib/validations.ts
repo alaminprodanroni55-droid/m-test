@@ -67,6 +67,17 @@ const ProductVariantSchema = z.looseObject({
   stock: z.coerce.number().int().nonnegative().optional(),
 });
 
+// SKU combo matrix rows: optional fields keep historical rows valid, but
+// price/stock numbers are range-enforced; looseObject preserves extra keys.
+const ProductSkuSchema = z.looseObject({
+  skuCode: z.string().optional(),
+  color: z.string().optional(),
+  specs: z.record(z.string(), z.string()).optional(),
+  price: z.coerce.number().positive().optional(),
+  oldPrice: z.coerce.number().nonnegative().optional(),
+  stock: z.coerce.number().int().nonnegative().optional(),
+});
+
 export const ProductSchema = z.object({
   title: z.string().min(2, "Product title must be at least 2 characters"),
   category: z.string().min(2, "Category is required"),
@@ -99,7 +110,7 @@ export const ProductSchema = z.object({
   variants: z.union([z.array(ProductVariantSchema), z.string()]).optional().default([]),
   sizes: z.union([z.array(z.string()), z.string()]).optional().nullable(),
   attributes: z.union([z.array(z.record(z.string(), z.unknown())), z.string()]).optional().nullable(),
-  skus: z.union([z.array(z.record(z.string(), z.unknown())), z.string()]).optional().nullable(),
+  skus: z.union([z.array(ProductSkuSchema), z.string()]).optional().nullable(),
   richDetails: z.union([z.array(z.record(z.string(), z.unknown())), z.string()]).optional().nullable(),
   tabs: z.union([z.array(z.record(z.string(), z.unknown())), z.string()]).optional().nullable(),
   bundleConfig: z.union([z.record(z.string(), z.unknown()), z.string()]).optional().nullable(),

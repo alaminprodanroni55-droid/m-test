@@ -78,6 +78,34 @@ export function useAdminProductWorkspace({ productForm, outletsList }: { product
       }
     }
 
+    // The SKU combo matrix drives real price and inventory on the PDP, so
+    // every generated row must carry usable values before it can be saved.
+    if (state.skuMatrix.length > 0) {
+      for (const [i, sku] of state.skuMatrix.entries()) {
+        if (!Number.isFinite(Number(sku.price)) || Number(sku.price) <= 0) {
+          showToast(`SKU combo ${i + 1} (${sku.skuCode}) needs a price above 0.`, "error");
+          return;
+        }
+        if (sku.oldPrice !== undefined && sku.oldPrice !== null && Number(sku.oldPrice) < 0) {
+          showToast(`SKU combo ${i + 1} (${sku.skuCode}) old price cannot be negative.`, "error");
+          return;
+        }
+        if (sku.oldPrice && Number(sku.oldPrice) <= Number(sku.price)) {
+          showToast(`SKU combo ${i + 1} (${sku.skuCode}) old price must be higher than its selling price.`, "error");
+          return;
+        }
+        if (!Number.isInteger(Number(sku.stock)) || Number(sku.stock) < 0) {
+          showToast(`SKU combo ${i + 1} (${sku.skuCode}) needs a whole-number stock of 0 or more.`, "error");
+          return;
+        }
+      }
+    }
+
+    if (state.bundleEnabled && (state.duoDiscount < 0 || state.duoDiscount > 100 || state.trioDiscount < 0 || state.trioDiscount > 100)) {
+      showToast("Bundle discounts must be between 0 and 100 percent.", "error");
+      return;
+    }
+
     // External asset URLs must be real URLs — an invalid one breaks the
     // viewer silently on the storefront.
     const looksLikeUrl = (u: string) => /^https?:\/\//i.test(u) || u.startsWith("/");
