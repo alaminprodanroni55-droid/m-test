@@ -30,6 +30,8 @@ export default function TrustBadgesSection() {
         return updated;
       });
       showToast("Badge logo uploaded!", "success");
+    } else {
+      showToast("Failed to upload badge logo.", "error");
     }
 
     setIsUploadingBadgeIdx(null);

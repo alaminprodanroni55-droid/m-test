@@ -29,7 +29,7 @@ export default function BundleDiscountsSection() {
                     <input
                       type="number"
                       value={form.duoDiscount === 0 ? "" : form.duoDiscount}
-                      onChange={(e) => form.setField("duoDiscount", e.target.value === "" ? 0 : Number(e.target.value))}
+                      onChange={(e) => form.setField("duoDiscount", e.target.value === "" ? 0 : Math.min(100, Math.max(0, Number(e.target.value))))}
                       placeholder="10"
                       className="w-full bg-[var(--card-bg)] border border-[var(--border)] rounded px-2 py-1 text-[10px]"
                     />
@@ -41,7 +41,7 @@ export default function BundleDiscountsSection() {
                     <input
                       type="number"
                       value={form.trioDiscount === 0 ? "" : form.trioDiscount}
-                      onChange={(e) => form.setField("trioDiscount", e.target.value === "" ? 0 : Number(e.target.value))}
+                      onChange={(e) => form.setField("trioDiscount", e.target.value === "" ? 0 : Math.min(100, Math.max(0, Number(e.target.value))))}
                       placeholder="15"
                       className="w-full bg-[var(--card-bg)] border border-[var(--border)] rounded px-2 py-1 text-[10px]"
                     />

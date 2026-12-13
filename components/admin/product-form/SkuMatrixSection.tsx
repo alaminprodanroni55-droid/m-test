@@ -8,6 +8,15 @@ import { useProductFormStore } from "@/stores/useProductFormStore";
 export default function SkuMatrixSection() {
   const form = useProductFormStore();
 
+  // Regenerating rebuilds every row from the current variants/attributes,
+  // discarding manual price/stock edits — ask before destroying work.
+  const handleGenerate = () => {
+    if (form.skuMatrix.length > 0 && !window.confirm("Auto-generate will replace the current matrix, including manual price and stock edits. Continue?")) {
+      return;
+    }
+    form.generateSKUMatrix();
+  };
+
   return (
             <div>
               <div className="flex justify-between items-center mb-2">
@@ -16,7 +25,7 @@ export default function SkuMatrixSection() {
                 </label>
                 <button
                   type="button"
-                  onClick={() => form.generateSKUMatrix()}
+                  onClick={handleGenerate}
                   className="text-[8px] uppercase tracking-widest text-black bg-[var(--gold)] px-2.5 py-1 rounded font-bold hover:bg-white transition-colors cursor-pointer"
                 >
                   Auto-Generate Combo Matrix
@@ -51,7 +60,7 @@ export default function SkuMatrixSection() {
                               onChange={(e) => {
                                 const val = e.target.value;
                                 const updated = [...form.skuMatrix];
-                                updated[idx].price = val === "" ? 0 : Number(val);
+                                updated[idx].price = val === "" ? 0 : Math.max(0, Number(val));
                                 form.setSkuMatrix(updated);
                               }}
                               className="w-16 bg-[var(--bg)] border border-[var(--border)] rounded px-1.5 py-0.5 focus:outline-none"
@@ -64,7 +73,7 @@ export default function SkuMatrixSection() {
                               onChange={(e) => {
                                 const val = e.target.value;
                                 const updated = [...form.skuMatrix];
-                                updated[idx].oldPrice = val === "" ? undefined : Number(val);
+                                updated[idx].oldPrice = val === "" ? undefined : Math.max(0, Number(val));
                                 form.setSkuMatrix(updated);
                               }}
                               placeholder="None"
