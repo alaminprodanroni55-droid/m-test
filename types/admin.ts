@@ -305,13 +305,6 @@ export interface OverviewTabProps {
   isImporting: boolean;
   lowStockItems: LowStockItem[];
   patrons: PatronWallet[];
-  salesAnalytics: {
-    dates: string[];
-    revenue: number[];
-    maxRevenue: number;
-    categories: { name: string; count: number; percentage: number }[];
-  };
-  totalRevenue: number;
   products: Product[];
   orders?: AdminOrder[];
   setSelectedOrderDetails?: (order: AdminOrder | null) => void;

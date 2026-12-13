@@ -13,6 +13,7 @@ import Link from "next/link";
 import { useProducts } from "@/context/ProductsContext";
 import type {LowStockItem,  PatronWallet, AdminOrder } from "@/types/admin";
 import type { Product } from "@/types/ecommerce";
+import { parseItemQuantity, resolveItemCategory } from "@/lib/order-items";
 
 type TimeRangeOption = "today" | "yesterday" | "7days" | "30days" | "custom";
 
@@ -26,13 +27,6 @@ interface OverviewTabProps {
   seedEnabled?: boolean | null;
   lowStockItems: LowStockItem[];
   patrons: PatronWallet[];
-  salesAnalytics: {
-    dates: string[];
-    revenue: number[];
-    maxRevenue: number;
-    categories: { name: string; count: number; percentage: number }[];
-  };
-  totalRevenue: number;
   products: Product[];
   orders?: AdminOrder[];
   setSelectedOrderDetails?: (order: AdminOrder | null) => void;
@@ -138,14 +132,22 @@ export default function OverviewTab({
       rangeOverallStart = customStart;
       rangeOverallEnd = customEnd;
 
-      const diffDays = Math.max(1, Math.round((customEnd.getTime() - customStart.getTime()) / (1000 * 60 * 60 * 24)));
-      const stepDays = Math.max(1, Math.floor(diffDays / 6));
+      // Six slots tile the whole range: the step is derived from the real
+      // duration so every order in the range lands in exactly one bucket,
+      // and the final slot is clamped to customEnd so short ranges never
+      // extend past the selected period.
+      const rangeMs = Math.max(60 * 60 * 1000, customEnd.getTime() - customStart.getTime());
+      const stepMs = Math.max(1, Math.floor(rangeMs / 6));
+      const hourly = stepMs < 24 * 60 * 60 * 1000;
 
       for (let i = 0; i < 6; i++) {
-        const slotStart = new Date(customStart.getTime() + i * stepDays * 24 * 60 * 60 * 1000);
-        const slotEnd = new Date(customStart.getTime() + (i + 1) * stepDays * 24 * 60 * 60 * 1000);
+        const slotStart = new Date(customStart.getTime() + i * stepMs);
+        const slotEnd = new Date(Math.min(customStart.getTime() + (i + 1) * stepMs, customEnd.getTime()));
+        const label = hourly
+          ? `${slotStart.getHours() === 0 ? "12" : slotStart.getHours() > 12 ? slotStart.getHours() - 12 : slotStart.getHours()}${slotStart.getHours() >= 12 ? "PM" : "AM"}`
+          : slotStart.toLocaleDateString("en-US", { month: "short", day: "numeric" });
         dateBuckets.push({
-          label: slotStart.toLocaleDateString("en-US", { month: "short", day: "numeric" }),
+          label,
           start: slotStart,
           end: slotEnd,
         });
@@ -174,20 +176,26 @@ export default function OverviewTab({
     );
     const pipelineRevenue = inTransitPipelineOrders.reduce((sum, o) => sum + (Number(o.total) || 0), 0);
 
+    // null means "no data yet" so an empty period never reads as a perfect score.
     const successRate = totalOrdersCount > 0 
       ? Math.round((deliveredOrders.length / totalOrdersCount) * 100) 
-      : 100;
+      : null;
 
     const cancelRate = totalOrdersCount > 0 
       ? Math.round((cancelledOrdersCount / totalOrdersCount) * 100) 
       : 0;
 
-    // Build revenue array per bucket (only delivered orders counted).
-    const revenueArray = dateBuckets.map((bucket) => {
-      const bucketOrders = orders.filter((o) => {
+    // Build revenue array per bucket (only delivered orders counted),
+    // scoped to the selected range so bucket totals cannot exceed the
+    // period totals shown on the cards.
+    const revenueArray = dateBuckets.map((bucket, bucketIdx) => {
+      const isLastBucket = bucketIdx === dateBuckets.length - 1;
+      const bucketOrders = ordersInRange.filter((o) => {
         if (!o.date) return false;
         const d = new Date(o.date);
-        return d >= bucket.start && d <= bucket.end && o.status === "Delivered";
+        // Half-open interval on shared bucket edges so an order landing
+        // exactly on a boundary is counted exactly once.
+        return d >= bucket.start && (d < bucket.end || (isLastBucket && d <= bucket.end)) && o.status === "Delivered";
       });
       return bucketOrders.reduce((sum, o) => sum + (Number(o.total) || 0), 0);
     });
@@ -202,21 +210,21 @@ export default function OverviewTab({
       if (!o.items) return;
       const itemsList = o.items.split(",").map((i) => i.trim());
       itemsList.forEach((itemStr) => {
-        const matchedProduct = products.find((p) => itemStr.toLowerCase().includes(p.title.toLowerCase()));
-        const cat = matchedProduct ? matchedProduct.category : "General Reserve";
-        const qtyMatch = itemStr.match(/×\s*(\d+)/);
-        const qty = qtyMatch ? parseInt(qtyMatch[1], 10) : 1;
+        const cat = resolveItemCategory(itemStr, products);
+        const qty = parseItemQuantity(itemStr);
         catMap[cat] = (catMap[cat] || 0) + qty;
         totalItemsCount += qty;
       });
     });
 
+    // Highest-demand categories first — the chart shows the top 4.
     const categoryDistribution = Object.entries(catMap)
       .map(([name, count]) => ({
         name,
         count,
         percentage: totalItemsCount > 0 ? Math.round((count / totalItemsCount) * 100) : 0,
       }))
+      .sort((a, b) => b.count - a.count)
       .slice(0, 4);
 
     return {
@@ -425,13 +433,17 @@ export default function OverviewTab({
           </div>
           <div className="mt-3">
             <div className="flex items-baseline gap-2">
-              <h3 className="font-serif text-2xl md:text-3xl font-bold text-green-600">
-                {analytics.successRate}%
+              <h3 className={`font-serif text-2xl md:text-3xl font-bold ${
+                analytics.successRate === null ? "text-[var(--muted)]" : "text-green-600"
+              }`}>
+                {analytics.successRate === null ? "N/A" : `${analytics.successRate}%`}
               </h3>
               <span className="text-[8.5px] text-green-600 font-bold uppercase">Fulfilled</span>
             </div>
             <p className="text-[8.5px] text-[var(--muted)] tracking-wider uppercase font-semibold mt-0.5">
-              {analytics.deliveredOrdersCount} of {analytics.totalOrdersCount} orders delivered
+              {analytics.successRate === null
+                ? "No orders in this period"
+                : `${analytics.deliveredOrdersCount} of ${analytics.totalOrdersCount} orders delivered`}
             </p>
           </div>
         </div>
@@ -608,8 +620,8 @@ export default function OverviewTab({
 
           <div className="space-y-5 flex-1 flex flex-col justify-center">
             {analytics.categories.length > 0 ? (
-              analytics.categories.map((cat, idx) => (
-                <div key={idx} className="space-y-1.5 text-left">
+              analytics.categories.map((cat) => (
+                <div key={cat.name} className="space-y-1.5 text-left">
                   <div className="flex justify-between items-baseline">
                     <span className="text-[10.5px] uppercase tracking-wider text-[var(--text)] font-bold">{cat.name}</span>
                     <span className="text-[9.5px] font-mono text-green-600 font-bold">
@@ -725,8 +737,8 @@ export default function OverviewTab({
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 max-h-80 overflow-y-auto no-scrollbar pr-1">
-            {lowStockItems.map((item, idx) => (
-              <div key={idx} className="p-4 border border-[var(--border)] bg-[var(--bg)]/40 hover:border-[var(--gold)]/40 rounded-2xl flex items-center justify-between gap-3 transition-colors">
+            {lowStockItems.map((item) => (
+              <div key={`${String(item.productId ?? "p")}-${String(item.sku ?? "sku")}-${String(item.color ?? "clr")}`} className="p-4 border border-[var(--border)] bg-[var(--bg)]/40 hover:border-[var(--gold)]/40 rounded-2xl flex items-center justify-between gap-3 transition-colors">
                 <div className="flex items-center gap-3 min-w-0">
                   <div className="relative w-11 h-13 rounded-xl overflow-hidden border border-[var(--border)] bg-[var(--bg)] shrink-0 shadow-sm">
                     <img loading="lazy" decoding="async" src={item.image} alt={item.title} className="w-full h-full object-cover" />

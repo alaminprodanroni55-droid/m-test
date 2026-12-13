@@ -83,8 +83,6 @@ export default function AdminDashboardClient({ initialOrders, initialPatrons }: 
     setOrders,
     selectedOrderDetails,
     setSelectedOrderDetails,
-    salesAnalytics,
-    totalRevenue,
     activeOrders,
     progressOrderStatus,
     deleteOrder,
@@ -138,8 +136,6 @@ export default function AdminDashboardClient({ initialOrders, initialPatrons }: 
           seedEnabled={layoutApi.seedEnabled}
           lowStockItems={lowStockItems}
           patrons={patrons}
-          salesAnalytics={salesAnalytics}
-          totalRevenue={totalRevenue}
           products={products}
           orders={orders}
           setSelectedOrderDetails={setSelectedOrderDetails}
