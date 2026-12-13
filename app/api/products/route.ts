@@ -104,10 +104,18 @@ export async function PATCH(request: Request) {
     const { id, ...data } = validData;
     const numericId = Number(id);
 
+    if (!Number.isInteger(numericId) || numericId <= 0) {
+      return NextResponse.json({ error: "A valid product ID is required" }, { status: 400 });
+    }
+
     // Retrieve the previous product state to detect stock changes.
     const previousProduct = await prisma.product.findUnique({
       where: { id: numericId },
     });
+
+    if (!previousProduct) {
+      return NextResponse.json({ error: "Product not found" }, { status: 404 });
+    }
 
     const dbPayload = stringifyProductJSON(data as unknown as Record<string, unknown>);
 
@@ -180,6 +188,17 @@ export async function DELETE(request: Request) {
     if (!id) return NextResponse.json({ error: "Product ID is required" }, { status: 400 });
 
     const numericId = Number(id);
+
+    if (!Number.isInteger(numericId) || numericId <= 0) {
+      return NextResponse.json({ error: "A valid product ID is required" }, { status: 400 });
+    }
+
+    const existingProduct = await prisma.product.findUnique({
+      where: { id: numericId },
+    });
+    if (!existingProduct) {
+      return NextResponse.json({ error: "Product not found" }, { status: 404 });
+    }
 
     await prisma.product.delete({ 
       where: { id: numericId } 

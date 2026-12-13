@@ -24,34 +24,58 @@ export default function VariantCard({ variant, index }: VariantCardProps) {
 
   const variantImageList = variant.images && variant.images.length > 0 ? variant.images : (variant.image ? [variant.image] : []);
 
+  // Updates are matched by the row's stable id, not a captured index — a
+  // row deleted while an upload is in flight must never redirect its result
+  // onto a different variant.
+  const updateThisVariant = (mutate: (v: FormVariant) => FormVariant) => {
+    form.setVariants((prev) => prev.map((v) => (v.id === variant.id ? mutate(v) : v)));
+  };
+
   // Handles uploading multiple photos for this variant (color/finish).
   const handleMultiImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
     if (!files || files.length === 0) return;
 
+    const fileList = Array.from(files);
+    const oversized = fileList.filter((f) => f.size > 15 * 1024 * 1024);
+    const acceptable = fileList.filter((f) => f.size <= 15 * 1024 * 1024);
+
+    if (oversized.length > 0) {
+      showToast(`${oversized.length} file(s) exceed the 15MB limit and were skipped.`, "error");
+    }
+    if (acceptable.length === 0) {
+      e.target.value = "";
+      return;
+    }
+
     setIsUploadingImage(true);
-    showToast(`Uploading ${files.length} photo(s)...`, "info");
+    showToast(`Uploading ${acceptable.length} photo(s)...`, "info");
 
     try {
-      const uploadedUrls = (await Promise.all(
-        Array.from(files).map((file) => uploadFile(file, "products"))
-      )).filter(Boolean) as string[];
+      const results = await Promise.all(
+        acceptable.map(async (file) => ({ url: await uploadFile(file, "products"), file }))
+      );
+      const uploadedUrls = results.map((r) => r.url).filter(Boolean) as string[];
+      const failedCount = acceptable.length - uploadedUrls.length;
 
       if (uploadedUrls.length > 0) {
-        form.setVariants((prev) => {
-          const updated = [...prev];
-          const cur = updated[index];
+        updateThisVariant((cur) => {
           const existing = cur.images || (cur.image ? [cur.image] : []);
           const combined = Array.from(new Set([...existing, ...uploadedUrls]));
 
-          updated[index] = {
+          return {
             ...cur,
             image: combined[0] || cur.image,
             images: combined,
           };
-          return updated;
         });
-        showToast(`${uploadedUrls.length} photo(s) uploaded successfully!`, "success");
+        if (failedCount > 0) {
+          showToast(`${uploadedUrls.length} of ${acceptable.length} photo(s) uploaded; ${failedCount} failed.`, "info");
+        } else {
+          showToast(`${uploadedUrls.length} photo(s) uploaded successfully!`, "success");
+        }
+      } else {
+        showToast("Photo upload failed. Please try again.", "error");
       }
     } catch {
       showToast("Variant photo upload failed.", "error");
@@ -77,20 +101,19 @@ export default function VariantCard({ variant, index }: VariantCardProps) {
 
     const uploadedUrl = await uploadFile(file, "products-zoom-hd");
     if (uploadedUrl) {
-      form.setVariants((prev) => {
-        const updated = [...prev];
-        const cur = updated[index];
+      updateThisVariant((cur) => {
         const curMap = cur.zoomMap ? { ...cur.zoomMap } : {};
         curMap[targetImgUrl] = uploadedUrl;
 
-        updated[index] = {
+        return {
           ...cur,
           zoomMap: curMap,
           ...(targetImgUrl === cur.image ? { zoomImage: uploadedUrl } : {}),
         };
-        return updated;
       });
       showToast("Dedicated 4K photo linked to this angle!", "success");
+    } else {
+      showToast("4K photo upload failed. Please try again.", "error");
     }
 
     setIsUploading4KPair(null);
@@ -104,7 +127,7 @@ export default function VariantCard({ variant, index }: VariantCardProps) {
             {form.variants.length > 1 && (
               <button
                 type="button"
-                onClick={() => form.setVariants((prev) => prev.filter((_, i) => i !== index))}
+                onClick={() => form.setVariants((prev) => prev.filter((v) => v.id !== variant.id))}
                 className="absolute top-2 right-2 text-red-500 hover:text-red-700 cursor-pointer"
               >
                 <X size={13} />
@@ -121,11 +144,8 @@ export default function VariantCard({ variant, index }: VariantCardProps) {
                   required
                   value={variant.color}
                   onChange={(e) => {
-                    form.setVariants((prev) => {
-                      const updated = [...prev];
-                      updated[index].color = e.target.value;
-                      return updated;
-                    });
+                    const val = e.target.value;
+                    updateThisVariant((cur) => ({ ...cur, color: val }));
                   }}
                   placeholder="e.g., Carbon Black"
                   className="w-full bg-[var(--card-bg)] border border-[var(--border)] rounded px-2 py-1 text-[10px] text-[var(--text)] focus:outline-none"
@@ -142,11 +162,8 @@ export default function VariantCard({ variant, index }: VariantCardProps) {
                     required
                     value={variant.image}
                     onChange={(e) => {
-                      form.setVariants((prev) => {
-                        const updated = [...prev];
-                        updated[index].image = e.target.value;
-                        return updated;
-                      });
+                      const val = e.target.value;
+                      updateThisVariant((cur) => ({ ...cur, image: val }));
                     }}
                     placeholder="https://.../main.jpg"
                     className="flex-1 bg-[var(--card-bg)] border border-[var(--border)] rounded px-2 py-1 text-[10px] text-[var(--text)] focus:outline-none font-mono"
@@ -175,11 +192,7 @@ export default function VariantCard({ variant, index }: VariantCardProps) {
                   value={variant.price}
                   onChange={(e) => {
                     const val = e.target.value;
-                    form.setVariants((prev) => {
-                      const updated = [...prev];
-                      updated[index].price = val === "" ? "" : Number(val);
-                      return updated;
-                    });
+                    updateThisVariant((cur) => ({ ...cur, price: val === "" ? "" : Number(val) }));
                   }}
                   placeholder="Base"
                   className="w-full bg-[var(--card-bg)] border border-[var(--border)] rounded px-2 py-1 text-[10px] text-[var(--text)]"
@@ -194,11 +207,8 @@ export default function VariantCard({ variant, index }: VariantCardProps) {
                   type="number"
                   value={variant.oldPrice || ""}
                   onChange={(e) => {
-                    form.setVariants((prev) => {
-                      const updated = [...prev];
-                      updated[index].oldPrice = e.target.value ? Number(e.target.value) : undefined;
-                      return updated;
-                    });
+                    const val = e.target.value;
+                    updateThisVariant((cur) => ({ ...cur, oldPrice: val ? Number(val) : undefined }));
                   }}
                   placeholder="None"
                   className="w-full bg-[var(--card-bg)] border border-[var(--border)] rounded px-2 py-1 text-[10px] text-[var(--text)]"
@@ -214,11 +224,7 @@ export default function VariantCard({ variant, index }: VariantCardProps) {
                   value={variant.stock}
                   onChange={(e) => {
                     const val = e.target.value;
-                    form.setVariants((prev) => {
-                      const updated = [...prev];
-                      updated[index].stock = val === "" ? "" : Number(val);
-                      return updated;
-                    });
+                    updateThisVariant((cur) => ({ ...cur, stock: val === "" ? "" : Number(val) }));
                   }}
                   placeholder="35"
                   className="w-full bg-[var(--card-bg)] border border-[var(--border)] rounded px-2 py-1 text-[10px] text-[var(--text)]"
@@ -251,11 +257,7 @@ export default function VariantCard({ variant, index }: VariantCardProps) {
                           className="relative aspect-[3/4] w-full rounded-lg overflow-hidden bg-black cursor-pointer"
                           title={imgUrl === variant.image ? "Cover Photo" : "Click to set as Main Cover"}
                           onClick={() => {
-                            form.setVariants((prev) => {
-                              const updated = [...prev];
-                              updated[index].image = imgUrl;
-                              return updated;
-                            });
+                            updateThisVariant((cur) => ({ ...cur, image: imgUrl }));
                           }}
                         >
                           <img loading="lazy" decoding="async" src={imgUrl} alt={`Angle ${imgIdx + 1}`} className="w-full h-full object-cover" />
@@ -270,19 +272,18 @@ export default function VariantCard({ variant, index }: VariantCardProps) {
                             type="button"
                             onClick={(e) => {
                               e.stopPropagation();
-                              form.setVariants((prev) => {
-                                const updated = [...prev];
-                                const filtered = variantImageList.filter((_, i) => i !== imgIdx);
-                                const newMap = { ...(variant.zoomMap || {}) };
+                              updateThisVariant((cur) => {
+                                const curList = cur.images && cur.images.length > 0 ? cur.images : (cur.image ? [cur.image] : []);
+                                const filtered = curList.filter((u) => u !== imgUrl);
+                                const newMap = { ...(cur.zoomMap || {}) };
                                 delete newMap[imgUrl];
 
-                                updated[index] = {
-                                  ...updated[index],
+                                return {
+                                  ...cur,
                                   images: filtered,
                                   zoomMap: newMap,
-                                  image: updated[index].image === imgUrl ? (filtered[0] || "") : updated[index].image,
+                                  image: cur.image === imgUrl ? (filtered[0] || "") : cur.image,
                                 };
-                                return updated;
                               });
                             }}
                             className="absolute top-1 right-1 bg-black/80 text-red-400 hover:text-white rounded-full p-0.5 text-[8px] cursor-pointer"

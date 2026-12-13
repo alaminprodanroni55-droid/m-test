@@ -53,6 +53,25 @@ export default function ProductFormModal({
     }
   }, [isOpen]);
 
+  const confirmDiscard = () => {
+    const isDirty = JSON.stringify(useProductFormStore.getState()) !== formSnapshotRef.current;
+    if (isDirty && !window.confirm("You have unsaved changes to this masterpiece. Discard them?")) {
+      return false;
+    }
+    return true;
+  };
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      if (!confirmDiscard()) return;
+      onClose();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [isOpen, onClose]);
+
   if (!isOpen) return null;
 
   // Validation and saving live in useAdminProductWorkspace (onSaveSuccess) —
@@ -63,10 +82,7 @@ export default function ProductFormModal({
   };
 
   const requestClose = () => {
-    const isDirty = JSON.stringify(useProductFormStore.getState()) !== formSnapshotRef.current;
-    if (isDirty && !window.confirm("You have unsaved changes to this masterpiece. Discard them?")) {
-      return;
-    }
+    if (!confirmDiscard()) return;
     onClose();
   };
 

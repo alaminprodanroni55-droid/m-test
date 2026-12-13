@@ -69,7 +69,7 @@ export default function SkuMatrixSection() {
                     </thead>
                     <tbody className="divide-y divide-[var(--border)]/30 font-light">
                       {form.skuMatrix.map((item, idx: number) => (
-                        <tr key={idx} className="hover:bg-[var(--bg)]/10">
+                        <tr key={item.id ?? `sku-${idx}`} className="hover:bg-[var(--bg)]/10">
                           <td className="py-2 px-3 font-mono text-[9px] text-[var(--text)]">
                             Color:{item.color},{" "}
                             {Object.entries(item.specs || {})

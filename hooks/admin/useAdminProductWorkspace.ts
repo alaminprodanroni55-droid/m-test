@@ -204,7 +204,16 @@ export function useAdminProductWorkspace({ productForm, outletsList }: { product
       })),
       sizes: legacySizes ?? null,
       attributes: finalAttributes,
-      skus: state.skuMatrix.length > 0 ? state.skuMatrix : null,
+      skus: state.skuMatrix.length > 0
+        ? state.skuMatrix.map((s) => ({
+            skuCode: s.skuCode,
+            color: s.color,
+            specs: s.specs,
+            price: s.price,
+            oldPrice: s.oldPrice,
+            stock: s.stock,
+          }))
+        : null,
       sizeChartTemplateId: state.selectedSizeChartId || undefined,
       richDetails: state.richDetails
         .filter((b) => b.content || (b.bullets && b.bullets.length > 0))

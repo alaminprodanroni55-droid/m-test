@@ -49,6 +49,7 @@ export interface ProductAttribute {
 }
 
 export interface ProductSKU {
+  id?: string;
   skuCode: string;
   color: string;
   specs: Record<string, string>; 
