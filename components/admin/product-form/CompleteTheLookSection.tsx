@@ -8,6 +8,7 @@ import { useProductFormStore } from "@/stores/useProductFormStore";
 import { useFeedback } from "@/context/FeedbackContext";
 import type { Product } from "@/types/ecommerce";
 import { uploadFile } from "./uploadFile";
+import TranslationButton from "./TranslationButton";
 
 interface CompleteTheLookSectionProps {
   products: Product[];
@@ -66,7 +67,10 @@ export default function CompleteTheLookSection({ products }: CompleteTheLookSect
                 <div className="space-y-3 animate-fadein">
                   <div className="grid grid-cols-2 gap-2">
                     <div>
-                      <label className="block text-[7px] uppercase font-bold text-[var(--muted)] mb-0.5">Look Title</label>
+                      <div className="flex items-center justify-between gap-2">
+                        <label className="block text-[7px] uppercase font-bold text-[var(--muted)] mb-0.5">Look Title</label>
+                        <TranslationButton field="mamTitle" />
+                      </div>
                       <input
                         type="text"
                         required
@@ -122,7 +126,10 @@ export default function CompleteTheLookSection({ products }: CompleteTheLookSect
                   </div>
 
                   <div>
-                    <label className="block text-[7px] uppercase font-bold text-[var(--muted)] mb-0.5">Designer Note / Quote (Optional)</label>
+                    <div className="flex items-center justify-between gap-2">
+                      <label className="block text-[7px] uppercase font-bold text-[var(--muted)] mb-0.5">Designer Note / Quote (Optional)</label>
+                      <TranslationButton field="mamQuote" />
+                    </div>
                     <input
                       type="text"
                       value={form.mamQuote}

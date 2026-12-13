@@ -17,6 +17,7 @@ import { KineticTitle } from "@/components/KineticTitle";
 import { useTranslation } from "@/context/LanguageContext";
 import { useLeaflet, type LeafletMap, type LeafletMarker, type LeafletPolyline } from "@/hooks/useLeaflet";
 import { formatCoordinates, parseSourcingConfig } from "@/lib/sourcing";
+import { localizeSourcingStages } from "@/lib/i18n-content";
 
 interface AtelierSourcingMapProps {
   product: Product;
@@ -40,7 +41,7 @@ export interface LiveSourcingStage {
 
 export function AtelierSourcingMap({ product }: AtelierSourcingMapProps) {
   const { storeSettings } = useProducts();
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
   const brandName = storeSettings?.storeName || "Maison";
 
   const [activeStep, setActiveStep] = useState(0);
@@ -79,7 +80,7 @@ export function AtelierSourcingMap({ product }: AtelierSourcingMapProps) {
         lat: typeof item.lat === "number" ? item.lat : (item.mapY ? (50 - item.mapY * 0.4) : 43.76),
         lng: typeof item.lng === "number" ? item.lng : (item.mapX ? (item.mapX * 1.8 - 90) : 11.25),
       }));
-      return { isEnabled: true, stages: formatted };
+      return { isEnabled: true, stages: localizeSourcingStages(product, language, formatted) };
     }
 
     // Default stages based on product category.
@@ -182,8 +183,8 @@ export function AtelierSourcingMap({ product }: AtelierSourcingMapProps) {
       },
     ];
 
-    return { isEnabled: true, stages: defaultStages };
-  }, [product, brandName]);
+    return { isEnabled: true, stages: localizeSourcingStages(product, language, defaultStages) };
+  }, [product, brandName, language]);
 
   // Keep the Leaflet canvas in sync with its container. Without this, tiles
   // render grey or misaligned whenever the container resizes after init

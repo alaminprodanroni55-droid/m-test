@@ -31,6 +31,7 @@ import ThreeSixtySection from "./product-form/ThreeSixtySection";
 import WebArSection from "./product-form/WebArSection";
 import DigitalPassportSection from "./product-form/DigitalPassportSection";
 import SourcingSection from "./product-form/SourcingSection";
+import ProductTranslationsSection from "./product-form/ProductTranslationsSection";
 
 export default function ProductFormModal({
   isOpen,
@@ -152,13 +153,33 @@ export default function ProductFormModal({
             <SourcingSection />
           </FormSection>
 
+          {/* Inline Content Translations panel (opened from any field's TR button) */}
+          {form.translationsPanelOpen && <ProductTranslationsSection />}
+
           {/* Submit Button */}
-          <button
-            type="submit"
-            className="w-full py-3.5 bg-[var(--gold)] text-black font-bold uppercase tracking-widest text-[10px] rounded-2xl hover:bg-white hover:text-black transition-colors cursor-pointer mt-4 shadow-xl active:scale-95"
-          >
-            {form.editingProduct ? "Update Masterpiece Details" : "Publish Masterpiece to Catalog"}
-          </button>
+          <div className="flex gap-2 mt-4">
+            <button
+              type="button"
+              onClick={() =>
+                form.translationsPanelOpen
+                  ? form.closeTranslationsPanel()
+                  : form.openTranslationsPanel()
+              }
+              className={`px-4 py-3.5 rounded-2xl border font-bold uppercase tracking-widest text-[10px] transition-colors cursor-pointer shadow-xl active:scale-95 ${
+                form.translationsPanelOpen
+                  ? "bg-[var(--bg)] text-[var(--text)] border-[var(--gold)]/60"
+                  : "bg-transparent text-[var(--gold)] border-[var(--gold)]/50 hover:bg-[var(--gold)]/10"
+              }`}
+            >
+              🌐 {form.translationsPanelOpen ? "Hide Content Translations" : "Content Translations"}
+            </button>
+            <button
+              type="submit"
+              className="flex-1 py-3.5 bg-[var(--gold)] text-black font-bold uppercase tracking-widest text-[10px] rounded-2xl hover:bg-white hover:text-black transition-colors cursor-pointer shadow-xl active:scale-95"
+            >
+              {form.editingProduct ? "Update Masterpiece Details" : "Publish Masterpiece to Catalog"}
+            </button>
+          </div>
         </form>
       </div>
     </>

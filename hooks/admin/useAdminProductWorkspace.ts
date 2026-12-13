@@ -301,18 +301,66 @@ export function useAdminProductWorkspace({ productForm, outletsList }: { product
         return;
       }
       showToast("Masterpiece updated successfully.", "success");
+      await saveProductTranslations(state.editingProduct.id);
       setIsAddModalOpen(false);
       productForm.resetForm();
     } else {
-      await addProduct(productPayload).then((result) => {
-        if (result.success) {
-          showToast("Masterpiece added to catalog successfully.", "success");
-          setIsAddModalOpen(false);
-          productForm.resetForm();
-        } else {
-          showToast(result.error || "Failed to save product in database.", "error");
+      const result = await addProduct(productPayload);
+      if (result.success) {
+        showToast("Masterpiece added to catalog successfully.", "success");
+        if (result.product?.id) {
+          await saveProductTranslations(result.product.id);
         }
-      });
+        setIsAddModalOpen(false);
+        productForm.resetForm();
+      } else {
+        showToast(result.error || "Failed to save product in database.", "error");
+      }
+    }
+  };
+
+  // Persists the inline translation drafts for every language the admin
+  // actually edited, through the same merge endpoint the Content Translations
+  // tab uses. A failed language write never rolls the product save back —
+  // the admin is told which part failed instead.
+  const saveProductTranslations = async (productId: number) => {
+    const state = useProductFormStore.getState();
+    const draft = state.productTranslations;
+    const langs = Object.keys(draft).filter((lang) => state.translationsEdited[lang]);
+    if (langs.length === 0) return;
+
+    let failures = 0;
+    for (const lang of langs) {
+      const d = draft[lang];
+      const values: Record<string, unknown> = { ...d.simple };
+      if (d.richDetails.length > 0) {
+        values.richDetails = JSON.stringify(
+          d.richDetails.map((b) => ({
+            type: b.type,
+            content: b.content,
+            ...(b.bullets ? { bullets: b.bullets } : {}),
+          }))
+        );
+      }
+      if (d.tabs.length > 0) values.tabs = JSON.stringify(d.tabs);
+      if (d.badges.length > 0) values.customTrustBadges = JSON.stringify(d.badges);
+      if (d.sourcing.length > 0) values.sourcing = JSON.stringify(d.sourcing);
+      values.passport = JSON.stringify(d.passport);
+
+      try {
+        const res = await fetch("/api/admin/translations", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ model: "product", id: String(productId), language: lang, values }),
+        });
+        if (!res.ok) failures += 1;
+      } catch {
+        failures += 1;
+      }
+    }
+
+    if (failures > 0) {
+      showToast(`Product saved, but ${failures} translation language(s) failed to save. Re-open translations and save again.`, "error");
     }
   };
 

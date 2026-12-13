@@ -7,6 +7,7 @@ import { useProductFormStore } from "@/stores/useProductFormStore";
 import { useFeedback } from "@/context/FeedbackContext";
 import type { TrustBadgeItem } from "@/types/ecommerce";
 import { uploadFile } from "./uploadFile";
+import TranslationButton from "./TranslationButton";
 
 // Section 9c: product-specific custom trust badges with logo/SVG upload.
 export default function TrustBadgesSection() {
@@ -49,7 +50,9 @@ export default function TrustBadgesSection() {
                     Upload custom logos/SVGs or select icons (leave empty to show the global 3 badges).
                   </p>
                 </div>
-                <button
+                <div className="flex gap-1.5 items-center shrink-0">
+                  <TranslationButton field="badges" />
+                  <button
                   type="button"
                   onClick={() =>
                     form.setCustomTrustBadgesInput((prev) => [
@@ -60,7 +63,8 @@ export default function TrustBadgesSection() {
                   className="text-[8px] uppercase tracking-wider text-[var(--gold)] border border-[var(--gold)]/40 px-2.5 py-1 rounded-lg hover:bg-[var(--gold)]/10 font-bold cursor-pointer shrink-0"
                 >
                   + Add Custom Badge
-                </button>
+                  </button>
+                </div>
               </div>
 
               {form.customTrustBadgesInput.length > 0 && (

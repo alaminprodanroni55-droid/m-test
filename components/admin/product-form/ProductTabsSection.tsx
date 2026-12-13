@@ -4,6 +4,7 @@
 import React from "react";
 import { useProductFormStore } from "@/stores/useProductFormStore";
 import { newRowId } from "@/lib/form-ids";
+import TranslationButton from "./TranslationButton";
 
 // Section 4b: additional dynamic tab title/content pairs.
 export default function ProductTabsSection() {
@@ -15,13 +16,16 @@ export default function ProductTabsSection() {
                 <label className="block text-[8px] uppercase tracking-wider text-[var(--gold)] font-bold">
                   Additional Dynamic Tabs ({form.productTabs.length})
                 </label>
-                <button
+                <div className="flex gap-1 items-center">
+                  <TranslationButton field="tabs" />
+                  <button
                   type="button"
                   onClick={() => form.setProductTabs((prev) => [...prev, { id: newRowId("tab"), title: "", content: "" }])}
                   className="text-[8px] uppercase tracking-widest text-[var(--gold)] border border-[var(--gold)]/30 px-2 py-0.5 rounded hover:bg-[var(--gold)]/10 cursor-pointer"
                 >
                   + Add Tab
-                </button>
+                  </button>
+                </div>
               </div>
 
               <div className="flex flex-col gap-2 max-h-36 overflow-y-auto no-scrollbar">

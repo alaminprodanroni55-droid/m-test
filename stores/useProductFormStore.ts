@@ -15,6 +15,181 @@ import type {BnplConfig, PassportConfig, MixAndMatchConfig,
   TrustBadgeItem,
 } from "@/types/ecommerce";
 
+// Per-language product translation draft. Simple fields hold the override
+// string directly ("" = no override); structured fields mirror the base
+// product's arrays so the admin edits translations in place and the
+// serialized JSON stays index-aligned with the base data on save.
+export interface TranslatedBlockDraft {
+  type: RichDetailBlock["type"];
+  content: string;
+  bullets?: string[];
+}
+
+export interface TranslatedStageDraft {
+  phase: string;
+  location: string;
+  artisan: string;
+  carbonOffset: string;
+  details: string;
+}
+
+export interface ProductTranslationDraft {
+  simple: Record<string, string>;
+  richDetails: TranslatedBlockDraft[];
+  tabs: Array<{ title: string; content: string }>;
+  badges: Array<{ label: string; description: string }>;
+  passport: { manufacturingDate: string; factoryLocation: string; masterArtisan: string; certificationCode: string };
+  sourcing: TranslatedStageDraft[];
+}
+
+export type ProductTranslationDraftMap = Record<string, ProductTranslationDraft>;
+
+const EMPTY_PASSPORT_DRAFT = { manufacturingDate: "", factoryLocation: "", masterArtisan: "", certificationCode: "" };
+
+const emptyTranslationDraft = (): ProductTranslationDraft => ({
+  simple: {},
+  richDetails: [],
+  tabs: [],
+  badges: [],
+  passport: { ...EMPTY_PASSPORT_DRAFT },
+  sourcing: [],
+});
+
+// Seeds one language's draft from the base product arrays (so the editor
+// always mirrors the base count/order), then overlays stored overrides so
+// previously saved translations load back into the inline panel.
+export function buildTranslationDraft(product: Product, lang: string): ProductTranslationDraft {
+  if (lang === "en") return emptyTranslationDraft();
+
+  const baseBlocks: TranslatedBlockDraft[] = (product.richDetails || []).map((b) => ({
+    type: b.type,
+    content: b.content || "",
+    ...(b.bullets ? { bullets: [...b.bullets] } : {}),
+  }));
+  const baseTabs = (product.tabs || []).map((t) => ({ title: t.title || "", content: t.content || "" }));
+  const badgesSrc: TrustBadgeItem[] = (() => {
+    const raw = product.customTrustBadges;
+    if (Array.isArray(raw)) return raw;
+    if (typeof raw === "string") {
+      try { const parsed = JSON.parse(raw); return Array.isArray(parsed) ? parsed : []; } catch { return []; }
+    }
+    return [];
+  })();
+  const baseBadges = badgesSrc.map((b) => ({
+    label: b.label || "",
+    description: b.description || "",
+  }));
+  const passportSrc = typeof product.passportConfig === "string"
+    ? (() => { try { return JSON.parse(product.passportConfig); } catch { return null; } })()
+    : product.passportConfig;
+  const basePassport = {
+    manufacturingDate: (passportSrc?.manufacturingDate as string) || "",
+    factoryLocation: (passportSrc?.factoryLocation as string) || "",
+    masterArtisan: (passportSrc?.masterArtisan as string) || "",
+    certificationCode: (passportSrc?.certificationCode as string) || "",
+  };
+  const baseStages: TranslatedStageDraft[] = parseSourcingConfig(product.sourcingConfig).stages.map((s) => ({
+    phase: s.phase || "",
+    location: s.location || "",
+    artisan: s.artisan || "",
+    carbonOffset: s.carbonOffset || "",
+    details: s.details || "",
+  }));
+
+  const stored = (() => {
+    const raw = product.translations;
+    if (!raw) return {};
+    if (typeof raw === "string") { try { return JSON.parse(raw); } catch { return {}; } }
+    return raw;
+  })();
+  const entries = (stored || {})[lang];
+  const entry = entries && typeof entries === "object" ? (entries as Record<string, unknown>) : {};
+  const draft = emptyTranslationDraft();
+
+  "title,details,care,category,badgeText,mamTitle,mamQuote".split(",").forEach((field) => {
+    const value = entry[field];
+    if (typeof value === "string") draft.simple[field] = value;
+  });
+
+  const parseArr = (key: string): unknown[] => {
+    const rawValue = entry[key];
+    if (typeof rawValue !== "string" || !rawValue.trim().startsWith("[")) return [];
+    try { const parsed = JSON.parse(rawValue); return Array.isArray(parsed) ? parsed : []; } catch { return []; }
+  };
+
+  const storedBlocks = parseArr("richDetails");
+  draft.richDetails = baseBlocks.map((b, i) => {
+    const s = storedBlocks[i] as { content?: unknown; bullets?: unknown } | undefined;
+    return {
+      type: b.type,
+      content: typeof s?.content === "string" ? s.content : b.content,
+      ...(b.bullets
+        ? { bullets: Array.isArray(s?.bullets)
+            ? (s.bullets as unknown[]).map((x, j) => (typeof x === "string" ? x : (b.bullets as string[])[j] ?? ""))
+            : [...b.bullets] }
+        : {}),
+    };
+  });
+
+  const storedTabs = parseArr("tabs");
+  draft.tabs = baseTabs.map((t, i) => {
+    const s = storedTabs[i] as { title?: unknown; content?: unknown } | undefined;
+    return {
+      title: typeof s?.title === "string" ? s.title : t.title,
+      content: typeof s?.content === "string" ? s.content : t.content,
+    };
+  });
+
+  const storedBadges = parseArr("customTrustBadges");
+  draft.badges = baseBadges.map((b, i) => {
+    const s = storedBadges[i] as { label?: unknown; description?: unknown } | undefined;
+    return {
+      label: typeof s?.label === "string" ? s.label : b.label,
+      description: typeof s?.description === "string" ? s.description : b.description,
+    };
+  });
+
+  const storedPassportRaw = entry["passport"];
+  const storedPassport = typeof storedPassportRaw === "string" && storedPassportRaw.trim().startsWith("{")
+    ? (() => { try { return JSON.parse(storedPassportRaw); } catch { return null; } })()
+    : null;
+  draft.passport = {
+    manufacturingDate: typeof storedPassport?.manufacturingDate === "string" ? storedPassport.manufacturingDate : basePassport.manufacturingDate,
+    factoryLocation: typeof storedPassport?.factoryLocation === "string" ? storedPassport.factoryLocation : basePassport.factoryLocation,
+    masterArtisan: typeof storedPassport?.masterArtisan === "string" ? storedPassport.masterArtisan : basePassport.masterArtisan,
+    certificationCode: typeof storedPassport?.certificationCode === "string" ? storedPassport.certificationCode : basePassport.certificationCode,
+  };
+
+  const storedStages = parseArr("sourcing");
+  draft.sourcing = baseStages.map((s, i) => {
+    const o = storedStages[i] as Record<string, unknown> | undefined;
+    const pick = (key: keyof TranslatedStageDraft) =>
+      o && typeof o[key] === "string" ? (o[key] as string) : s[key];
+    return { phase: pick("phase"), location: pick("location"), artisan: pick("artisan"), carbonOffset: pick("carbonOffset"), details: pick("details") };
+  });
+
+  return draft;
+}
+
+// Builds drafts for every language the product may carry: the built-in bn/ar
+// tabs plus any language already stored on the row.
+export function buildTranslationDrafts(product: Product): ProductTranslationDraftMap {
+  const stored = (() => {
+    const raw = product.translations;
+    if (!raw) return {};
+    if (typeof raw === "string") { try { return JSON.parse(raw); } catch { return {}; } }
+    return raw;
+  })();
+  const langs = new Set<string>(["bn", "ar", ...Object.keys(stored || {})]);
+  const drafts: ProductTranslationDraftMap = {};
+  langs.forEach((lang) => {
+    if (lang === "en") return;
+    drafts[lang] = buildTranslationDraft(product, lang);
+  });
+  return drafts;
+}
+
+
 export interface ProductFormState {
   // -- 1. Basic Identity --
   editingProduct: Product | null;
@@ -27,6 +202,13 @@ export interface ProductFormState {
   selectedSizeChartId: string;
   soldLast24h?: number;
   badgeText: string;
+
+  // -- Product translations (inline panel in the form modal) --
+  productTranslations: ProductTranslationDraftMap;
+  translationsEdited: Record<string, boolean>;
+  translationsPanelOpen: boolean;
+  translationsFocusField: string;
+  translationsActiveLang: string;
 
   // -- 2. Variants & SKU Matrix --
   variants: FormVariant[];
@@ -136,6 +318,18 @@ export interface ProductFormState {
   addBulletItem: (blockIdx: number) => void;
   updateBulletItem: (blockIdx: number, bulletIdx: number, val: string) => void;
 
+  // -- Product translation actions --
+  ensureTranslationDraft: (lang: string, seed: ProductTranslationDraft) => void;
+  setTranslationsActiveLang: (lang: string) => void;
+  openTranslationsPanel: (focusField?: string) => void;
+  closeTranslationsPanel: () => void;
+  setTranslationSimple: (lang: string, field: string, value: string) => void;
+  updateTranslatedBlock: (lang: string, idx: number, patch: Partial<TranslatedBlockDraft>) => void;
+  updateTranslatedTab: (lang: string, idx: number, patch: { title?: string; content?: string }) => void;
+  updateTranslatedBadge: (lang: string, idx: number, patch: { label?: string; description?: string }) => void;
+  updateTranslatedPassport: (lang: string, patch: Partial<ProductTranslationDraft["passport"]>) => void;
+  updateTranslatedStage: (lang: string, idx: number, patch: Partial<TranslatedStageDraft>) => void;
+
   // Life-Cycle Actions
   resetForm: () => void;
   loadProductForEdit: (product: Product) => void;
@@ -156,6 +350,12 @@ const INITIAL_FORM_STATE = {
   selectedSizeChartId: "",
   soldLast24h: undefined as number | undefined,
   badgeText: "",
+
+  productTranslations: {} as ProductTranslationDraftMap,
+  translationsEdited: {} as Record<string, boolean>,
+  translationsPanelOpen: false,
+  translationsFocusField: "",
+  translationsActiveLang: "bn",
 
   variants: INITIAL_VARIANTS,
   formAttributes: [{ id: "attr-initial", name: "", valuesString: "" }],
@@ -368,7 +568,104 @@ export const useProductFormStore = create<ProductFormState>((set, get) => ({
     set({ skuMatrix: generated, skuMatrixFingerprint: fingerprint });
   },
 
-  resetForm: () => set({ ...INITIAL_FORM_STATE }),
+  // -- Product translations --
+  ensureTranslationDraft: (lang, seed) =>
+    set((state) => {
+      if (state.productTranslations[lang]) return {};
+      return { productTranslations: { ...state.productTranslations, [lang]: seed } };
+    }),
+
+  setTranslationsActiveLang: (lang) => set({ translationsActiveLang: lang }),
+
+  openTranslationsPanel: (focusField) =>
+    set((state) => ({
+      translationsPanelOpen: true,
+      translationsFocusField: focusField || "",
+      translationsActiveLang: state.translationsActiveLang || "bn",
+    })),
+
+  closeTranslationsPanel: () => set({ translationsPanelOpen: false, translationsFocusField: "" }),
+
+  // Every edit marks its language dirty so the save path only writes
+  // languages the admin actually touched — untouched languages are never
+  // rewritten and can never be accidentally cleared.
+  setTranslationSimple: (lang, field, value) =>
+    set((state) => ({
+      productTranslations: {
+        ...state.productTranslations,
+        [lang]: {
+          ...(state.productTranslations[lang] ?? emptyTranslationDraft()),
+          simple: { ...(state.productTranslations[lang]?.simple ?? {}), [field]: value },
+        },
+      },
+      translationsEdited: { ...state.translationsEdited, [lang]: true },
+    })),
+
+  updateTranslatedBlock: (lang, idx, patch) =>
+    set((state) => {
+      const draft = state.productTranslations[lang] ?? emptyTranslationDraft();
+      return {
+        productTranslations: {
+          ...state.productTranslations,
+          [lang]: { ...draft, richDetails: draft.richDetails.map((b, i) => (i === idx ? { ...b, ...patch } : b)) },
+        },
+        translationsEdited: { ...state.translationsEdited, [lang]: true },
+      };
+    }),
+
+  updateTranslatedTab: (lang, idx, patch) =>
+    set((state) => {
+      const draft = state.productTranslations[lang] ?? emptyTranslationDraft();
+      return {
+        productTranslations: {
+          ...state.productTranslations,
+          [lang]: { ...draft, tabs: draft.tabs.map((t, i) => (i === idx ? { ...t, ...patch } : t)) },
+        },
+        translationsEdited: { ...state.translationsEdited, [lang]: true },
+      };
+    }),
+
+  updateTranslatedBadge: (lang, idx, patch) =>
+    set((state) => {
+      const draft = state.productTranslations[lang] ?? emptyTranslationDraft();
+      return {
+        productTranslations: {
+          ...state.productTranslations,
+          [lang]: { ...draft, badges: draft.badges.map((b, i) => (i === idx ? { ...b, ...patch } : b)) },
+        },
+        translationsEdited: { ...state.translationsEdited, [lang]: true },
+      };
+    }),
+
+  updateTranslatedPassport: (lang, patch) =>
+    set((state) => {
+      const draft = state.productTranslations[lang] ?? emptyTranslationDraft();
+      return {
+        productTranslations: {
+          ...state.productTranslations,
+          [lang]: { ...draft, passport: { ...draft.passport, ...patch } },
+        },
+        translationsEdited: { ...state.translationsEdited, [lang]: true },
+      };
+    }),
+
+  updateTranslatedStage: (lang, idx, patch) =>
+    set((state) => {
+      const draft = state.productTranslations[lang] ?? emptyTranslationDraft();
+      return {
+        productTranslations: {
+          ...state.productTranslations,
+          [lang]: { ...draft, sourcing: draft.sourcing.map((s, i) => (i === idx ? { ...s, ...patch } : s)) },
+        },
+        translationsEdited: { ...state.translationsEdited, [lang]: true },
+      };
+    }),
+
+  resetForm: () => set({
+    ...INITIAL_FORM_STATE,
+    productTranslations: {},
+    translationsEdited: {},
+  }),
 
   // -- Loading method that hydrates all fields from a product for editing --
   loadProductForEdit: (p: Product) => {
@@ -565,6 +862,14 @@ export const useProductFormStore = create<ProductFormState>((set, get) => ({
       // Load GPS Sourcing Map
       sourcingEnabled,
       sourcingStagesInput: sourcingStagesList,
+
+      // Load per-language translation drafts seeded from the base product
+      // with stored overrides layered on top.
+      productTranslations: buildTranslationDrafts(p),
+      translationsEdited: {},
+      translationsPanelOpen: false,
+      translationsFocusField: "",
+      translationsActiveLang: "bn",
     });
   },
 }));

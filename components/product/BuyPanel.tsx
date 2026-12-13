@@ -91,7 +91,7 @@ export function BuyPanel({ product, currency, storeName, storeSettings, skuCopie
             href={`/shop?category=${encodeURIComponent(product.category)}`}
             className="text-[10px] tracking-[0.25em] text-[var(--gold)] hover:text-[var(--text)] hover:underline uppercase block font-bold transition-colors flex items-center gap-1.5"
           >
-            📂 {product.category}
+            📂 {localizeText(product, language, "category", product.category)}
           </Link>
 
           {product.sku && (
