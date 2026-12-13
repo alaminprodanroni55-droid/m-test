@@ -7,7 +7,6 @@ import { useProductFormStore } from "@/stores/useProductFormStore";
 import { useFeedback } from "@/context/FeedbackContext";
 import type { RichDetailBlock } from "@/types/ecommerce";
 import { uploadFile } from "./uploadFile";
-import TranslationButton from "./TranslationButton";
 
 // Section 4a: rich detail blocks (paragraph/title/bullet/image/video) editor.
 export default function RichDetailsSection() {
@@ -63,8 +62,7 @@ export default function RichDetailsSection() {
                 <label className="block text-[8px] uppercase tracking-wider text-[var(--gold)] font-bold">
                   Layout Details / Specs ({form.richDetails.length})
                 </label>
-                <div className="flex gap-1 flex-wrap items-center">
-                  <TranslationButton field="richDetails" />
+                <div className="flex gap-1 flex-wrap">
                   {(["title", "paragraph", "bullet", "warning", "image", "video"] as const).map((type) => (
                     <button
                       key={type}
