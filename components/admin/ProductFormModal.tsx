@@ -7,7 +7,7 @@
 
 "use client";
 
-import React, { useEffect, useRef } from "react";
+import React, { useCallback, useEffect, useRef } from "react";
 import { X } from "lucide-react";
 import { useProductFormStore } from "@/stores/useProductFormStore";
 import type { ProductFormModalProps } from "@/types/admin";
@@ -34,6 +34,23 @@ import SourcingSection from "./product-form/SourcingSection";
 import ProductTranslationsSection from "./product-form/ProductTranslationsSection";
 import { Globe } from "lucide-react";
 
+// Form signature for the dirty-guard with UI-only translations state
+// (panel visibility, focus target, active language tab) excluded, so merely
+// browsing the translations panel never counts as an edit; actual field edits
+// flip translationsEdited and stay in the check.
+const formSignature = () => {
+  const {
+    translationsPanelOpen,
+    translationsFocusField,
+    translationsActiveLang,
+    ...rest
+  } = useProductFormStore.getState();
+  void translationsPanelOpen;
+  void translationsFocusField;
+  void translationsActiveLang;
+  return JSON.stringify(rest);
+};
+
 export default function ProductFormModal({
   isOpen,
   onClose,
@@ -47,21 +64,24 @@ export default function ProductFormModal({
   const form = useProductFormStore();
 
   // Snapshot the form when the modal opens so closing can detect unsaved
-  // edits — a stray backdrop click must not silently destroy work.
+  // edits — a stray backdrop click must not silently destroy work. UI-only
+  // translations state (panel visibility, focus target, active language tab)
+  // is excluded so merely browsing the translations panel never counts as an
+  // edit; actual field edits flip translationsEdited and stay in the check.
   const formSnapshotRef = useRef("");
   useEffect(() => {
     if (isOpen) {
-      formSnapshotRef.current = JSON.stringify(useProductFormStore.getState());
+      formSnapshotRef.current = formSignature();
     }
   }, [isOpen]);
 
-  const confirmDiscard = () => {
-    const isDirty = JSON.stringify(useProductFormStore.getState()) !== formSnapshotRef.current;
+  const confirmDiscard = useCallback(() => {
+    const isDirty = formSignature() !== formSnapshotRef.current;
     if (isDirty && !window.confirm("You have unsaved changes to this masterpiece. Discard them?")) {
       return false;
     }
     return true;
-  };
+  }, []);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -72,7 +92,7 @@ export default function ProductFormModal({
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [isOpen, onClose]);
+  }, [isOpen, onClose, confirmDiscard]);
 
   if (!isOpen) return null;
 
