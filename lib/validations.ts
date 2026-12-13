@@ -79,20 +79,20 @@ const ProductSkuSchema = z.looseObject({
 });
 
 export const ProductSchema = z.object({
-  title: z.string().min(2, "Product title must be at least 2 characters"),
+  title: z.string().min(2, "Product title must be at least 2 characters").max(fieldLengthLimit("title")),
   category: z.string().min(2, "Category is required"),
   price: z.coerce.number().positive("Price must be a positive number"),
   oldPrice: z.coerce.number().nonnegative().optional().nullable(),
   sku: z.string().optional().nullable(),
   image: z.string().min(1, "Image URL is required"),
   soldLast24h: z.coerce.number().nonnegative().optional().nullable(),
-  details: z.string().optional().nullable(),
+  details: z.string().max(fieldLengthLimit("details")).optional().nullable(),
   care: z.string().optional().nullable(),
   isFlashSale: z.boolean().optional().default(false),
   isTrending: z.boolean().optional().default(false),
   isDealOfTheDay: z.boolean().optional().default(false),
   privateServicesEnabled: z.boolean().optional().default(false),
-  badgeText: z.string().optional().nullable(),
+  badgeText: z.string().max(fieldLengthLimit("badgeText")).optional().nullable(),
   giftWrapAllowed: z.boolean().optional().default(false),
   monogramAllowed: z.boolean().optional().default(false),
   monogramX: z.number().optional().nullable(),

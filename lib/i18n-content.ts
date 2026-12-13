@@ -20,6 +20,8 @@ export const FIELD_LENGTH_LIMITS: Record<string, number> = {
   default: 5000,
   content: 100000,
   details: 20000,
+  title: 300,
+  badgeText: 120,
   richDetails: 100000,
   tabs: 100000,
   mamTitle: 200,
