@@ -5,6 +5,7 @@
 
 import { create } from "zustand";
 import { parseSourcingConfig, withStageIds } from "@/lib/sourcing";
+import { newRowId } from "@/lib/form-ids";
 import type { FormVariant } from "@/types/admin";
 import type {BnplConfig, PassportConfig, MixAndMatchConfig, 
   Product,
@@ -29,12 +30,15 @@ export interface ProductFormState {
 
   // -- 2. Variants & SKU Matrix --
   variants: FormVariant[];
-  formAttributes: { name: string; valuesString: string }[];
+  formAttributes: { id?: string; name: string; valuesString: string }[];
   skuMatrix: ProductSKU[];
+  // Fingerprint of the variant/attribute inputs the matrix was generated
+  // from — lets the UI flag the matrix as stale after upstream edits.
+  skuMatrixFingerprint: string;
 
   // -- 3. Layout & Tabs --
   richDetails: RichDetailBlock[];
-  productTabs: { title: string; content: string }[];
+  productTabs: { id?: string; title: string; content: string }[];
 
   // -- 4. Bundles & Complete The Look --
   bundleEnabled: boolean;
@@ -138,7 +142,7 @@ export interface ProductFormState {
 }
 
 const INITIAL_VARIANTS: FormVariant[] = [
-  { color: "", image: "", images: [], price: "" as const, oldPrice: undefined, stock: "" as const },
+  { id: "var-initial", color: "", image: "", images: [], price: "" as const, oldPrice: undefined, stock: "" as const },
 ];
 
 const INITIAL_FORM_STATE = {
@@ -154,11 +158,12 @@ const INITIAL_FORM_STATE = {
   badgeText: "",
 
   variants: INITIAL_VARIANTS,
-  formAttributes: [{ name: "", valuesString: "" }],
+  formAttributes: [{ id: "attr-initial", name: "", valuesString: "" }],
   skuMatrix: [] as ProductSKU[],
+  skuMatrixFingerprint: "",
 
-  richDetails: [{ type: "paragraph" as const, content: "" }] as RichDetailBlock[],
-  productTabs: [] as { title: string; content: string }[],
+  richDetails: [{ id: "blk-initial", type: "paragraph" as const, content: "" }] as RichDetailBlock[],
+  productTabs: [] as { id?: string; title: string; content: string }[],
 
   bundleEnabled: false,
   duoDiscount: 10,
@@ -275,7 +280,7 @@ export const useProductFormStore = create<ProductFormState>((set, get) => ({
     set((state) => ({
       richDetails: [
         ...state.richDetails,
-        { type, content: "", bullets: type === "bullet" ? [""] : undefined },
+        { id: newRowId("blk"), type, content: "", bullets: type === "bullet" ? [""] : undefined },
       ],
     })),
 
@@ -352,7 +357,14 @@ export const useProductFormStore = create<ProductFormState>((set, get) => ({
       }
     });
 
-    set({ skuMatrix: generated });
+    const fingerprint = JSON.stringify({
+      attrs: attrs.map((a) => [a.name, a.values]),
+      variants: variants.map((v) => [v.color, v.price ?? "", v.oldPrice ?? "", v.stock ?? ""]),
+      newSku,
+      newPrice,
+    });
+
+    set({ skuMatrix: generated, skuMatrixFingerprint: fingerprint });
   },
 
   resetForm: () => set({ ...INITIAL_FORM_STATE }),
@@ -428,14 +440,18 @@ export const useProductFormStore = create<ProductFormState>((set, get) => ({
 
       formAttributes:
         p.attributes && p.attributes.length > 0
-          ? p.attributes.map((attr) => ({ name: attr.name, valuesString: attr.values.join(", ") }))
-          : [{ name: "", valuesString: "" }],
+          ? p.attributes.map((attr) => ({ id: newRowId("attr"), name: attr.name, valuesString: attr.values.join(", ") }))
+          : [{ id: "attr-initial", name: "", valuesString: "" }],
 
       skuMatrix: p.skus || [],
+      // Matrix rows came from the DB, not from this session's inputs — the
+      // fingerprint is unknown, so the stale indicator stays quiet.
+      skuMatrixFingerprint: "",
 
       variants:
         p.variants && p.variants.length > 0
           ? p.variants.map((v) => ({
+              id: newRowId("var"),
               color: v.color,
               image: v.image,
               images: v.images && v.images.length > 0 ? v.images : v.image ? [v.image] : [],
@@ -457,8 +473,14 @@ export const useProductFormStore = create<ProductFormState>((set, get) => ({
             }))
           : INITIAL_VARIANTS,
 
-      richDetails: p.richDetails && p.richDetails.length > 0 ? p.richDetails : [{ type: "paragraph", content: "" }],
-      productTabs: p.tabs ? p.tabs.filter((t) => t.content !== "rich_blocks_placeholder") : [],
+      richDetails:
+        p.richDetails && p.richDetails.length > 0
+          ? p.richDetails.map((b) => ({ ...b, id: b.id || newRowId("blk") }))
+          : [{ id: "blk-initial", type: "paragraph", content: "" }],
+      productTabs:
+        p.tabs && p.tabs.length > 0
+          ? p.tabs.filter((t) => t.content !== "rich_blocks_placeholder").map((t) => ({ ...t, id: newRowId("tab") }))
+          : [],
 
       bundleEnabled: (p.bundleConfig?.duoDiscount ?? 0) > 0 || (p.bundleConfig?.trioDiscount ?? 0) > 0,
       duoDiscount: p.bundleConfig?.duoDiscount ?? 10,

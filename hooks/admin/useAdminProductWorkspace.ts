@@ -175,7 +175,7 @@ export function useAdminProductWorkspace({ productForm, outletsList }: { product
 
     const combinedTabs = [
       { title: "Masterpiece Specs", content: "rich_blocks_placeholder" },
-      ...state.productTabs.filter((t) => t.title && t.content),
+      ...state.productTabs.filter((t) => t.title && t.content).map((t) => ({ title: t.title, content: t.content })),
     ];
 
     const productPayload = {
@@ -206,7 +206,9 @@ export function useAdminProductWorkspace({ productForm, outletsList }: { product
       attributes: finalAttributes,
       skus: state.skuMatrix.length > 0 ? state.skuMatrix : null,
       sizeChartTemplateId: state.selectedSizeChartId || undefined,
-      richDetails: state.richDetails.filter((b) => b.content || (b.bullets && b.bullets.length > 0)),
+      richDetails: state.richDetails
+        .filter((b) => b.content || (b.bullets && b.bullets.length > 0))
+        .map((b) => ({ type: b.type, content: b.content, bullets: b.bullets })),
       tabs: combinedTabs,
       bundleConfig: state.bundleEnabled ? { duoDiscount: state.duoDiscount, trioDiscount: state.trioDiscount } : { duoDiscount: 0, trioDiscount: 0 },
       privateServicesEnabled: state.privateServicesEnabled,

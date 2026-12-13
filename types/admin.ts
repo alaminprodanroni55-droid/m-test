@@ -44,6 +44,7 @@ export interface ConfirmOptions {
 }
 
 export interface FormVariant {
+  id?: string;
   color: string;
   image: string;
   images?: string[];

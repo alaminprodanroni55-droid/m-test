@@ -3,6 +3,7 @@
 
 import React from "react";
 import { useProductFormStore } from "@/stores/useProductFormStore";
+import { newRowId } from "@/lib/form-ids";
 
 // Section 2b: spec attribute rows feeding the combo matrix generator.
 export default function FormAttributesSection() {
@@ -16,7 +17,7 @@ export default function FormAttributesSection() {
                 </label>
                 <button
                   type="button"
-                  onClick={() => form.setFormAttributes((prev) => [...prev, { name: "", valuesString: "" }])}
+                  onClick={() => form.setFormAttributes((prev) => [...prev, { id: newRowId("attr"), name: "", valuesString: "" }])}
                   className="text-[8px] uppercase tracking-widest text-[var(--gold)] border border-[var(--gold)]/30 px-2 py-0.5 rounded hover:bg-[var(--gold)]/10 cursor-pointer"
                 >
                   + Add Attribute
@@ -25,7 +26,7 @@ export default function FormAttributesSection() {
 
               <div className="flex flex-col gap-2 max-h-36 overflow-y-auto no-scrollbar">
                 {form.formAttributes.map((attr, idx: number) => (
-                  <div key={idx} className="flex gap-2 items-center bg-[var(--bg)]/40 p-2 rounded-xl border border-[var(--border)]/30">
+                  <div key={attr.id ?? `attr-${idx}`} className="flex gap-2 items-center bg-[var(--bg)]/40 p-2 rounded-xl border border-[var(--border)]/30">
                     <input
                       type="text"
                       value={attr.name}
