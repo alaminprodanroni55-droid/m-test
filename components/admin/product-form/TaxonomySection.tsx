@@ -5,7 +5,6 @@ import React from "react";
 import { useProductFormStore } from "@/stores/useProductFormStore";
 import { fieldLengthLimit } from "@/lib/i18n-content";
 import type { SizeChartTemplate } from "@/types/ecommerce";
-import TranslationButton from "./TranslationButton";
 
 interface TaxonomySectionProps {
   existingCategories: string[];
@@ -20,12 +19,9 @@ export default function TaxonomySection({ existingCategories, sizeCharts }: Taxo
           <div className="space-y-3">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               <div>
-                <div className="flex items-center justify-between gap-2">
-                  <label className="block text-[8px] uppercase tracking-wider text-[var(--muted)] font-bold mb-1">
-                    Category (Select or Type)
-                  </label>
-                  <TranslationButton field="category" />
-                </div>
+                <label className="block text-[8px] uppercase tracking-wider text-[var(--muted)] font-bold mb-1">
+                  Category (Select or Type)
+                </label>
                 <input
                   type="text"
                   required
@@ -50,12 +46,9 @@ export default function TaxonomySection({ existingCategories, sizeCharts }: Taxo
               
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <div className="flex items-center justify-between gap-2">
-                  <label className="block text-[8px] uppercase tracking-wider text-[var(--gold)] font-bold mb-1">
-                    Promotional Card Badge (Select or Type)
-                  </label>
-                  <TranslationButton field="badgeText" />
-                </div>
+                <label className="block text-[8px] uppercase tracking-wider text-[var(--gold)] font-bold mb-1">
+                  Promotional Card Badge (Select or Type)
+                </label>
                 <input
                   type="text"
                   maxLength={fieldLengthLimit("badgeText")}
