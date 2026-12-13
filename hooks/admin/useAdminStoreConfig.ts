@@ -13,6 +13,7 @@ import type {
   AdminFooterColumn
 } from "@/types/admin";
 import { normalizeFooterNavColumns, isSafeFooterHref } from "@/lib/footer-nav";
+import type { FooterTranslationDraft } from "@/components/admin/FooterTranslationsPanel";
 
 // Shape of the JSON blob persisted in `storeSettings.statsConfig`. Reused by
 // the settings form and the wallet/flash-sale/deal-of-the-day tabs.
@@ -64,6 +65,32 @@ export function useAdminStoreConfig({ active }: { active: boolean }) {
 
   const [footerBrandDesc, setFooterBrandDesc] = useState("");
   const [footerCopyrightText, setFooterCopyrightText] = useState("");
+
+  // Footer translations: per-language partial overrides for the brand bio,
+  // copyright tagline and nav column titles/labels. Drafts only carry fields
+  // the admin actually touched; saved through the footerConfig model, whose
+  // server-side write merges per field so other settings sections' overrides
+  // are never wiped.
+  const [footerTranslationsOpen, setFooterTranslationsOpen] = useState(false);
+  const [footerTranslationsActiveLang, setFooterTranslationsActiveLang] = useState("bn");
+  const [footerTranslationDrafts, setFooterTranslationDrafts] = useState<Record<string, FooterTranslationDraft>>({});
+  const [footerTranslationsEdited, setFooterTranslationsEdited] = useState<Record<string, boolean>>({});
+
+  const updateFooterTranslationField = (lang: string, field: "footerBrandDesc" | "footerCopyrightText", value: string) => {
+    setFooterTranslationDrafts((prev) => ({
+      ...prev,
+      [lang]: { ...prev[lang], [field]: value },
+    }));
+    setFooterTranslationsEdited((prev) => ({ ...prev, [lang]: true }));
+  };
+
+  const updateFooterTranslationNav = (lang: string, value: string) => {
+    setFooterTranslationDrafts((prev) => ({
+      ...prev,
+      [lang]: { ...prev[lang], footerNavConfig: value },
+    }));
+    setFooterTranslationsEdited((prev) => ({ ...prev, [lang]: true }));
+  };
   const [footerNavColumns, setFooterNavColumns] = useState<AdminFooterColumn[]>([
     {
       title: "Explore",
@@ -105,6 +132,35 @@ export function useAdminStoreConfig({ active }: { active: boolean }) {
       }
     }
   }, [storeSettings]);
+
+  // Seed the translation drafts with stored overrides so the inline panel
+  // opens pre-filled. Each language is seeded once — already-seeded drafts
+  // and languages the admin is actively editing are never clobbered, even
+  // when the shared settings row refreshes with stale translations.
+  useEffect(() => {
+    const rawTranslations = (storeSettings as { translations?: unknown } | null)?.translations;
+    if (!rawTranslations) return;
+    try {
+      const stored = typeof rawTranslations === "string" ? JSON.parse(rawTranslations) : rawTranslations;
+      if (!stored || typeof stored !== "object") return;
+      setFooterTranslationDrafts((prev) => {
+        const next = { ...prev };
+        Object.entries(stored as Record<string, unknown>).forEach(([lang, entry]) => {
+          if (footerTranslationsEdited[lang] || next[lang]) return;
+          if (!entry || typeof entry !== "object") return;
+          const e = entry as Record<string, unknown>;
+          const seeded: FooterTranslationDraft = {};
+          if (typeof e.footerBrandDesc === "string") seeded.footerBrandDesc = e.footerBrandDesc;
+          if (typeof e.footerCopyrightText === "string") seeded.footerCopyrightText = e.footerCopyrightText;
+          if (typeof e.footerNavConfig === "string") seeded.footerNavConfig = e.footerNavConfig;
+          next[lang] = seeded;
+        });
+        return next;
+      });
+    } catch {
+      // Malformed stored translations — the panel just starts empty.
+    }
+  }, [storeSettings, footerTranslationsEdited]);
 
   const handleSaveFooterConfig = async (e?: React.FormEvent) => {
     if (e?.preventDefault) e.preventDefault();
@@ -154,7 +210,35 @@ export function useAdminStoreConfig({ active }: { active: boolean }) {
             }
           } catch {}
         }
-        showToast("Footer configuration updated live in database!", "success");
+        // Persist every language the admin actually edited through the
+        // footerConfig model. The endpoint merges per field, so untouched
+        // sections keep their overrides. A failed language write never rolls
+        // the config save back.
+        const editedLangs = Object.keys(footerTranslationDrafts).filter((lang) => footerTranslationsEdited[lang]);
+        if (editedLangs.length === 0) {
+          showToast("Footer configuration updated live in database!", "success");
+        } else {
+          let translationFailures = 0;
+          for (const lang of editedLangs) {
+            const values = footerTranslationDrafts[lang];
+            try {
+              const tRes = await fetch("/api/admin/translations", {
+                method: "PUT",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ model: "footerConfig", id: "store-config-default", language: lang, values }),
+              });
+              if (!tRes.ok) translationFailures += 1;
+            } catch {
+              translationFailures += 1;
+            }
+          }
+          if (translationFailures === 0) {
+            setFooterTranslationsEdited({});
+            showToast(`Footer configuration updated with ${editedLangs.length} translation language(s).`, "success");
+          } else {
+            showToast(`Footer config saved, but ${translationFailures} translation language(s) failed. Re-open translations and save again.`, "error");
+          }
+        }
       } else {
         showToast("Failed to save footer configuration.", "error");
       }
@@ -502,6 +586,14 @@ export function useAdminStoreConfig({ active }: { active: boolean }) {
     setFooterCopyrightText,
     footerNavColumns,
     setFooterNavColumns,
+    footerTranslationsOpen,
+    setFooterTranslationsOpen,
+    footerTranslationsActiveLang,
+    setFooterTranslationsActiveLang,
+    footerTranslationDrafts,
+    footerTranslationsEdited,
+    updateFooterTranslationField,
+    updateFooterTranslationNav,
     storeName,
     setStoreName,
     storeLogoUrl,

@@ -12,7 +12,6 @@ const MODEL_ENTITIES: Array<{ model: TranslatableModel; key: string; label: stri
   { model: "blogPost", key: "blogPost", label: "Journal Posts", fields: TRANSLATABLE_FIELDS.blogPost },
   { model: "lookbook", key: "lookbook", label: "Maison Lookbook", fields: TRANSLATABLE_FIELDS.lookbook },
   { model: "faq", key: "faq", label: "FAQ", fields: TRANSLATABLE_FIELDS.faq },
-  { model: "footerConfig", key: "footerConfig", label: "Footer", fields: TRANSLATABLE_FIELDS.footerConfig },
   { model: "headerNav", key: "headerNav", label: "Header Navigation", fields: TRANSLATABLE_FIELDS.headerNav },
   { model: "trustBadges", key: "trustBadges", label: "Trust Badges", fields: TRANSLATABLE_FIELDS.trustBadges },
   { model: "videoBanner", key: "videoBanner", label: "Video Banner", fields: TRANSLATABLE_FIELDS.videoBanner },
