@@ -12,6 +12,7 @@ import type {
 import type {
   AdminFooterColumn
 } from "@/types/admin";
+import { normalizeFooterNavColumns, isSafeFooterHref } from "@/lib/footer-nav";
 
 // Shape of the JSON blob persisted in `storeSettings.statsConfig`. Reused by
 // the settings form and the wallet/flash-sale/deal-of-the-day tabs.
@@ -95,8 +96,8 @@ export function useAdminStoreConfig({ active }: { active: boolean }) {
           const parsed = typeof storeSettings.footerNavConfig === "string"
             ? JSON.parse(storeSettings.footerNavConfig)
             : storeSettings.footerNavConfig;
-          if (Array.isArray(parsed) && parsed.length > 0) {
-            setFooterNavColumns(parsed);
+          if (Array.isArray(parsed)) {
+            setFooterNavColumns(normalizeFooterNavColumns(parsed));
           }
         } catch (e) {
           console.warn("[AdminDashboard] Failed to parse footerNavConfig:", e);
@@ -107,6 +108,26 @@ export function useAdminStoreConfig({ active }: { active: boolean }) {
 
   const handleSaveFooterConfig = async (e?: React.FormEvent) => {
     if (e?.preventDefault) e.preventDefault();
+
+    const normalized = normalizeFooterNavColumns(footerNavColumns);
+    const malformed = footerNavColumns.some((col) =>
+      !col.title.trim() ||
+      (col.links || []).some((link) => !link.label.trim() || !link.href.trim())
+    );
+    if (malformed) {
+      showToast("Every column title, link label, and link route must be filled in.", "error");
+      setIsSavingSettings(false);
+      return;
+    }
+    const unsafeHref = footerNavColumns.some((col) =>
+      (col.links || []).some((link) => !isSafeFooterHref(link.href))
+    );
+    if (unsafeHref) {
+      showToast("Link routes must start with /, #, http(s)://, mailto: or tel:.", "error");
+      setIsSavingSettings(false);
+      return;
+    }
+
     setIsSavingSettings(true);
     try {
       const res = await fetch("/api/admin/settings", {
@@ -115,7 +136,7 @@ export function useAdminStoreConfig({ active }: { active: boolean }) {
         body: JSON.stringify({
           footerBrandDesc,
           footerCopyrightText,
-          footerNavConfig: JSON.stringify(footerNavColumns),
+          footerNavConfig: JSON.stringify(normalized),
         }),
       });
 
@@ -128,8 +149,8 @@ export function useAdminStoreConfig({ active }: { active: boolean }) {
             const parsed = typeof updated.footerNavConfig === "string"
               ? JSON.parse(updated.footerNavConfig)
               : updated.footerNavConfig;
-            if (Array.isArray(parsed) && parsed.length > 0) {
-              setFooterNavColumns(parsed);
+            if (Array.isArray(parsed)) {
+              setFooterNavColumns(normalizeFooterNavColumns(parsed));
             }
           } catch {}
         }
@@ -269,8 +290,8 @@ export function useAdminStoreConfig({ active }: { active: boolean }) {
             const parsed = typeof data.footerNavConfig === "string"
               ? JSON.parse(data.footerNavConfig)
               : data.footerNavConfig;
-            if (Array.isArray(parsed) && parsed.length > 0) {
-              setFooterNavColumns(parsed);
+            if (Array.isArray(parsed)) {
+              setFooterNavColumns(normalizeFooterNavColumns(parsed));
             }
           } catch (e) {
             console.warn("[AdminDashboard] Error parsing footerNavConfig from API:", e);
