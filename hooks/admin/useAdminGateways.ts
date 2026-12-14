@@ -12,7 +12,7 @@ import type {
 
 export function useAdminGateways() {
 
-  const { showToast } = useFeedback();
+  const { showToast, showConfirm } = useFeedback();
 
   // ----- Custom payment gateways -----
   const [customGateways, setCustomGateways] = useState<AdminCustomGateway[]>([]);
@@ -69,8 +69,18 @@ export function useAdminGateways() {
 
   const handleCreateGateway = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newGwName || !newGwAccount) {
+    const name = newGwName.trim();
+    const account = newGwAccount.trim();
+    if (!name || !account) {
       showToast("Please complete gateway name and account details.", "error");
+      return;
+    }
+
+    const duplicate = customGateways.some(
+      (gw) => gw.id !== editingGateway?.id && gw.name.trim().toLowerCase() === name.toLowerCase()
+    );
+    if (duplicate) {
+      showToast("A payment method with this name already exists.", "error");
       return;
     }
 
@@ -79,6 +89,13 @@ export function useAdminGateways() {
       ? JSON.stringify(gwBlocks)
       : newGwInstructions;
 
+    // Surfaces the server's error message on non-OK responses so a rejected
+    // save can never look like a success.
+    const reportSaveError = async (res: Response, fallback: string) => {
+      const body = await res.json().catch(() => null);
+      showToast(typeof body?.error === "string" ? body.error : fallback, "error");
+    };
+
     try {
       if (editingGateway) {
         const res = await fetch("/api/custom-payment-methods", {
@@ -86,10 +103,9 @@ export function useAdminGateways() {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             id: editingGateway.id,
-            name: newGwName,
-            accountInfo: newGwAccount,
+            name,
+            accountInfo: account,
             instructions: finalInstructions,
-            enabled: true,
           }),
         });
 
@@ -98,14 +114,16 @@ export function useAdminGateways() {
           setCustomGateways(prev => prev.map(item => item.id === editingGateway.id ? updatedGw : item));
           showToast("Payment method updated in database.", "success");
           resetGatewayForm();
+        } else {
+          await reportSaveError(res, "Failed to update payment method.");
         }
       } else {
         const res = await fetch("/api/custom-payment-methods", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            name: newGwName,
-            accountInfo: newGwAccount,
+            name,
+            accountInfo: account,
             instructions: finalInstructions,
             enabled: true,
           }),
@@ -116,10 +134,12 @@ export function useAdminGateways() {
           setCustomGateways(prev => [...prev, newGw]);
           showToast("Custom payment method added to database.", "success");
           resetGatewayForm();
+        } else {
+          await reportSaveError(res, "Failed to add payment method.");
         }
       }
     } catch {
-      showToast("Failed to save payment method.", "error");
+      showToast("Connection error while saving payment method.", "error");
     }
   };
 
@@ -133,18 +153,35 @@ export function useAdminGateways() {
       if (res.ok) {
         setCustomGateways(prev => prev.map(item => item.id === gw.id ? { ...item, enabled: !gw.enabled } : item));
         showToast("Gateway status updated.", "success");
+      } else {
+        const body = await res.json().catch(() => null);
+        showToast(typeof body?.error === "string" ? body.error : "Failed to update gateway status.", "error");
       }
-    } catch {}
+    } catch {
+      showToast("Connection error while updating gateway status.", "error");
+    }
   };
 
-  const deleteGateway = async (id: string) => {
-    try {
-      const res = await fetch(`/api/custom-payment-methods?id=${id}`, { method: "DELETE" });
-      if (res.ok) {
-        setCustomGateways(prev => prev.filter(item => item.id !== id));
-        showToast("Payment method removed.", "info");
-      }
-    } catch {}
+  // Deletion is permanent, so it always asks for confirmation first.
+  const deleteGateway = (gw: AdminCustomGateway) => {
+    showConfirm({
+      title: "Delete payment method?",
+      message: `"${gw.name}" will be permanently removed from checkout. This cannot be undone.`,
+      onConfirm: async () => {
+        try {
+          const res = await fetch(`/api/custom-payment-methods?id=${gw.id}`, { method: "DELETE" });
+          if (res.ok) {
+            setCustomGateways(prev => prev.filter(item => item.id !== gw.id));
+            showToast("Payment method removed.", "info");
+          } else {
+            const body = await res.json().catch(() => null);
+            showToast(typeof body?.error === "string" ? body.error : "Failed to delete payment method.", "error");
+          }
+        } catch {
+          showToast("Connection error while deleting payment method.", "error");
+        }
+      },
+    });
   };
 
   // Uploads an image and writes its URL into the given block's content field.

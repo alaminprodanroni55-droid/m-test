@@ -84,7 +84,7 @@ export async function PATCH(request: Request) {
       data: {
         ...(data.name && { name: data.name }),
         ...(data.accountInfo && { accountInfo: data.accountInfo }),
-        ...(data.instructions && { instructions: data.instructions }),
+        ...(data.instructions !== undefined && { instructions: data.instructions }),
         ...(data.enabled !== undefined && { enabled: !!data.enabled }),
       }
     });

@@ -28,7 +28,7 @@ interface Gateway {
 
 interface GatewaysTabProps {
   customGateways: Gateway[];
-  deleteGateway: (id: string) => void;
+  deleteGateway: (gw: Gateway) => void;
   editingGateway: Gateway | null;
   gwBlocks: GatewayBlock[];
   handleCreateGateway: (e: React.FormEvent) => void;
@@ -218,9 +218,11 @@ export default function GatewaysTab({
                     <button
                       type="button"
                       onClick={() => {
-                        const updated = [...gwBlocks];
-                        updated[bIdx].bullets?.push("");
-                        setGwBlocks(updated);
+                        setGwBlocks(prev =>
+                          prev.map((b, i) =>
+                            i === bIdx ? { ...b, bullets: [...(b.bullets || []), ""] } : b
+                          )
+                        );
                       }}
                       className="text-[8px] uppercase tracking-wider text-[var(--gold)] border border-[var(--gold)]/20 px-2 py-0.5 rounded cursor-pointer"
                     >
@@ -269,7 +271,7 @@ export default function GatewaysTab({
               </button>
               <button
                 type="button"
-                onClick={() => deleteGateway(gw.id)}
+                onClick={() => deleteGateway(gw)}
                 className="text-[9px] text-red-500 hover:underline font-bold cursor-pointer uppercase tracking-wider"
               >
                 Delete
