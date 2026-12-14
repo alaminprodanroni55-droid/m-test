@@ -15,6 +15,21 @@ export function isValidPhone(value: string): boolean {
   return PHONE_PATTERN.test(value.trim());
 }
 
+// GA4 measurement IDs look like G-XXXXXXXXXX (upper-case alphanumeric suffix).
+export function isValidGa4Id(value: string): boolean {
+  return /^G-[A-Z0-9]{4,12}$/.test(value.trim());
+}
+
+// GTM container IDs look like GTM-XXXXXXX (upper-case alphanumeric suffix).
+export function isValidGtmContainerId(value: string): boolean {
+  return /^GTM-[A-Z0-9]{4,12}$/.test(value.trim());
+}
+
+// Meta pixel IDs are purely numeric (typically 15-16 digits).
+export function isValidFbPixelId(value: string): boolean {
+  return /^\d{10,20}$/.test(value.trim());
+}
+
 export function isValidHttpUrl(value: string): boolean {
   try {
     const url = new URL(value.trim());

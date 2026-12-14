@@ -11,6 +11,19 @@ export interface AnalyticsItem {
   quantity?: number;
 }
 
+// Master switch mirrored from the admin `enableEcommerceEvents` setting.
+// AnalyticsScripts seeds it from the store settings payload; while unset it
+// defaults to true so existing deployments keep dispatching as before.
+let ecommerceEventsEnabled = true;
+
+export function setEcommerceEventsEnabled(enabled: boolean) {
+  ecommerceEventsEnabled = enabled;
+}
+
+export function isEcommerceEventsEnabled(): boolean {
+  return ecommerceEventsEnabled;
+}
+
 /**
  * Tracks a product detail page view.
  * Dispatches view_item events to GA4, Facebook Pixel, and GTM.
@@ -22,7 +35,7 @@ export function trackViewItem(product: {
   price: number;
   currency?: string;
 }) {
-  if (typeof window === "undefined") return;
+  if (typeof window === "undefined" || !ecommerceEventsEnabled) return;
 
   const currency = product.currency || "USD";
 
@@ -82,7 +95,7 @@ export function trackAddToCart(item: {
   quantity: number;
   currency?: string;
 }) {
-  if (typeof window === "undefined") return;
+  if (typeof window === "undefined" || !ecommerceEventsEnabled) return;
 
   const currency = item.currency || "USD";
   const value = item.price * item.quantity;
@@ -142,7 +155,7 @@ export function trackBeginCheckout(
   totalValue: number,
   currency: string = "USD"
 ) {
-  if (typeof window === "undefined") return;
+  if (typeof window === "undefined" || !ecommerceEventsEnabled) return;
 
   if (window.gtag) {
     window.gtag("event", "begin_checkout", {
@@ -185,7 +198,7 @@ export function trackPurchase(order: {
   currency?: string;
   items: AnalyticsItem[];
 }) {
-  if (typeof window === "undefined") return;
+  if (typeof window === "undefined" || !ecommerceEventsEnabled) return;
 
   const currency = order.currency || "USD";
 
