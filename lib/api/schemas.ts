@@ -131,6 +131,7 @@ export const ReviewCreatedResponseSchema = z.object({
   images: z.array(z.string()).nullable().optional(),
   videos: z.array(z.string()).nullable().optional(),
   response: z.string().nullable().optional(),
+  status: z.string().optional(),
 });
 export type ReviewCreatedResponse = z.infer<typeof ReviewCreatedResponseSchema>;
 

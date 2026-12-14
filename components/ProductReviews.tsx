@@ -396,6 +396,17 @@ export function ProductReviews({
           return next;
         });
         showToast(t("pdpComm.reviews.toastFeedbackThanks", "Feedback registered. Thank you."), "success");
+      } else if (response.status === 409) {
+        // Server-side vote dedup (httpOnly cookie) rejected a repeat vote.
+        setVotedReviews((prev) => {
+          const next = new Set(prev);
+          next.add(reviewId);
+          if (typeof window !== "undefined") {
+            localStorage.setItem("atelier_voted_reviews", JSON.stringify(Array.from(next)));
+          }
+          return next;
+        });
+        showToast(t("pdpComm.reviews.toastAlreadyVoted", "You have already voted on this review."), "info");
       }
     } catch (_err) {
       showToast(t("pdpComm.reviews.toastError", "Something went wrong."), "error");
@@ -428,8 +439,13 @@ export function ProductReviews({
       };
       setReviews((prev) => [newlyCreated, ...prev]);
 
-      if (newlyCreated.verified) {
+      if (newlyCreated.verified && created.status !== "Pending") {
         showToast(t("pdpComm.reviews.toastVerified", "Review submitted with Verified Patron Badge!"), "success");
+      } else if (created.status === "Pending") {
+        showToast(
+          t("pdpComm.reviews.toastPendingApproval", "Review submitted! It will appear once our team approves it."),
+          "success"
+        );
       } else {
         showToast(t("pdpComm.reviews.toastSubmitted", "Review submitted successfully!"), "success");
       }

@@ -254,6 +254,7 @@ export interface AdminReview {
   title: string;
   content: string;
   verified: boolean;
+  status?: string;
   helpfulCount: number;
   images?: string[];
   videos?: string[];

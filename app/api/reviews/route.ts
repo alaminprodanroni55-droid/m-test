@@ -1,13 +1,16 @@
 // app/api/reviews/route.ts
 // This API endpoint manages customer reviews for products.
-// It provides GET to fetch reviews for a specific product or all reviews (admin only),
-// POST to submit reviews with verified patron authorization checks,
-// PATCH to update review details (admin) or increment helpful votes (public),
-// and DELETE to remove reviews (admin only).
-// Product average ratings and reviews count are automatically synchronized and
-// Next.js on-demand cache tags are invalidated upon mutation.
+// It provides GET to fetch approved reviews for a specific product (public,
+// paginated) or all reviews (admin only, capped), POST to submit reviews with
+// verified patron authorization checks and rate limiting, PATCH to update
+// review details (admin) or increment helpful votes (public, rate-limited and
+// cookie-deduplicated), and DELETE to remove reviews (admin only).
+// Public submissions start in the "Pending" moderation state; only
+// "Approved" reviews are served to the storefront and counted in rating
+// averages. Product average ratings and reviews count are automatically
+// synchronized and Next.js on-demand cache tags are invalidated upon mutation.
 
-import { NextResponse } from "next/server";
+import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 
 import { getServerSession } from "next-auth";
@@ -16,14 +19,27 @@ import { Prisma } from "@prisma/client";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { handleApiError } from "@/lib/error-handler";
+import { rateLimit, rateLimitResponse } from "@/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
+
+// Moderation lifecycle for reviews. Only "Approved" reviews are public.
+const REVIEW_APPROVED = "Approved";
+const REVIEW_PENDING = "Pending";
+const REVIEW_HIDDEN = "Hidden";
+
+// Review photos/videos are uploaded through /api/upload; the URL arrays are
+// capped per review. Votes are deduplicated per browser with an httpOnly
+// cookie (server-enforced, unlike a localStorage-only guard).
+const VOTE_COOKIE_NAME = "atelier_review_votes";
+const VOTE_COOKIE_MAX_ENTRIES = 500;
+const VOTE_COOKIE_MAX_AGE = 60 * 60 * 24 * 365;
 
 const ReviewPostSchema = z.object({
   productId: z.coerce.number().int().positive(),
   author: z.string().min(1).max(200),
   avatar: z.union([z.string().max(2000), z.null()]).optional(),
-  rating: z.coerce.number().min(0).max(5),
+  rating: z.coerce.number().min(1).max(5),
   title: z.string().min(1).max(300),
   content: z.string().min(1).max(4000),
   email: z.union([z.string().max(200), z.null()]).optional(),
@@ -38,10 +54,11 @@ const ReviewPatchSchema = z
   .object({
     author: z.string().min(1).max(200).optional(),
     avatar: z.union([z.string().max(2000), z.null()]).optional(),
-    rating: z.coerce.number().min(0).max(5).optional(),
+    rating: z.coerce.number().min(1).max(5).optional(),
     title: z.string().min(1).max(300).optional(),
     content: z.string().min(1).max(4000).optional(),
     verified: z.boolean().optional(),
+    status: z.enum(["Pending", "Approved", "Hidden"]).optional(),
     helpfulCount: z.coerce.number().int().nonnegative().optional(),
     date: z.union([z.string(), z.date()]).optional(),
     response: z.union([z.string().max(6000), z.null()]).optional(),
@@ -50,39 +67,48 @@ const ReviewPatchSchema = z
   })
   .strip();
 
+// Parses a bounded pagination request: `limit` defaults per caller and is
+// hard-capped so an unbounded findMany can never ship the whole table.
+function parsePagination(searchParams: URLSearchParams, defaultLimit: number, maxLimit: number) {
+  const rawLimit = Number(searchParams.get("limit"));
+  const limit = Number.isFinite(rawLimit) && rawLimit > 0 ? Math.min(Math.floor(rawLimit), maxLimit) : defaultLimit;
+  const rawPage = Number(searchParams.get("page"));
+  const page = Number.isFinite(rawPage) && rawPage > 0 ? Math.floor(rawPage) : 1;
+  return { limit, skip: (page - 1) * limit };
+}
+
+// Serializes the JSON media fields that may be stored as strings in the DB.
+function serializeReview<T extends { images: unknown; videos: unknown }>(review: T) {
+  return {
+    ...review,
+    images: typeof review.images === "string" ? JSON.parse(review.images) : review.images,
+    videos: typeof review.videos === "string" ? JSON.parse(review.videos) : review.videos,
+  };
+}
+
 // Helper function to recalculate and synchronize a product's average rating and
-// total review count based on existing database entries, followed by cache invalidation.
+// total review count based on approved reviews only, followed by cache invalidation.
 async function syncProductRating(productId: number) {
   try {
-    const allReviews = await prisma.review.findMany({
-      where: { productId },
-      select: { rating: true },
+    const aggregate = await prisma.review.aggregate({
+      where: { productId, status: REVIEW_APPROVED },
+      _avg: { rating: true },
+      _count: { id: true },
     });
 
-    const totalReviews = allReviews.length;
+    const totalReviews = aggregate._count.id;
     if (totalReviews === 0) {
       await prisma.product.update({
         where: { id: productId },
         data: { rating: 5.0, reviewsCount: 0 },
       });
-
-      try {
-        revalidateTag("products");
-        revalidateTag(`product-${productId}`);
-      } catch {}
-      return;
+    } else {
+      const avgRating = Math.round((aggregate._avg.rating ?? 0) * 10) / 10;
+      await prisma.product.update({
+        where: { id: productId },
+        data: { rating: avgRating, reviewsCount: totalReviews },
+      });
     }
-
-    const sumRating = allReviews.reduce((acc, curr) => acc + curr.rating, 0);
-    const avgRating = Math.round((sumRating / totalReviews) * 10) / 10;
-
-    await prisma.product.update({
-      where: { id: productId },
-      data: {
-        rating: avgRating,
-        reviewsCount: totalReviews,
-      },
-    });
 
     // Invalidate product caches so that storefront displays fresh ratings instantly
     try {
@@ -96,8 +122,8 @@ async function syncProductRating(productId: number) {
   }
 }
 
-// GET handler: retrieves reviews for a specific product or all reviews across the store.
-// The `all=true` parameter is restricted to authenticated administrators.
+// GET handler: retrieves approved reviews for a product (public, paginated)
+// or every review across the store (admin only, capped).
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
   const productId = searchParams.get("productId");
@@ -105,40 +131,61 @@ export async function GET(request: Request) {
 
   try {
     let reviews;
+    let total: number | null = null;
+
     if (all === "true") {
       const session = await getServerSession(authOptions);
       if (!session || session.user.role !== "admin") {
         return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
       }
 
+      const { limit, skip } = parsePagination(searchParams, 100, 500);
+      total = await prisma.review.count();
       reviews = await prisma.review.findMany({
         orderBy: { date: "desc" },
+        take: limit,
+        skip,
       });
     } else if (productId) {
+      const numericProductId = Number(productId);
+      if (!Number.isInteger(numericProductId) || numericProductId <= 0) {
+        return NextResponse.json({ error: "A valid productId is required" }, { status: 400 });
+      }
+
+      const { limit, skip } = parsePagination(searchParams, 50, 100);
+      total = await prisma.review.count({
+        where: { productId: numericProductId, status: REVIEW_APPROVED },
+      });
       reviews = await prisma.review.findMany({
-        where: { productId: Number(productId) },
+        where: { productId: numericProductId, status: REVIEW_APPROVED },
         orderBy: { date: "desc" },
+        take: limit,
+        skip,
       });
     } else {
       return NextResponse.json({ error: "Product ID or all flag required" }, { status: 400 });
     }
 
-    // Parse JSON fields (images, videos) if stored as strings.
-    const parsedReviews = reviews.map((r) => ({
-      ...r,
-      images: typeof r.images === "string" ? JSON.parse(r.images) : r.images,
-      videos: typeof r.videos === "string" ? JSON.parse(r.videos) : r.videos,
-    }));
-
-    return NextResponse.json(parsedReviews);
+    const parsedReviews = reviews.map(serializeReview);
+    const response = NextResponse.json(parsedReviews);
+    if (total !== null) {
+      response.headers.set("X-Total-Count", String(total));
+    }
+    return response;
   } catch (error) {
     return handleApiError(error, "Fetch Reviews");
   }
 }
 
-// POST handler: submits a new review with secure server-side verified buyer validation.
-export async function POST(request: Request) {
+// POST handler: submits a new review with rate limiting and secure
+// server-side verified buyer validation. Public submissions enter the
+// "Pending" moderation state and client-supplied dates are ignored
+// (backdating is an admin capability); admin submissions publish as "Approved".
+export async function POST(request: NextRequest) {
   try {
+    const limited = rateLimitResponse(await rateLimit(request, "form"));
+    if (limited) return limited;
+
     const body = ReviewPostSchema.parse(await request.json());
     const pId = body.productId;
     const session = await getServerSession(authOptions);
@@ -154,23 +201,20 @@ export async function POST(request: Request) {
       const userEmail = session?.user?.email || body.email;
 
       if (userEmail) {
-        const targetProduct = await prisma.product.findUnique({
-          where: { id: pId },
-          select: { title: true },
-        });
-
-        if (targetProduct) {
-          const userOrders = await prisma.order.findMany({
-            where: {
+        // Exact purchase match through the OrderItem relation — substring
+        // matching over the serialized items JSON produced false positives
+        // for products whose titles are substrings of other products.
+        const purchasedCount = await prisma.orderItem.count({
+          where: {
+            productId: pId,
+            order: {
               email: { equals: userEmail.trim().toLowerCase(), mode: "insensitive" },
               status: { notIn: ["Cancelled", "Refunded"] },
             },
-          });
+          },
+        });
 
-          isVerifiedBuyer = userOrders.some((order) =>
-            order.items.toLowerCase().includes(targetProduct.title.toLowerCase())
-          );
-        }
+        isVerifiedBuyer = purchasedCount > 0;
       }
     }
 
@@ -183,8 +227,10 @@ export async function POST(request: Request) {
         title: body.title,
         content: body.content,
         verified: isVerifiedBuyer,
+        status: isAdmin ? REVIEW_APPROVED : REVIEW_PENDING,
         helpfulCount: Number(body.helpfulCount || 0),
-        date: body.date ? new Date(body.date) : new Date(),
+        // Backdating is an admin capability; public submissions are dated now.
+        date: isAdmin && body.date ? new Date(body.date) : new Date(),
         images: body.images ?? Prisma.JsonNull,
         videos: body.videos ?? Prisma.JsonNull,
         response: null,
@@ -194,18 +240,15 @@ export async function POST(request: Request) {
     // Recalculate product rating and purge cached views
     await syncProductRating(pId);
 
-    return NextResponse.json({
-      ...newReview,
-      images: typeof newReview.images === "string" ? JSON.parse(newReview.images) : newReview.images,
-      videos: typeof newReview.videos === "string" ? JSON.parse(newReview.videos) : newReview.videos,
-    });
+    return NextResponse.json(serializeReview(newReview));
   } catch (error) {
     return handleApiError(error, "Submit Review");
   }
 }
 
-// PATCH handler: updates review fields (admin only) or increments helpful counts (public).
-export async function PATCH(request: Request) {
+// PATCH handler: updates review fields (admin only) or increments helpful
+// counts (public, rate-limited and cookie-deduplicated).
+export async function PATCH(request: NextRequest) {
   try {
     const { searchParams } = new URL(request.url);
     const reviewId = searchParams.get("reviewId");
@@ -216,6 +259,7 @@ export async function PATCH(request: Request) {
     // If any privileged review field is present, enforce administrator authentication
     if (
       body.response !== undefined ||
+      body.status !== undefined ||
       body.title !== undefined ||
       body.rating !== undefined ||
       body.author !== undefined ||
@@ -237,6 +281,7 @@ export async function PATCH(request: Request) {
           ...(body.title !== undefined && { title: body.title }),
           ...(body.content !== undefined && { content: body.content }),
           ...(body.verified !== undefined && { verified: !!body.verified }),
+          ...(body.status !== undefined && { status: body.status }),
           ...(body.helpfulCount !== undefined && { helpfulCount: body.helpfulCount }),
           ...(body.date !== undefined && { date: new Date(body.date) }),
           ...(body.response !== undefined && { response: body.response || null }),
@@ -245,23 +290,54 @@ export async function PATCH(request: Request) {
         },
       });
 
-      // Recalculate rating and refresh cache
+      // Recalculate rating and refresh cache (approval state changes affect
+      // the storefront average and count).
       await syncProductRating(updated.productId);
 
-      return NextResponse.json({
-        ...updated,
-        images: typeof updated.images === "string" ? JSON.parse(updated.images) : updated.images,
-        videos: typeof updated.videos === "string" ? JSON.parse(updated.videos) : updated.videos,
-      });
+      return NextResponse.json(serializeReview(updated));
     }
 
-    // Otherwise, increment the helpful vote count (public action)
+    // Otherwise, increment the helpful vote count (public action). The vote is
+    // deduplicated server-side with an httpOnly cookie and rate-limited per
+    // IP, so a UI-only localStorage guard can no longer be bypassed freely.
+    const limited = rateLimitResponse(await rateLimit(request, "form"));
+    if (limited) return limited;
+
+    let votedIds: string[] = [];
+    const rawCookie = request.cookies.get(VOTE_COOKIE_NAME)?.value;
+    if (rawCookie) {
+      try {
+        const parsed = JSON.parse(rawCookie);
+        if (Array.isArray(parsed)) {
+          votedIds = parsed.filter((id): id is string => typeof id === "string");
+        }
+      } catch {
+        votedIds = [];
+      }
+    }
+
+    if (votedIds.includes(reviewId)) {
+      return NextResponse.json({ error: "You have already voted on this review." }, { status: 409 });
+    }
+
     const updated = await prisma.review.update({
       where: { id: reviewId },
       data: { helpfulCount: { increment: 1 } },
     });
 
-    return NextResponse.json(updated);
+    votedIds.push(reviewId);
+    if (votedIds.length > VOTE_COOKIE_MAX_ENTRIES) {
+      votedIds = votedIds.slice(votedIds.length - VOTE_COOKIE_MAX_ENTRIES);
+    }
+
+    const response = NextResponse.json(serializeReview(updated));
+    response.cookies.set(VOTE_COOKIE_NAME, JSON.stringify(votedIds), {
+      httpOnly: true,
+      sameSite: "lax",
+      path: "/",
+      maxAge: VOTE_COOKIE_MAX_AGE,
+    });
+    return response;
   } catch (error) {
     return handleApiError(error, "Update Review");
   }

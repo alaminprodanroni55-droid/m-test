@@ -66,6 +66,32 @@ export default function ReviewsTab({
   // Resolves the product associated with the currently selected review.
   const selectedProduct = products.find((p: Product) => p.id === Number(revProductId)) || products[0];
 
+  // Approves or hides a review through the moderation status field. Status
+  // changes re-sync the product's public rating server-side.
+  const setReviewStatus = async (rev: AdminReview, status: "Approved" | "Hidden") => {
+    try {
+      const res = await fetch(`/api/reviews?reviewId=${rev.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status }),
+      });
+      if (res.ok) {
+        const updated = await res.json();
+        setAdminReviews((prev: AdminReview[]) =>
+          prev.map((item: AdminReview) => (item.id === rev.id ? { ...item, status: updated.status } : item))
+        );
+        showToast(
+          status === "Approved" ? "Review approved and visible on the storefront." : "Review hidden from the storefront.",
+          "info"
+        );
+      } else {
+        showToast("Failed to update review status.", "error");
+      }
+    } catch {
+      showToast("Connection error while updating review status.", "error");
+    }
+  };
+
   // Filters products for the searchable dropdown when assigning a product to a review.
   const filteredTargetProducts = products.filter((p: Product) => {
     if (!prodSearchQuery.trim()) return true;
@@ -195,6 +221,15 @@ export default function ReviewsTab({
                           Product: {matchedProd ? matchedProd.title : `#ID ${rev.productId}`}
                         </span>
                         <h5 className="font-serif text-xs font-bold text-[var(--text)]">{rev.author}</h5>
+                        {rev.status && rev.status !== "Approved" && (
+                          <span className={`text-[7px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded ${
+                            rev.status === "Pending"
+                              ? "bg-amber-500/15 text-amber-600"
+                              : "bg-red-500/10 text-red-500"
+                          }`}>
+                            {rev.status}
+                          </span>
+                        )}
                       </div>
                       <div className="flex items-center gap-1 text-[var(--gold)]">
                         <Star size={12} fill="currentColor" />
@@ -228,6 +263,23 @@ export default function ReviewsTab({
                     </button>
 
                     <div className="flex gap-2">
+                      {rev.status !== "Approved" ? (
+                        <button
+                          type="button"
+                          onClick={() => void setReviewStatus(rev, "Approved")}
+                          className="text-green-600 hover:underline cursor-pointer"
+                        >
+                          Approve
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => void setReviewStatus(rev, "Hidden")}
+                          className="text-[var(--muted)] hover:underline cursor-pointer"
+                        >
+                          Hide
+                        </button>
+                      )}
                       <button
                         type="button"
                         onClick={() => {
