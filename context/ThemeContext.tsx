@@ -8,7 +8,7 @@
 
 import type {
   ReactNode} from "react";
-import { createContext, useContext, useState, useEffect, useCallback, useMemo } from "react";
+import { createContext, useContext, useState, useEffect, useCallback, useMemo, useRef } from "react";
 import type { ThemeSettings} from "@/types/theme";
 import { DEFAULT_THEME } from "@/types/theme";
 import { sanitizeThemeSettings } from "@/lib/theme-settings";
@@ -61,6 +61,8 @@ export function ThemeProvider({ children, initialTheme }: ThemeProviderProps) {
   const [isLoaded, setIsLoaded] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const { setTheme } = useTheme();
+  const appliedDarkModeRef = useRef<boolean | null>(null);
+  const isDirtyRef = useRef(false);
 
   // Applies the theme settings to the document root as CSS custom properties and classes.
   const applyTheme = useCallback(
@@ -79,9 +81,14 @@ export function ThemeProvider({ children, initialTheme }: ThemeProviderProps) {
         BUTTON_RADIUS_MAP[theme.buttonStyle] || "0.5rem"
       );
 
-      // Sync dark mode state with next-themes in both directions so
-      // re-enabling dark mode restores the dark palette without a reload.
-      setTheme(theme.enableDarkMode ? "dark" : "light");
+      // Sync dark mode state with next-themes only when the store-wide
+      // setting actually changes. setTheme's identity churns whenever the
+      // next-themes theme state changes, so calling it unconditionally would
+      // re-trigger effects and fight the visitor's personal header toggle.
+      if (appliedDarkModeRef.current !== theme.enableDarkMode) {
+        appliedDarkModeRef.current = theme.enableDarkMode;
+        setTheme(theme.enableDarkMode ? "dark" : "light");
+      }
 
       // Apply layout class.
       root.classList.remove("layout-full-width", "layout-boxed");
@@ -106,12 +113,26 @@ export function ThemeProvider({ children, initialTheme }: ThemeProviderProps) {
     [setTheme]
   );
 
-  // Loads theme from server (database) or falls back to localStorage.
+  // Keeps a stable reference to applyTheme so load effects never re-run
+  // because next-themes handed us a new setTheme identity.
+  const applyThemeRef = useRef(applyTheme);
   useEffect(() => {
+    applyThemeRef.current = applyTheme;
+  }, [applyTheme]);
+
+  // Loads theme from server (database) or falls back to localStorage. Runs
+  // only on initialTheme changes — never on applyTheme identity churn — and
+  // never clobbers unsaved preview edits.
+  useEffect(() => {
+    if (isDirtyRef.current) {
+      setIsLoaded(true);
+      return;
+    }
+
     if (initialTheme) {
       const merged = sanitizeThemeSettings(initialTheme);
       setSettings(merged);
-      applyTheme(merged);
+      applyThemeRef.current(merged);
       setIsLoaded(true);
       return;
     }
@@ -123,7 +144,7 @@ export function ThemeProvider({ children, initialTheme }: ThemeProviderProps) {
           const dbTheme = await res.json();
           const merged = sanitizeThemeSettings(dbTheme);
           setSettings(merged);
-          applyTheme(merged);
+          applyThemeRef.current(merged);
         }
       } catch (_) {
         const stored = localStorage.getItem(STORAGE_KEY);
@@ -131,7 +152,7 @@ export function ThemeProvider({ children, initialTheme }: ThemeProviderProps) {
           try {
             const merged = sanitizeThemeSettings(JSON.parse(stored));
             setSettings(merged);
-            applyTheme(merged);
+            applyThemeRef.current(merged);
           } catch (_) {}
         }
       } finally {
@@ -140,7 +161,7 @@ export function ThemeProvider({ children, initialTheme }: ThemeProviderProps) {
     };
 
     void fetchDBTheme();
-  }, [initialTheme, applyTheme]);
+  }, [initialTheme]);
 
   // Persists settings to localStorage and applies them whenever they change.
   useEffect(() => {
@@ -156,6 +177,7 @@ export function ThemeProvider({ children, initialTheme }: ThemeProviderProps) {
         const newSettings = { ...prev, [key]: value };
         if (JSON.stringify(prev) !== JSON.stringify(newSettings)) {
           setIsDirty(true);
+          isDirtyRef.current = true;
         }
         return newSettings;
       });
@@ -166,6 +188,7 @@ export function ThemeProvider({ children, initialTheme }: ThemeProviderProps) {
   const resetToDefaults = useCallback(() => {
     setSettings(DEFAULT_THEME);
     setIsDirty(true);
+    isDirtyRef.current = true;
   }, []);
 
   const exportSettings = useCallback((): string => {
@@ -186,6 +209,7 @@ export function ThemeProvider({ children, initialTheme }: ThemeProviderProps) {
 
       setSettings(sanitizeThemeSettings(parsed));
       setIsDirty(true);
+      isDirtyRef.current = true;
       return true;
     } catch (_) {
       return false;
@@ -206,6 +230,7 @@ export function ThemeProvider({ children, initialTheme }: ThemeProviderProps) {
 
       if (res.ok) {
         setIsDirty(false);
+        isDirtyRef.current = false;
         return true;
       }
       return false;
