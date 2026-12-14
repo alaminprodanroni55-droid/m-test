@@ -12,12 +12,12 @@ import { Tag } from "lucide-react";
 import type { CouponsTabProps, AdminCoupon } from "@/types/admin";
 import type { Coupon } from "@/context/ProductsContext";
 
-import { confirmAction } from "@/lib/confirm";
 import AdminEmptyState from "@/components/admin/AdminEmptyState";
 export default function CouponsTab({
   editingCoupon,
   handleCreateCoupon,
   handleEditCouponClick,
+  handleDeleteCoupon,
   newCouponCode,
   newCouponValue,
   newDiscountType,
@@ -27,9 +27,7 @@ export default function CouponsTab({
   setNewCouponValue,
   setNewDiscountType,
   setNewMinSubtotal,
-  showToast,
   coupons,
-  deleteCoupon,
 }: CouponsTabProps) {
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 animate-fadein text-left">
@@ -169,12 +167,7 @@ export default function CouponsTab({
                       </button>
                       <button
                         type="button"
-                        onClick={() => {
-                          if (confirmAction("Delete this promo code config?")) {
-                            deleteCoupon(coupon.id);
-                            showToast("Coupon deleted successfully.", "info");
-                          }
-                        }}
+                        onClick={() => handleDeleteCoupon(coupon as AdminCoupon)}
                         className="text-red-500 hover:text-red-700 font-bold cursor-pointer transition-colors"
                       >
                         Delete

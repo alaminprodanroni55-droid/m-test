@@ -404,8 +404,9 @@ export interface ShippingTabProps {
 
 export interface CouponsTabProps {
   editingCoupon: AdminCoupon | null;
-  handleCreateCoupon: (e: FormEvent) => void;
+  handleCreateCoupon: (e: FormEvent) => void | Promise<void>;
   handleEditCouponClick: (coupon: AdminCoupon) => void;
+  handleDeleteCoupon: (coupon: AdminCoupon) => void;
   newCouponCode: string;
   newCouponValue: number | "";
   newDiscountType: "percentage" | "flat";
@@ -415,9 +416,7 @@ export interface CouponsTabProps {
   setNewCouponValue: (val: number | "") => void;
   setNewDiscountType: (type: "percentage" | "flat") => void;
   setNewMinSubtotal: (val: number | "") => void;
-  showToast: (msg: string, type?: ToastType) => void;
   coupons: AdminCoupon[];
-  deleteCoupon: (id: string) => void;
 }
 
 export interface InquiriesTabProps {

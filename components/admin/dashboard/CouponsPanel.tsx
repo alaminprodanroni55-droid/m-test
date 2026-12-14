@@ -6,19 +6,17 @@
 
 "use client";
 
-import { useFeedback } from "@/context/FeedbackContext";
 import type { useAdminZonesCoupons } from "@/hooks/admin/useAdminZonesCoupons";
 
 import { CouponsTab } from "@/components/admin/dashboard/tabRegistry";
 
 export const CouponsPanel = ({ api }: { api: ReturnType<typeof useAdminZonesCoupons> }) => {
-  const { showToast } = useFeedback();
-
   return (
     <CouponsTab
       editingCoupon={api.editingCoupon}
       handleCreateCoupon={api.handleCreateCoupon}
       handleEditCouponClick={api.handleEditCouponClick}
+      handleDeleteCoupon={api.handleDeleteCoupon}
       newCouponCode={api.newCouponCode}
       newCouponValue={api.newCouponValue}
       newDiscountType={api.newDiscountType}
@@ -28,9 +26,7 @@ export const CouponsPanel = ({ api }: { api: ReturnType<typeof useAdminZonesCoup
       setNewCouponValue={api.setNewCouponValue}
       setNewDiscountType={api.setNewDiscountType}
       setNewMinSubtotal={api.setNewMinSubtotal}
-      showToast={showToast}
       coupons={api.coupons}
-      deleteCoupon={api.deleteCoupon}
     />
   );
 };

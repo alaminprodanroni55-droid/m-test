@@ -45,7 +45,7 @@ interface ProductsContextType {
   coupons: Coupon[];
   addCoupon: (coupon: Omit<Coupon, "id">) => Promise<boolean>;
   updateCoupon: (id: string, updatedCoupon: Partial<Coupon>) => Promise<boolean>;
-  deleteCoupon: (id: string) => void;
+  deleteCoupon: (id: string) => Promise<boolean>;
 
   storeSettings: StoreSettings;
 }
@@ -503,14 +503,17 @@ export function ProductsProvider({ children, initialStoreSettings }: ProductsPro
     }
   }, []);
 
-  const deleteCoupon = useCallback(async (id: string) => {
+  const deleteCoupon = useCallback(async (id: string): Promise<boolean> => {
     try {
       const response = await fetch(`/api/coupons?id=${id}`, { method: "DELETE" });
       if (response.ok) {
         setCoupons((prev) => prev.filter((c) => c.id !== id));
+        return true;
       }
+      return false;
     } catch (e) {
       console.error(e);
+      return false;
     }
   }, []);
 
