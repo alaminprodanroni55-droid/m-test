@@ -14,6 +14,7 @@ export const PressLogosPanel = ({ active }: { active: boolean }) => {
   const {
     pressLogos,
     isLoadingPress,
+    editingPress,
     newPressName,
     setNewPressName,
     newPressLogoUrl,
@@ -21,17 +22,23 @@ export const PressLogosPanel = ({ active }: { active: boolean }) => {
     newPressLinkUrl,
     setNewPressLinkUrl,
     isUploadingPressImg,
+    handleEditPressLogoClick,
+    resetPressForm,
     handlePressImageUpload,
     handleCreatePressLogo,
     handleDeletePressLogo,
+    handleMovePressLogo,
   } = useAdminPressLogos({ active });
 
   if (!active) return null;
 
   return (
     <PressLogosTab
+      editingPress={editingPress}
       handleCreatePressLogo={handleCreatePressLogo}
       handleDeletePressLogo={handleDeletePressLogo}
+      handleEditPressLogoClick={handleEditPressLogoClick}
+      handleMovePressLogo={handleMovePressLogo}
       handlePressImageUpload={handlePressImageUpload}
       isLoadingPress={isLoadingPress}
       isUploadingPressImg={isUploadingPressImg}
@@ -39,6 +46,7 @@ export const PressLogosPanel = ({ active }: { active: boolean }) => {
       newPressLogoUrl={newPressLogoUrl}
       newPressName={newPressName}
       pressLogos={pressLogos}
+      resetPressForm={resetPressForm}
       setNewPressLinkUrl={setNewPressLinkUrl}
       setNewPressLogoUrl={setNewPressLogoUrl}
       setNewPressName={setNewPressName}
