@@ -318,7 +318,7 @@ describe("language gate and field whitelist", () => {
   });
 
   it("keeps whitelisted fields aligned with the resolver output", () => {
-    expect(Object.keys(TRANSLATABLE_FIELDS)).toEqual(["heroSlide", "blogPost", "product", "lookbook", "faq", "footerConfig", "headerNav", "trustBadges", "videoBanner", "aboutPage", "faqPage", "contactPage", "privacyPage", "termsPage", "refundPage", "outlet", "gatewayConfig", "campaignConfig", "categoryConfig", "storeSetting"]);
+    expect(Object.keys(TRANSLATABLE_FIELDS)).toEqual(["heroSlide", "blogPost", "product", "lookbook", "faq", "footerConfig", "headerNav", "trustBadges", "videoBanner", "aboutPage", "faqPage", "contactPage", "privacyPage", "termsPage", "refundPage", "outlet", "gatewayConfig", "campaignConfig", "categoryConfig", "paymentMethod", "storeSetting"]);
     expect(TRANSLATABLE_FIELDS.blogPost).toEqual(["title", "excerpt", "content"]);
     expect(TRANSLATABLE_FIELDS.product).toEqual([
       "title",
@@ -339,7 +339,9 @@ describe("language gate and field whitelist", () => {
     );
     expect(TRANSLATABLE_FIELDS.outlet).toEqual(["name", "city", "address"]);
     expect(TRANSLATABLE_FIELDS.categoryConfig).toEqual(["categoryCustomConfig"]);
+    expect(TRANSLATABLE_FIELDS.paymentMethod).toEqual(["name", "instructions"]);
     expect(STORE_SETTING_TRANSLATION_MODELS.has("categoryConfig")).toBe(true);
+    expect(STORE_SETTING_TRANSLATION_MODELS.has("paymentMethod")).toBe(false);
   });
 
   describe("outlet translations", () => {

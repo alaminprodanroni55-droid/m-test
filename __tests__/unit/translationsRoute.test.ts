@@ -29,6 +29,7 @@ jest.mock("@/lib/prisma", () => ({
     storeSetting: { findUnique: jest.fn(), update: jest.fn() },
     faq: { findUnique: jest.fn(), update: jest.fn() },
     storeOutlet: { findUnique: jest.fn(), update: jest.fn() },
+    customPaymentMethod: { findUnique: jest.fn(), update: jest.fn() },
   },
 }));
 
@@ -44,6 +45,7 @@ interface PrismaMock {
   storeSetting: { findUnique: jest.Mock; update: jest.Mock };
   faq: { findUnique: jest.Mock; update: jest.Mock };
   storeOutlet: { findUnique: jest.Mock; update: jest.Mock };
+  customPaymentMethod: { findUnique: jest.Mock; update: jest.Mock };
 }
 const prismaMock = prisma as unknown as PrismaMock;
 
@@ -372,5 +374,85 @@ describe("PUT /api/admin/translations - trustBadges merges per field", () => {
     expect(res.status).toBe(200);
     const updateArgs = prismaMock.storeSetting.update.mock.calls[0][0];
     expect(updateArgs.data.translations).toEqual({ ar: { trustBadgesConfig: "[]" } });
+  });
+});
+
+describe("PUT /api/admin/translations - paymentMethod translations", () => {
+  beforeEach(() => {
+    getServerSessionMock.mockReset().mockResolvedValue(adminSession());
+    prismaMock.customPaymentMethod.findUnique.mockReset();
+    prismaMock.customPaymentMethod.update.mockReset();
+    (revalidateTag as jest.Mock).mockClear();
+  });
+
+  it("replaces the language entry on the payment method row", async () => {
+    prismaMock.customPaymentMethod.findUnique.mockResolvedValue({
+      id: "gw-1",
+      translations: { bn: { name: "বিকাশ" } },
+    });
+    prismaMock.customPaymentMethod.update.mockResolvedValue({
+      translations: {
+        bn: {
+          name: "বিকাশ",
+          instructions: JSON.stringify([{ type: "title", content: "পেমেন্ট নির্দেশনা" }]),
+        },
+      },
+    });
+
+    const res = await translationsPut(
+      jsonRequest({
+        model: "paymentMethod",
+        id: "gw-1",
+        language: "bn",
+        values: {
+          name: "বিকাশ",
+          instructions: JSON.stringify([{ type: "title", content: "পেমেন্ট নির্দেশনা" }]),
+        },
+      })
+    );
+
+    expect(res.status).toBe(200);
+    const payload = await res.json();
+    expect(payload.translations.bn.name).toBe("বিকাশ");
+
+    const updateArgs = prismaMock.customPaymentMethod.update.mock.calls[0][0];
+    expect(updateArgs.where).toEqual({ id: "gw-1" });
+    expect(updateArgs.data.translations.bn.name).toBe("বিকাশ");
+  });
+
+  it("drops fields outside the paymentMethod whitelist", async () => {
+    prismaMock.customPaymentMethod.findUnique.mockResolvedValue({ id: "gw-1", translations: null });
+    prismaMock.customPaymentMethod.update.mockResolvedValue({
+      translations: { ar: { name: "Zelle" } },
+    });
+
+    const res = await translationsPut(
+      jsonRequest({
+        model: "paymentMethod",
+        id: "gw-1",
+        language: "ar",
+        values: { name: "Zelle", accountInfo: "rogue" } as Record<string, string>,
+      })
+    );
+
+    expect(res.status).toBe(200);
+    const updateArgs = prismaMock.customPaymentMethod.update.mock.calls[0][0];
+    expect(updateArgs.data.translations).toEqual({ ar: { name: "Zelle" } });
+  });
+
+  it("returns 404 for an unknown payment method id", async () => {
+    prismaMock.customPaymentMethod.findUnique.mockResolvedValue(null);
+
+    const res = await translationsPut(
+      jsonRequest({
+        model: "paymentMethod",
+        id: "missing",
+        language: "bn",
+        values: { name: "x" },
+      })
+    );
+
+    expect(res.status).toBe(404);
+    expect(prismaMock.customPaymentMethod.update).not.toHaveBeenCalled();
   });
 });

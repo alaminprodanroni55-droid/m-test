@@ -7,6 +7,7 @@ import React, { useState } from "react";
 import { Camera } from "lucide-react";
 import { useTranslation } from "@/context/LanguageContext";
 import { useFeedback } from "@/context/FeedbackContext";
+import { localizeText } from "@/lib/i18n-content";
 import { useCheckoutStore } from "@/stores/useCheckoutStore";
 import { inputClass } from "./formStyles";
 import type { RichDetailBlock } from "@/types/ecommerce";
@@ -17,7 +18,7 @@ interface MfsPanelProps {
 }
 
 export default function MfsPanel({ triggerHaptic }: MfsPanelProps) {
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
   const { showToast } = useFeedback();
   const {
     activeGateways, selectedGatewayId, setSelectedGatewayId,
@@ -82,7 +83,7 @@ export default function MfsPanel({ triggerHaptic }: MfsPanelProps) {
                                       : "bg-[var(--card-bg)] text-[var(--text)]/80 border-[var(--border)] hover:border-[var(--gold)]"
                                   }`}
                                 >
-                                  <span>📱 {gw.name}</span>
+                                  <span>📱 {localizeText(gw, language, "name", "") || gw.name}</span>
                                   {isSelected && <span className="text-[10px]">✓</span>}
                                 </button>
                               );
@@ -98,10 +99,16 @@ export default function MfsPanel({ triggerHaptic }: MfsPanelProps) {
                               activeGateways[0];
                             if (!currentGw) return null;
 
+                            // Per-language name and instructions overrides fall
+                            // back to the English base when empty.
+                            const displayName = localizeText(currentGw, language, "name", "") || currentGw.name;
+                            const effectiveInstructions =
+                              localizeText(currentGw, language, "instructions", "") || currentGw.instructions;
+
                             return (
                               <div className="p-3.5 bg-[var(--card-bg)] border border-[var(--gold)]/40 rounded-xl space-y-2.5 text-xs shadow-inner">
                                 <div className="flex justify-between items-center border-b border-[var(--border)]/40 pb-2">
-                                  <span className="font-bold text-[var(--text)] font-serif">{currentGw.name}</span>
+                                  <span className="font-bold text-[var(--text)] font-serif">{displayName}</span>
                                   <button
                                     type="button"
                                     onClick={async () => {
@@ -120,12 +127,12 @@ export default function MfsPanel({ triggerHaptic }: MfsPanelProps) {
                                   <span>{currentGw.accountInfo}</span>
                                 </div>
 
-                                {currentGw.instructions && (
+                                {effectiveInstructions && (
                                   <div className="text-[10px] text-[var(--muted)] font-light leading-relaxed pt-1 space-y-1.5 border-t border-[var(--border)]/30">
                                     {(() => {
                                       try {
-                                        if (currentGw.instructions.trim().startsWith("[")) {
-                                          const blocks = JSON.parse(currentGw.instructions);
+                                        if (effectiveInstructions.trim().startsWith("[")) {
+                                          const blocks = JSON.parse(effectiveInstructions);
                                           return blocks.map((b: RichDetailBlock, bIdx: number) => {
                                             if (b.type === "image" && b.content) {
                                               return (
@@ -147,7 +154,7 @@ export default function MfsPanel({ triggerHaptic }: MfsPanelProps) {
                                           });
                                         }
                                       } catch {}
-                                      return <p>{currentGw.instructions}</p>;
+                                      return <p>{effectiveInstructions}</p>;
                                     })()}
                                   </div>
                                 )}
