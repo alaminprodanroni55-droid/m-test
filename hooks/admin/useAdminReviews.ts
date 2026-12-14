@@ -39,7 +39,7 @@ export function useAdminReviews({ active }: { active: boolean }) {
   const fetchAdminReviews = async () => {
     setIsLoadingReviews(true);
     try {
-      const res = await fetch("/api/reviews?all=true");
+      const res = await fetch("/api/reviews?all=true&limit=200");
       if (res.ok) {
         const data: AdminReview[] = await res.json();
         setAdminReviews(data);

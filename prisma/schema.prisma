@@ -185,14 +185,19 @@ model Review {
   images       Json?
   videos       Json?
   response     String?  @db.Text
+  status       String   @default("Approved")
   date         DateTime @default(now())
   createdAt    DateTime @default(now())
 
   product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
 
+  // Moderation lifecycle: public submissions start as "Pending" (set by the
+  // API), admin-created and legacy rows are "Approved"; "Hidden" rows stay in
+  // the dashboard but are excluded from the storefront and rating averages.
   // Indexes for fast filtering by product and rating.
   @@index([productId])
   @@index([productId, rating])
+  @@index([productId, status])
   @@index([productId, date(sort: Desc)])
 }
 

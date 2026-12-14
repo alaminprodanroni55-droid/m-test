@@ -496,7 +496,8 @@
       "toastError": "Something went wrong.",
       "toastFieldsRequired": "Please complete all required fields before submitting.",
       "toastVerified": "Review submitted with Verified Patron Badge!",
-      "toastSubmitted": "Review submitted successfully!"
+      "toastSubmitted": "Review submitted successfully!",
+      "toastPendingApproval": "Review submitted! It will appear once our team approves it."
     },
     "qa": {
       "justNow": "just now",

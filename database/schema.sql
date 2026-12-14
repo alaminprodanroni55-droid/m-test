@@ -125,6 +125,7 @@ CREATE TABLE "Review" (
     "images" JSONB,
     "videos" JSONB,
     "response" TEXT,
+    "status" TEXT NOT NULL DEFAULT 'Approved',
     "date" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
@@ -580,6 +581,9 @@ CREATE INDEX "Review_productId_idx" ON "Review"("productId");
 
 -- CreateIndex
 CREATE INDEX "Review_productId_rating_idx" ON "Review"("productId", "rating");
+
+-- CreateIndex
+CREATE INDEX "Review_productId_status_idx" ON "Review"("productId", "status");
 
 -- CreateIndex
 CREATE INDEX "Review_productId_date_idx" ON "Review"("productId", "date" DESC);
