@@ -7,12 +7,14 @@
 
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useFeedback } from "@/context/FeedbackContext";
+import { useOptionalStoreSettings } from "@/context/ProductsContext";
 import type { TrustBadgesTabProps } from "@/types/admin";
 import type { TrustBadgeItem } from "@/types/ecommerce";
 import { TRUST_BADGE_LIMITS } from "@/lib/trust-badges";
-import { Plus, Trash2, ShieldCheck, Sparkles, Upload } from "lucide-react";
+import TrustBadgeTranslationsPanel from "@/components/admin/TrustBadgeTranslationsPanel";
+import { Plus, Trash2, ShieldCheck, Sparkles, Upload, Globe } from "lucide-react";
 
 export default function TrustBadgesTab({
   adminTrustBadges = [],
@@ -21,7 +23,111 @@ export default function TrustBadgesTab({
   setAdminTrustBadges,
 }: TrustBadgesTabProps) {
   const { showToast } = useFeedback();
+  const storeSettings = useOptionalStoreSettings();
   const [isUploadingIdx, setIsUploadingIdx] = useState<number | null>(null);
+
+  // ---- Inline badge translations: per-language [{ label, description }]
+  // overrides stored under the `trustBadges` model on the shared settings
+  // row. Entries merge into the base badges by order on the storefront.
+  const [translationsOpen, setTranslationsOpen] = useState(false);
+  const [translationsActiveLang, setTranslationsActiveLang] = useState("bn");
+  const [translationDrafts, setTranslationDrafts] = useState<Record<string, string>>({});
+  const [translationsEdited, setTranslationsEdited] = useState<Record<string, boolean>>({});
+  const [isSavingTranslations, setIsSavingTranslations] = useState(false);
+
+  // Seed drafts from stored overrides. Each language is seeded once —
+  // already-seeded drafts and languages being edited are never clobbered.
+  useEffect(() => {
+    const rawTranslations = (storeSettings as { translations?: unknown } | null)?.translations;
+    if (!rawTranslations) return;
+    try {
+      const stored = typeof rawTranslations === "string" ? JSON.parse(rawTranslations) : rawTranslations;
+      if (!stored || typeof stored !== "object") return;
+      setTranslationDrafts((prev) => {
+        const next = { ...prev };
+        Object.entries(stored as Record<string, unknown>).forEach(([lang, entry]) => {
+          if (translationsEdited[lang] || next[lang]) return;
+          if (!entry || typeof entry !== "object") return;
+          const config = (entry as Record<string, unknown>).trustBadgesConfig;
+          if (typeof config === "string" && config.trim()) next[lang] = config;
+        });
+        return next;
+      });
+    } catch {
+      // Malformed stored translations — the panel just starts empty.
+    }
+  }, [storeSettings, translationsEdited]);
+
+  const updateBadgeTranslationDraft = (lang: string, serialized: string) => {
+    setTranslationDrafts((prev) => ({ ...prev, [lang]: serialized }));
+    setTranslationsEdited((prev) => ({ ...prev, [lang]: true }));
+  };
+
+  // Saves only the edited languages; the store-setting branch of the
+  // translations API merges per field, so other sections' overrides and
+  // untouched languages are never wiped.
+  const handleSaveBadgeTranslations = async () => {
+    const editedLangs = Object.keys(translationsEdited).filter((lang) => translationsEdited[lang]);
+    if (editedLangs.length === 0) {
+      showToast("No translation changes to save.", "info");
+      return;
+    }
+
+    setIsSavingTranslations(true);
+    try {
+      const results = await Promise.all(
+        editedLangs.map(async (language) => {
+          const res = await fetch("/api/admin/translations", {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              model: "trustBadges",
+              id: "store-config-default",
+              language,
+              values: { trustBadgesConfig: translationDrafts[language] || "" },
+            }),
+          });
+          const body = await res.json().catch(() => null);
+          return { language, ok: res.ok, translations: body?.translations };
+        })
+      );
+
+      const okResults = results.filter((r) => r.ok);
+      if (okResults.length === 0) {
+        showToast("Failed to save trust badge translations.", "error");
+        return;
+      }
+
+      // Each success carries the row's cumulative translations — reseed the
+      // drafts from them so the panel reflects every saved language.
+      const merged = okResults.reduce<Record<string, unknown>>(
+        (acc, r) => ({
+          ...acc,
+          ...((r.translations as Record<string, unknown> | null | undefined) || {}),
+        }),
+        {}
+      );
+      const reseeded: Record<string, string> = {};
+      Object.entries(merged).forEach(([lang, entry]) => {
+        if (!entry || typeof entry !== "object") return;
+        const config = (entry as Record<string, unknown>).trustBadgesConfig;
+        if (typeof config === "string" && config.trim()) reseeded[lang] = config;
+      });
+      setTranslationDrafts(reseeded);
+      setTranslationsEdited({});
+
+      showToast(
+        okResults.length === editedLangs.length
+          ? "Trust badge translations saved!"
+          : "Some languages failed to save.",
+        okResults.length === editedLangs.length ? "success" : "error"
+      );
+    } catch {
+      showToast("Connection error while saving trust badge translations.", "error");
+    } finally {
+      setIsSavingTranslations(false);
+    }
+  };
 
   const handleAddNewBadge = () => {
     const newBadge: TrustBadgeItem = {
@@ -105,6 +211,18 @@ export default function TrustBadgesTab({
         <div className="flex items-center gap-2 flex-wrap shrink-0">
           <button
             type="button"
+            onClick={() => setTranslationsOpen((prev) => !prev)}
+            className={`px-4 py-2 text-[9px] font-bold uppercase tracking-wider rounded-xl transition-all cursor-pointer shadow-sm active:scale-95 flex items-center gap-1.5 border ${
+              translationsOpen
+                ? "bg-[var(--gold)] text-black border-[var(--gold)]"
+                : "bg-[var(--bg)] hover:bg-[var(--gold)]/10 text-[var(--gold)] border-[var(--gold)]/40 hover:border-[var(--gold)]"
+            }`}
+          >
+            <Globe size={12} /> Content Translations
+          </button>
+
+          <button
+            type="button"
             onClick={handleAddNewBadge}
             className="px-4 py-2 bg-[var(--bg)] hover:bg-[var(--gold)] text-[var(--gold)] hover:text-black border border-[var(--gold)]/40 text-[9px] font-bold uppercase tracking-wider rounded-xl transition-all cursor-pointer shadow-sm active:scale-95 flex items-center gap-1"
           >
@@ -121,6 +239,34 @@ export default function TrustBadgesTab({
           </button>
         </div>
       </div>
+
+      {translationsOpen && (
+        <div className="space-y-3">
+          <TrustBadgeTranslationsPanel
+            open={translationsOpen}
+            activeLang={translationsActiveLang}
+            drafts={translationDrafts}
+            edited={translationsEdited}
+            isSaving={isSavingTranslations}
+            baseBadges={adminTrustBadges.map((badge) => ({
+              label: badge.label || "",
+              description: badge.description || "",
+            }))}
+            onLangChange={setTranslationsActiveLang}
+            onDraftChange={updateBadgeTranslationDraft}
+            onClose={() => setTranslationsOpen(false)}
+          />
+
+          <button
+            type="button"
+            onClick={handleSaveBadgeTranslations}
+            disabled={isSavingTranslations}
+            className="px-6 py-2.5 bg-[var(--gold)] text-black hover:bg-white text-[9.5px] font-bold uppercase tracking-widest rounded-xl transition-all cursor-pointer disabled:opacity-50 shadow-md active:scale-95 border border-transparent hover:border-[var(--gold)]"
+          >
+            {isSavingTranslations ? "Saving Translations..." : "Save Badge Translations"}
+          </button>
+        </div>
+      )}
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
         {adminTrustBadges.map((badge: TrustBadgeItem, idx: number) => (
