@@ -17,6 +17,7 @@ import { encryptSecret, maskConfigForResponse } from "@/lib/secure-settings";
 import { SECRET_FIELDS, isMaskedSecret } from "@/lib/secret-fields";
 import { sanitizeCustomCurrencies } from "@/lib/currency-presets";
 import { normalizeFooterNavColumns } from "@/lib/footer-nav";
+import { normalizeTrustBadges } from "@/lib/trust-badges";
 import { Prisma } from "@prisma/client";
 
 // Settings are user-specific and must never be served from a static cache.
@@ -159,12 +160,12 @@ export async function PATCH(request: Request) {
       }),
       ...(body.trustBadgesConfig !== undefined && {
         trustBadgesConfig: (() => {
-          if (typeof body.trustBadgesConfig === "string") {
-            const trimmed = body.trustBadgesConfig.trim();
-            if (!trimmed) return Prisma.JsonNull;
-            try { return JSON.parse(trimmed); } catch { return Prisma.JsonNull; }
+          const normalized = normalizeTrustBadges(body.trustBadgesConfig);
+          if (normalized.length === 0 &&
+            (typeof body.trustBadgesConfig !== "string" || !body.trustBadgesConfig.trim())) {
+            return Prisma.JsonNull;
           }
-          return body.trustBadgesConfig ?? Prisma.JsonNull;
+          return normalized as unknown as Prisma.InputJsonValue;
         })(),
       }),
       ...(body.footerNavConfig !== undefined && {

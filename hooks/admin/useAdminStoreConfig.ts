@@ -13,6 +13,8 @@ import type {
   AdminFooterColumn
 } from "@/types/admin";
 import { normalizeFooterNavColumns, isSafeFooterHref } from "@/lib/footer-nav";
+import { isValidHttpUrl } from "@/lib/settings-validation";
+import { normalizeTrustBadges } from "@/lib/trust-badges";
 import type { FooterTranslationDraft } from "@/components/admin/FooterTranslationsPanel";
 
 // Shape of the JSON blob persisted in `storeSettings.statsConfig`. Reused by
@@ -45,6 +47,22 @@ export function useAdminStoreConfig({ active }: { active: boolean }) {
 
   const handleSaveTrustBadges = async (e: React.FormEvent) => {
     e.preventDefault();
+
+    const missingTitleIdx = adminTrustBadges.findIndex((badge) => !(badge.label || "").trim());
+    if (missingTitleIdx !== -1) {
+      showToast(`Badge #${missingTitleIdx + 1} needs a title before saving.`, "error");
+      return;
+    }
+
+    const invalidLogoIdx = adminTrustBadges.findIndex((badge) => {
+      const url = (badge.customLogoUrl || "").trim();
+      return url.length > 0 && !isValidHttpUrl(url);
+    });
+    if (invalidLogoIdx !== -1) {
+      showToast(`Badge #${invalidLogoIdx + 1} has an invalid logo URL. Use a full http(s):// URL.`, "error");
+      return;
+    }
+
     setIsSavingSettings(true);
     try {
       const res = await fetch("/api/admin/settings", {
@@ -57,8 +75,13 @@ export function useAdminStoreConfig({ active }: { active: boolean }) {
 
       if (res.ok) {
         showToast("Trust Badges updated live in database!", "success");
+      } else {
+        const body = await res.json().catch(() => null);
+        showToast(typeof body?.error === "string" ? body.error : "Failed to save Trust Badges. Please retry.", "error");
       }
-    } catch {} finally {
+    } catch {
+      showToast("Connection error while saving Trust Badges.", "error");
+    } finally {
       setIsSavingSettings(false);
     }
   };
@@ -383,15 +406,9 @@ export function useAdminStoreConfig({ active }: { active: boolean }) {
         }
 
         if (data.trustBadgesConfig) {
-          try {
-            const parsed = typeof data.trustBadgesConfig === "string"
-              ? JSON.parse(data.trustBadgesConfig)
-              : data.trustBadgesConfig;
-            if (Array.isArray(parsed) && parsed.length > 0) {
-              setAdminTrustBadges(parsed);
-            }
-          } catch (e) {
-            console.warn("[AdminDashboard] Failed to parse trustBadgesConfig:", e);
+          const normalized = normalizeTrustBadges(data.trustBadgesConfig);
+          if (normalized.length > 0) {
+            setAdminTrustBadges(normalized);
           }
         }
 
