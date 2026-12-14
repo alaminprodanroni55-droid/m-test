@@ -238,14 +238,18 @@ model Waitlist {
   id        String   @id @default(uuid())
   productId Int
   email     String
-  variant   String?
-  size      String?
+  variant   String   @default("")
+  size      String   @default("")
   status    String   @default("Pending")
   date      DateTime @default(now())
   createdAt DateTime @default(now())
 
   product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
 
+  // One registration per product + email + variant + size combination; the
+  // database constraint is the source of truth against concurrent POST races
+  // (NULLs are normalized to empty strings so they cannot bypass the index).
+  @@unique([productId, email, variant, size])
   // Optimized for restock notification queries.
   @@index([productId, status])
   @@index([email, productId])

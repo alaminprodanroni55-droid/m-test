@@ -165,8 +165,8 @@ CREATE TABLE "Waitlist" (
     "id" TEXT NOT NULL,
     "productId" INTEGER NOT NULL,
     "email" TEXT NOT NULL,
-    "variant" TEXT,
-    "size" TEXT,
+    "variant" TEXT NOT NULL DEFAULT '',
+    "size" TEXT NOT NULL DEFAULT '',
     "status" TEXT NOT NULL DEFAULT 'Pending',
     "date" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -601,6 +601,9 @@ CREATE INDEX "Waitlist_email_productId_idx" ON "Waitlist"("email", "productId");
 
 -- CreateIndex
 CREATE INDEX "Waitlist_status_date_idx" ON "Waitlist"("status", "date" DESC);
+
+-- CreateIndex
+CREATE UNIQUE INDEX "Waitlist_productId_email_variant_size_key" ON "Waitlist"("productId", "email", "variant", "size");
 
 -- CreateIndex
 CREATE INDEX "BlogPost_category_idx" ON "BlogPost"("category");

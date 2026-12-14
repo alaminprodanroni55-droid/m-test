@@ -452,7 +452,24 @@ export async function sendOrderStatusUpdateEmail(
 }
 
 /**
- * Sends a back-in-stock alert email when a previously out-of-stock item is restocked.
+ * Escapes a plain-text value for safe interpolation into an HTML email body.
+ * Waitlist variant/size values are customer-supplied, so they must never be
+ * interpolated raw.
+ */
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+/**
+ * Sends a back-in-stock alert email when a previously out-of-stock item is
+ * restocked. Returns whether the email was actually dispatched, so callers can
+ * only mark a waitlist entry "Notified" after a real send. Returns false when
+ * email delivery is not configured or the dispatch fails.
  */
 export async function sendBackInStockEmail(
   email: string,
@@ -461,13 +478,17 @@ export async function sendBackInStockEmail(
   productImage: string,
   variant?: string,
   size?: string
-): Promise<void> {
-  if ((await getEmailDeliveryConfig()).provider === "none") return;
+): Promise<boolean> {
+  if ((await getEmailDeliveryConfig()).provider === "none") return false;
 
   try {
     const meta = await getStoreMeta();
     const origin = process.env.NEXTAUTH_URL || "http://localhost:3000";
     const productUrl = `${origin}/product/${productId}`;
+
+    const safeTitle = escapeHtml(productTitle);
+    const safeVariant = variant ? escapeHtml(variant) : "";
+    const safeSize = size ? escapeHtml(size) : "";
 
     const htmlContent = `
       <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background-color: #ffffff; color: #1e293b; padding: 25px 15px; border-radius: 16px; max-width: 520px; margin: 0 auto; border: 1px solid #e2e8f0; box-shadow: 0 4px 20px rgba(0,0,0,0.04);">
@@ -480,9 +501,9 @@ export async function sendBackInStockEmail(
         </p>
 
         <div style="background-color: #f8fafc; padding: 16px; border-radius: 12px; margin: 20px 0; text-align: center; border: 1px solid #e2e8f0;">
-          <img src="${productImage}" alt="${productTitle}" style="width: 120px; height: 140px; object-fit: cover; border-radius: 8px; margin-bottom: 10px;" />
-          <h3 style="color: #0f172a; font-size: 13px; margin: 4px 0;">${productTitle}</h3>
-          ${variant || size ? `<p style="color: #C5A880; font-size: 10.5px; margin: 3px 0; font-weight: bold;">${variant || ''} ${size ? '· Size ' + size : ''}</p>` : ''}
+          <img src="${productImage}" alt="${safeTitle}" style="width: 120px; height: 140px; object-fit: cover; border-radius: 8px; margin-bottom: 10px;" />
+          <h3 style="color: #0f172a; font-size: 13px; margin: 4px 0;">${safeTitle}</h3>
+          ${safeVariant || safeSize ? `<p style="color: #C5A880; font-size: 10.5px; margin: 3px 0; font-weight: bold;">${safeVariant} ${safeSize ? '· Size ' + safeSize : ''}</p>` : ''}
         </div>
 
         <div style="text-align: center; margin-top: 20px;">
@@ -500,8 +521,10 @@ export async function sendBackInStockEmail(
       fromName: meta.storeName,
       fromAddress: (await getEmailDeliveryConfig()).fromAddress,
     });
+    return true;
   } catch (error) {
     console.error("Back in stock notification email error:", error);
+    return false;
   }
 }
 
