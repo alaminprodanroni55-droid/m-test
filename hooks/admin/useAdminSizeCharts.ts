@@ -1,10 +1,13 @@
 "use client";
 
 import type React from "react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { useProducts } from "@/context/ProductsContext";
 import { useFeedback } from "@/context/FeedbackContext";
+
+import { parseSizeChartTranslations } from "@/components/admin/SizeChartTranslationsPanel";
+import type { SizeChartTranslationDraft, SizeChartTranslationField } from "@/components/admin/SizeChartTranslationsPanel";
 
 import type {
   SizeChartTemplate
@@ -12,7 +15,7 @@ import type {
 
 export function useAdminSizeCharts() {
 
-  const { addSizeChart, updateSizeChart, sizeCharts, deleteSizeChart, products } = useProducts();
+  const { addSizeChart, updateSizeChart, sizeCharts, deleteSizeChart, products, patchSizeChartTranslations } = useProducts();
   const { showToast, showConfirm } = useFeedback();
 
   // ----- Size charts -----
@@ -121,6 +124,94 @@ export function useAdminSizeCharts() {
     resetChartForm();
   };
 
+  // ---- Inline per-template translations (per-row): "How to Measure"
+  // instruction overrides stored under the `sizeChart` model on the
+  // template's own translations column.
+  const [translationsChart, setTranslationsChart] = useState<SizeChartTemplate | null>(null);
+  const [translationsActiveLang, setTranslationsActiveLang] = useState("bn");
+  const [sizeChartTranslationDrafts, setSizeChartTranslationDrafts] = useState<Record<string, SizeChartTranslationDraft>>({});
+  const [sizeChartTranslationsEdited, setSizeChartTranslationsEdited] = useState<Record<string, boolean>>({});
+  const [isSavingTranslations, setIsSavingTranslations] = useState(false);
+
+  // Seed the drafts from the template being translated and reset the panel.
+  useEffect(() => {
+    setSizeChartTranslationDrafts(translationsChart ? parseSizeChartTranslations(translationsChart.translations) : {});
+    setSizeChartTranslationsEdited({});
+    setTranslationsActiveLang("bn");
+  }, [translationsChart]);
+
+  const openTranslationsFor = (chart: SizeChartTemplate) => setTranslationsChart(chart);
+  const closeTranslations = () => setTranslationsChart(null);
+
+  const updateSizeChartTranslationField = (lang: string, field: SizeChartTranslationField, value: string) => {
+    setSizeChartTranslationDrafts((prev) => ({
+      ...prev,
+      [lang]: { ...(prev[lang] || { instructions: "" }), [field]: value },
+    }));
+    setSizeChartTranslationsEdited((prev) => ({ ...prev, [lang]: true }));
+  };
+
+  const saveSizeChartTranslations = async () => {
+    if (!translationsChart) return;
+    const editedLangs = Object.keys(sizeChartTranslationsEdited).filter((lang) => sizeChartTranslationsEdited[lang]);
+    if (editedLangs.length === 0) {
+      showToast("No translation changes to save.", "info");
+      return;
+    }
+
+    setIsSavingTranslations(true);
+    try {
+      const results = await Promise.all(
+        editedLangs.map(async (language) => {
+          const draft = sizeChartTranslationDrafts[language] || { instructions: "" };
+          const res = await fetch("/api/admin/translations", {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              model: "sizeChart",
+              id: translationsChart.id,
+              language,
+              values: { instructions: draft.instructions || "" },
+            }),
+          });
+          const body = await res.json().catch(() => null);
+          return { language, ok: res.ok, error: body?.error, translations: body?.translations };
+        })
+      );
+
+      const okResults = results.filter((r) => r.ok);
+      if (okResults.length === 0) {
+        const firstError = results.find((r) => typeof r.error === "string")?.error;
+        showToast(typeof firstError === "string" ? firstError : "Failed to save sizing template translations.", "error");
+        return;
+      }
+
+      // Each success carries the row's cumulative translations — union them
+      // into the local list so it reflects every saved language.
+      const mergedTranslations = okResults.reduce<Record<string, unknown>>(
+        (acc, r) => ({
+          ...acc,
+          ...((r.translations as Record<string, unknown> | null | undefined) || {}),
+        }),
+        {}
+      );
+      patchSizeChartTranslations(translationsChart.id, mergedTranslations);
+      setSizeChartTranslationDrafts(parseSizeChartTranslations(mergedTranslations));
+      setSizeChartTranslationsEdited({});
+
+      showToast(
+        okResults.length === editedLangs.length
+          ? "Sizing template translations saved!"
+          : "Some languages failed to save.",
+        okResults.length === editedLangs.length ? "success" : "error"
+      );
+    } catch {
+      showToast("Connection error while saving sizing template translations.", "error");
+    } finally {
+      setIsSavingTranslations(false);
+    }
+  };
+
   // Deletion is permanent and products may still reference this template, so
   // confirm first and report how many linked products will fall back to the
   // category defaults.
@@ -200,5 +291,17 @@ export function useAdminSizeCharts() {
     sizeCharts,
     deleteSizeChart,
     showToast,
+
+    // ---- Inline per-template translations (How to Measure instructions)
+    translationsChart,
+    translationsActiveLang,
+    sizeChartTranslationDrafts,
+    sizeChartTranslationsEdited,
+    isSavingTranslations,
+    openTranslationsFor,
+    closeTranslations,
+    setTranslationsActiveLang,
+    updateSizeChartTranslationField,
+    saveSizeChartTranslations,
   };
 }

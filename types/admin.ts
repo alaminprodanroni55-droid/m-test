@@ -24,6 +24,10 @@ import type {
   PaymentTranslationDraft,
   PaymentTranslationField,
 } from "@/components/admin/PaymentMethodTranslationsPanel";
+import type {
+  SizeChartTranslationDraft,
+  SizeChartTranslationField,
+} from "@/components/admin/SizeChartTranslationsPanel";
 
 // ─────────────────────────────────────────────────────────────
 // 1. CORE ADMIN DATA MODELS
@@ -384,6 +388,16 @@ export interface SizeChartsTabProps {
   isUploadingChartImg: boolean;
   resetChartForm: () => void;
   sizeCharts: SizeChartTemplate[];
+  translationsChart: SizeChartTemplate | null;
+  translationsActiveLang: string;
+  sizeChartTranslationDrafts: Record<string, SizeChartTranslationDraft>;
+  sizeChartTranslationsEdited: Record<string, boolean>;
+  isSavingTranslations: boolean;
+  openTranslationsFor: (chart: SizeChartTemplate) => void;
+  closeTranslations: () => void;
+  setTranslationsActiveLang: (code: string) => void;
+  updateSizeChartTranslationField: (lang: string, field: SizeChartTranslationField, value: string) => void;
+  saveSizeChartTranslations: () => void | Promise<void>;
 }
 
 export interface ShippingTabProps {

@@ -36,6 +36,7 @@ interface ProductsContextType {
   addSizeChart: (newChart: Omit<SizeChartTemplate, "id">) => Promise<boolean>;
   updateSizeChart: (id: string, updatedChart: Partial<SizeChartTemplate>) => Promise<boolean>;
   deleteSizeChart: (id: string) => Promise<boolean>;
+  patchSizeChartTranslations: (id: string, translations: Record<string, unknown>) => void;
 
   shippingZones: ShippingZone[];
   addShippingZone: (zone: Omit<ShippingZone, "id">) => Promise<boolean>;
@@ -419,6 +420,12 @@ export function ProductsProvider({ children, initialStoreSettings }: ProductsPro
     }
   }, []);
 
+  // Merges saved per-language translations into the local size chart list
+  // after a successful translations save, without a refetch.
+  const patchSizeChartTranslations = useCallback((id: string, translations: Record<string, unknown>) => {
+    setSizeCharts((prev) => prev.map((c) => (c.id === id ? { ...c, translations } : c)));
+  }, []);
+
   // Shipping zone CRUD operations.
   const addShippingZone = useCallback(async (zone: Omit<ShippingZone, "id">): Promise<boolean> => {
     try {
@@ -529,12 +536,12 @@ export function ProductsProvider({ children, initialStoreSettings }: ProductsPro
   const productsValue = useMemo(
     () => ({
       products, catalogReady, seedCatalog, addProduct, updateProduct, updateProductPrice, deleteProduct, patchProductTranslations,
-      sizeCharts, addSizeChart, updateSizeChart, deleteSizeChart,
+      sizeCharts, addSizeChart, updateSizeChart, deleteSizeChart, patchSizeChartTranslations,
       shippingZones, addShippingZone, updateShippingZone, deleteShippingZone,
       coupons, addCoupon, updateCoupon, deleteCoupon,
       storeSettings
     }),
-    [products, catalogReady, seedCatalog, sizeCharts, shippingZones, coupons, storeSettings, addProduct, updateProduct, updateProductPrice, deleteProduct, patchProductTranslations, addSizeChart, updateSizeChart, deleteSizeChart, addShippingZone, updateShippingZone, deleteShippingZone, addCoupon, updateCoupon, deleteCoupon]
+    [products, catalogReady, seedCatalog, sizeCharts, shippingZones, coupons, storeSettings, addProduct, updateProduct, updateProductPrice, deleteProduct, patchProductTranslations, addSizeChart, updateSizeChart, deleteSizeChart, patchSizeChartTranslations, addShippingZone, updateShippingZone, deleteShippingZone, addCoupon, updateCoupon, deleteCoupon]
   );
 
   return (
