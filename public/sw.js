@@ -1,5 +1,8 @@
 // public/sw.js
-const CACHE_NAME = "maison-pwa-cache-v1";
+// v2: the fetch handler no longer caches API responses, and the bump purges
+// any /api/* JSON previously stored under v1 (which could serve stale admin
+// and storefront data after a successful write).
+const CACHE_NAME = "maison-pwa-cache-v2";
 const ASSETS_TO_CACHE = [
   "/",
   "/shop",
@@ -36,6 +39,9 @@ self.addEventListener("activate", (event) => {
 // 3. Network-First Caching Strategy with Offline Fallback
 self.addEventListener("fetch", (event) => {
   if (event.request.method !== "GET") return;
+
+  const requestUrl = new URL(event.request.url);
+  if (requestUrl.origin !== self.location.origin || requestUrl.pathname.startsWith("/api/")) return;
 
   event.respondWith(
     fetch(event.request)
