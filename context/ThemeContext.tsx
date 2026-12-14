@@ -11,6 +11,7 @@ import type {
 import { createContext, useContext, useState, useEffect, useCallback, useMemo } from "react";
 import type { ThemeSettings} from "@/types/theme";
 import { DEFAULT_THEME } from "@/types/theme";
+import { sanitizeThemeSettings } from "@/lib/theme-settings";
 import { useTheme } from "next-themes";
 
 interface ThemeContextType {
@@ -20,7 +21,8 @@ interface ThemeContextType {
   exportSettings: () => string;
   importSettings: (json: string) => boolean;
   isDirty: boolean;
-  saveSettings: () => Promise<void>;
+  isSaving: boolean;
+  saveSettings: () => Promise<boolean>;
 }
 
 interface ThemeProviderProps {
@@ -38,22 +40,17 @@ const BUTTON_RADIUS_MAP = {
   pill: "9999px",
 };
 
-// Validates that a color string is non-empty and within a reasonable length.
-const isValidColorString = (color: unknown): boolean => {
-  return typeof color === "string" && color.trim().length >= 3 && color.trim().length <= 32;
-};
-
 export function ThemeProvider({ children, initialTheme }: ThemeProviderProps) {
   // Initialize theme settings from server props, localStorage, or defaults.
   const [settings, setSettings] = useState<ThemeSettings>(() => {
     if (initialTheme) {
-      return { ...DEFAULT_THEME, ...initialTheme };
+      return sanitizeThemeSettings(initialTheme);
     }
     if (typeof window !== "undefined") {
       const stored = localStorage.getItem(STORAGE_KEY);
       if (stored) {
         try {
-          return { ...DEFAULT_THEME, ...JSON.parse(stored) };
+          return sanitizeThemeSettings(JSON.parse(stored));
         } catch (_) {}
       }
     }
@@ -62,6 +59,7 @@ export function ThemeProvider({ children, initialTheme }: ThemeProviderProps) {
 
   const [isDirty, setIsDirty] = useState(false);
   const [isLoaded, setIsLoaded] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
   const { setTheme } = useTheme();
 
   // Applies the theme settings to the document root as CSS custom properties and classes.
@@ -81,10 +79,9 @@ export function ThemeProvider({ children, initialTheme }: ThemeProviderProps) {
         BUTTON_RADIUS_MAP[theme.buttonStyle] || "0.5rem"
       );
 
-      // Sync dark mode state with next-themes.
-      if (!theme.enableDarkMode) {
-        setTheme("light");
-      }
+      // Sync dark mode state with next-themes in both directions so
+      // re-enabling dark mode restores the dark palette without a reload.
+      setTheme(theme.enableDarkMode ? "dark" : "light");
 
       // Apply layout class.
       root.classList.remove("layout-full-width", "layout-boxed");
@@ -112,7 +109,7 @@ export function ThemeProvider({ children, initialTheme }: ThemeProviderProps) {
   // Loads theme from server (database) or falls back to localStorage.
   useEffect(() => {
     if (initialTheme) {
-      const merged = { ...DEFAULT_THEME, ...initialTheme };
+      const merged = sanitizeThemeSettings(initialTheme);
       setSettings(merged);
       applyTheme(merged);
       setIsLoaded(true);
@@ -124,7 +121,7 @@ export function ThemeProvider({ children, initialTheme }: ThemeProviderProps) {
         const res = await fetch("/api/admin/theme-settings");
         if (res.ok) {
           const dbTheme = await res.json();
-          const merged = { ...DEFAULT_THEME, ...dbTheme };
+          const merged = sanitizeThemeSettings(dbTheme);
           setSettings(merged);
           applyTheme(merged);
         }
@@ -132,7 +129,7 @@ export function ThemeProvider({ children, initialTheme }: ThemeProviderProps) {
         const stored = localStorage.getItem(STORAGE_KEY);
         if (stored) {
           try {
-            const merged = { ...DEFAULT_THEME, ...JSON.parse(stored) };
+            const merged = sanitizeThemeSettings(JSON.parse(stored));
             setSettings(merged);
             applyTheme(merged);
           } catch (_) {}
@@ -187,48 +184,7 @@ export function ThemeProvider({ children, initialTheme }: ThemeProviderProps) {
         return false;
       }
 
-      // Validate and sanitize each property, falling back to defaults for invalid values.
-      const validatedTheme: ThemeSettings = {
-        primaryColor: isValidColorString(parsed.primaryColor)
-          ? parsed.primaryColor.trim()
-          : DEFAULT_THEME.primaryColor,
-        secondaryColor: isValidColorString(parsed.secondaryColor)
-          ? parsed.secondaryColor.trim()
-          : DEFAULT_THEME.secondaryColor,
-        accentColor: isValidColorString(parsed.accentColor)
-          ? parsed.accentColor.trim()
-          : DEFAULT_THEME.accentColor,
-        fontFamily:
-          typeof parsed.fontFamily === "string" && parsed.fontFamily.trim()
-            ? parsed.fontFamily
-            : DEFAULT_THEME.fontFamily,
-        layout: ["full-width", "boxed"].includes(parsed.layout)
-          ? parsed.layout
-          : DEFAULT_THEME.layout,
-        headerStyle: ["default", "overlay", "sticky"].includes(parsed.headerStyle)
-          ? parsed.headerStyle
-          : DEFAULT_THEME.headerStyle,
-        buttonStyle: ["rounded", "square", "pill"].includes(parsed.buttonStyle)
-          ? parsed.buttonStyle
-          : DEFAULT_THEME.buttonStyle,
-        cardStyle: ["shadow", "border", "elevated"].includes(parsed.cardStyle)
-          ? parsed.cardStyle
-          : DEFAULT_THEME.cardStyle,
-        enableDarkMode:
-          typeof parsed.enableDarkMode === "boolean"
-            ? parsed.enableDarkMode
-            : DEFAULT_THEME.enableDarkMode,
-        enableBackToTop:
-          typeof parsed.enableBackToTop === "boolean"
-            ? parsed.enableBackToTop
-            : DEFAULT_THEME.enableBackToTop,
-        enableStickyHeader:
-          typeof parsed.enableStickyHeader === "boolean"
-            ? parsed.enableStickyHeader
-            : DEFAULT_THEME.enableStickyHeader,
-      };
-
-      setSettings(validatedTheme);
+      setSettings(sanitizeThemeSettings(parsed));
       setIsDirty(true);
       return true;
     } catch (_) {
@@ -236,8 +192,11 @@ export function ThemeProvider({ children, initialTheme }: ThemeProviderProps) {
     }
   }, []);
 
-  // Persists the current theme settings to the database via API.
-  const saveSettings = useCallback(async () => {
+  // Persists the current theme settings to the database via API. Returns
+  // whether the server actually accepted the payload so the caller can
+  // surface failures instead of a false success toast.
+  const saveSettings = useCallback(async (): Promise<boolean> => {
+    setIsSaving(true);
     try {
       const res = await fetch("/api/admin/theme-settings", {
         method: "PATCH",
@@ -247,9 +206,14 @@ export function ThemeProvider({ children, initialTheme }: ThemeProviderProps) {
 
       if (res.ok) {
         setIsDirty(false);
+        return true;
       }
+      return false;
     } catch (err) {
       console.error("Failed to save theme settings to DB:", err);
+      return false;
+    } finally {
+      setIsSaving(false);
     }
   }, [settings]);
 
@@ -261,9 +225,10 @@ export function ThemeProvider({ children, initialTheme }: ThemeProviderProps) {
       exportSettings,
       importSettings,
       isDirty,
+      isSaving,
       saveSettings,
     }),
-    [settings, updateSetting, resetToDefaults, exportSettings, importSettings, isDirty, saveSettings]
+    [settings, updateSetting, resetToDefaults, exportSettings, importSettings, isDirty, isSaving, saveSettings]
   );
 
   return (

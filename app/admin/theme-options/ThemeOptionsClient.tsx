@@ -12,11 +12,12 @@ import { useState } from "react";
 import { useThemeSettings } from "@/context/ThemeContext";
 import { useFeedback } from "@/context/FeedbackContext";
 import type { LayoutOption, HeaderStyle, ButtonStyle, CardStyle } from "@/types/theme";
+import { isValidThemeColor } from "@/lib/theme-settings";
 import { Save, RotateCcw, Upload, Download, CheckCircle2, FileCode } from "lucide-react";
 
 export default function ThemeOptionsPage() {
-  const { settings, updateSetting, resetToDefaults, exportSettings, importSettings, isDirty, saveSettings } = useThemeSettings();
-  const { showToast } = useFeedback(); 
+  const { settings, updateSetting, resetToDefaults, exportSettings, importSettings, isDirty, isSaving, saveSettings } = useThemeSettings();
+  const { showToast, showConfirm } = useFeedback(); 
   const [importText, setImportText] = useState("");
   const [importSuccess, setImportSuccess] = useState(false);
 
@@ -98,20 +99,35 @@ export default function ThemeOptionsPage() {
           )}
           <button
             type="button"
-            onClick={resetToDefaults}
+            onClick={() =>
+              showConfirm({
+                title: "Reset theme to defaults?",
+                message: "All unsaved preview changes will be discarded and the default palette will be loaded. Click Save Changes afterwards to persist the defaults.",
+                onConfirm: () => {
+                  resetToDefaults();
+                  showToast("Theme reset to defaults in preview. Click Save to apply.", "info");
+                },
+              })
+            }
             className="px-4 py-2 border border-[var(--border)] hover:border-red-500 text-[var(--text)]/80 hover:text-red-500 text-[10px] font-bold uppercase tracking-widest rounded-xl transition-colors flex items-center gap-1.5 cursor-pointer active:scale-95"
           >
             <RotateCcw size={12} /> Reset Defaults
           </button>
           <button
             type="button"
+            disabled={isSaving}
             onClick={async () => {
-              await saveSettings(); 
-              showToast("Theme configuration applied and saved successfully.", "success");
+              const ok = await saveSettings();
+              showToast(
+                ok
+                  ? "Theme configuration applied and saved successfully."
+                  : "Failed to save theme settings. Please try again.",
+                ok ? "success" : "error"
+              );
             }}
-            className="px-6 py-2.5 bg-[var(--gold)] text-black hover:bg-black hover:text-[var(--gold)] text-[10px] font-bold uppercase tracking-widest rounded-xl transition-all flex items-center gap-1.5 cursor-pointer shadow-md active:scale-95 border border-transparent hover:border-[var(--gold)]"
+            className="px-6 py-2.5 bg-[var(--gold)] text-black hover:bg-black hover:text-[var(--gold)] text-[10px] font-bold uppercase tracking-widest rounded-xl transition-all flex items-center gap-1.5 cursor-pointer shadow-md active:scale-95 border border-transparent hover:border-[var(--gold)] disabled:opacity-60 disabled:cursor-not-allowed"
           >
-            <Save size={12} /> Save Changes
+            <Save size={12} /> {isSaving ? "Saving..." : "Save Changes"}
           </button>
         </div>
       </div>
@@ -312,14 +328,20 @@ function ColorPicker({ label, value, onChange }: { label: string; value: string;
         <input
           type="color"
           value={value}
-          onChange={(e) => onChange(e.target.value)}
+          onChange={(e) => {
+            if (isValidThemeColor(e.target.value)) onChange(e.target.value);
+          }}
           className="w-8 h-8 p-0 border border-[var(--border)] rounded cursor-pointer bg-transparent"
         />
         <input
           type="text"
           value={value}
-          onChange={(e) => onChange(e.target.value)}
-          className="w-20 bg-[var(--bg)] border border-[var(--border)] rounded px-2 py-1 text-xs text-[var(--text)] focus:outline-none focus:border-[var(--gold)] font-mono uppercase"
+          onChange={(e) => {
+            if (isValidThemeColor(e.target.value)) onChange(e.target.value);
+          }}
+          className={`w-20 bg-[var(--bg)] border rounded px-2 py-1 text-xs text-[var(--text)] focus:outline-none font-mono uppercase ${
+            isValidThemeColor(value) ? "border-[var(--border)] focus:border-[var(--gold)]" : "border-red-500"
+          }`}
         />
       </div>
     </div>
