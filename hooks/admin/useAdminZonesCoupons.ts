@@ -14,7 +14,7 @@ import type {
 export function useAdminZonesCoupons() {
 
   const { addShippingZone, updateShippingZone, coupons, addCoupon, updateCoupon, shippingZones, deleteShippingZone, deleteCoupon } = useProducts();
-  const { showToast } = useFeedback();
+  const { showToast, showConfirm } = useFeedback();
 
   // ----- Shipping zones & coupons -----
   const [newZoneName, setNewZoneName] = useState("");
@@ -36,30 +36,74 @@ export function useAdminZonesCoupons() {
   };
 
   // `extraData` lets the ShippingTab override the default 2–3 day delivery window.
-  const handleCreateZone = (e: React.FormEvent, extraData?: { deliveryDaysMin: number; deliveryDaysMax: number }) => {
+  const handleCreateZone = async (e: React.FormEvent, extraData?: { deliveryDaysMin: number; deliveryDaysMax: number }) => {
     e.preventDefault();
-    if (!newZoneName || newZoneTax === "" || newZoneShipping === "") {
+    const regionName = newZoneName.trim();
+    if (!regionName || newZoneTax === "" || newZoneShipping === "") {
       showToast("Please complete all regional configuration fields.", "error");
       return;
     }
+    const taxRate = Number(newZoneTax);
+    const shippingCharge = Number(newZoneShipping);
+    if (taxRate < 0 || taxRate > 100 || shippingCharge < 0) {
+      showToast("Tax rate must be 0-100 and shipping charge cannot be negative.", "error");
+      return;
+    }
+    const deliveryDaysMin = extraData?.deliveryDaysMin ?? 2;
+    const deliveryDaysMax = extraData?.deliveryDaysMax ?? 3;
+    if (deliveryDaysMax < deliveryDaysMin) {
+      showToast("Max delivery days cannot be earlier than min delivery days.", "error");
+      return;
+    }
+    const duplicate = shippingZones.some(
+      (z) => z.id !== editingZone?.id && z.regionName.trim().toLowerCase() === regionName.toLowerCase()
+    );
+    if (duplicate) {
+      showToast(`A zone named "${regionName}" already exists.`, "error");
+      return;
+    }
     const zonePayload = {
-      regionName: newZoneName,
-      taxRate: Number(newZoneTax),
-      shippingCharge: Number(newZoneShipping),
-      deliveryDaysMin: extraData?.deliveryDaysMin ?? 2,
-      deliveryDaysMax: extraData?.deliveryDaysMax ?? 3,
+      regionName,
+      taxRate,
+      shippingCharge,
+      deliveryDaysMin,
+      deliveryDaysMax,
     };
     if (editingZone) {
-      updateShippingZone(editingZone.id, zonePayload);
+      const ok = await updateShippingZone(editingZone.id, zonePayload);
+      if (!ok) {
+        showToast("Failed to update the shipping zone. Please try again.", "error");
+        return;
+      }
       showToast("Regional configuration updated successfully.", "success");
       setEditingZone(null);
     } else {
-      addShippingZone(zonePayload);
+      const ok = await addShippingZone(zonePayload);
+      if (!ok) {
+        showToast("Failed to save the shipping zone. Please try again.", "error");
+        return;
+      }
       showToast("Regional shipping & tax configuration saved.", "success");
     }
     setNewZoneName("");
     setNewZoneTax("");
     setNewZoneShipping("");
+  };
+
+  // Deletion is permanent, so it always asks for confirmation first and only
+  // reports success when the server actually removed the row.
+  const handleDeleteZone = (zone: AdminShippingZone) => {
+    showConfirm({
+      title: "Delete shipping zone?",
+      message: `"${zone.regionName}" will be permanently removed from checkout calculations. This cannot be undone.`,
+      onConfirm: async () => {
+        const ok = await deleteShippingZone(zone.id);
+        showToast(
+          ok ? "Shipping zone deleted." : "Failed to delete the shipping zone. Please try again.",
+          ok ? "info" : "error"
+        );
+      },
+    });
   };
 
   const handleCreateCoupon = async (e: React.FormEvent) => {
@@ -125,6 +169,7 @@ export function useAdminZonesCoupons() {
     setEditingCoupon,
     handleEditZoneClick,
     handleCreateZone,
+    handleDeleteZone,
     handleCreateCoupon,
     handleEditCouponClick,
     addShippingZone,

@@ -38,9 +38,9 @@ interface ProductsContextType {
   deleteSizeChart: (id: string) => void;
 
   shippingZones: ShippingZone[];
-  addShippingZone: (zone: Omit<ShippingZone, "id">) => void;
-  updateShippingZone: (id: string, updatedZone: Partial<ShippingZone>) => void;
-  deleteShippingZone: (id: string) => void;
+  addShippingZone: (zone: Omit<ShippingZone, "id">) => Promise<boolean>;
+  updateShippingZone: (id: string, updatedZone: Partial<ShippingZone>) => Promise<boolean>;
+  deleteShippingZone: (id: string) => Promise<boolean>;
 
   coupons: Coupon[];
   addCoupon: (coupon: Omit<Coupon, "id">) => Promise<boolean>;
@@ -411,7 +411,7 @@ export function ProductsProvider({ children, initialStoreSettings }: ProductsPro
   }, []);
 
   // Shipping zone CRUD operations.
-  const addShippingZone = useCallback(async (zone: Omit<ShippingZone, "id">) => {
+  const addShippingZone = useCallback(async (zone: Omit<ShippingZone, "id">): Promise<boolean> => {
     try {
       const response = await fetch("/api/shipping-zones", {
         method: "POST",
@@ -421,13 +421,16 @@ export function ProductsProvider({ children, initialStoreSettings }: ProductsPro
       if (response.ok) {
         const data = await response.json();
         setShippingZones((prev) => [...prev, data]);
+        return true;
       }
+      return false;
     } catch (e) {
       console.error(e);
+      return false;
     }
   }, []);
 
-  const updateShippingZone = useCallback(async (id: string, updatedZone: Partial<ShippingZone>) => {
+  const updateShippingZone = useCallback(async (id: string, updatedZone: Partial<ShippingZone>): Promise<boolean> => {
     try {
       const response = await fetch("/api/shipping-zones", {
         method: "PATCH",
@@ -437,21 +440,27 @@ export function ProductsProvider({ children, initialStoreSettings }: ProductsPro
       if (response.ok) {
         const data = await response.json();
         setShippingZones((prev) => prev.map((z) => (z.id === id ? data : z)));
+        return true;
       }
+      return false;
     } catch (e) {
       console.error(e);
+      return false;
     }
   }, []);
 
-  const deleteShippingZone = useCallback(async (id: string) => {
-    if (id === "zone-default") return;
+  const deleteShippingZone = useCallback(async (id: string): Promise<boolean> => {
+    if (id === "zone-default") return false;
     try {
       const response = await fetch(`/api/shipping-zones?id=${id}`, { method: "DELETE" });
       if (response.ok) {
         setShippingZones((prev) => prev.filter((z) => z.id !== id));
+        return true;
       }
+      return false;
     } catch (e) {
       console.error(e);
+      return false;
     }
   }, []);
 
