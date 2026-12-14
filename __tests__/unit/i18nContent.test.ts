@@ -318,7 +318,7 @@ describe("language gate and field whitelist", () => {
   });
 
   it("keeps whitelisted fields aligned with the resolver output", () => {
-    expect(Object.keys(TRANSLATABLE_FIELDS)).toEqual(["heroSlide", "blogPost", "product", "lookbook", "faq", "footerConfig", "headerNav", "trustBadges", "videoBanner", "aboutPage", "faqPage", "contactPage", "privacyPage", "termsPage", "refundPage", "outlet", "gatewayConfig", "campaignConfig", "storeSetting"]);
+    expect(Object.keys(TRANSLATABLE_FIELDS)).toEqual(["heroSlide", "blogPost", "product", "lookbook", "faq", "footerConfig", "headerNav", "trustBadges", "videoBanner", "aboutPage", "faqPage", "contactPage", "privacyPage", "termsPage", "refundPage", "outlet", "gatewayConfig", "campaignConfig", "categoryConfig", "storeSetting"]);
     expect(TRANSLATABLE_FIELDS.blogPost).toEqual(["title", "excerpt", "content"]);
     expect(TRANSLATABLE_FIELDS.product).toEqual([
       "title",
@@ -338,6 +338,8 @@ describe("language gate and field whitelist", () => {
       expect(localizeText(slideWithOverrides, "bn", field, `base-${field}`)).toBeTruthy()
     );
     expect(TRANSLATABLE_FIELDS.outlet).toEqual(["name", "city", "address"]);
+    expect(TRANSLATABLE_FIELDS.categoryConfig).toEqual(["categoryCustomConfig"]);
+    expect(STORE_SETTING_TRANSLATION_MODELS.has("categoryConfig")).toBe(true);
   });
 
   describe("outlet translations", () => {
@@ -423,6 +425,67 @@ describe("language gate and field whitelist", () => {
     it("falls back to the base text for missing or cleared overrides", () => {
       expect(localizeText(settings, "ar", "dealBadge", "Deal of the Day")).toBe("Deal of the Day");
       expect(localizeText(settings, "en", "flashTitle", "Flash Sale")).toBe("Flash Sale");
+    });
+  });
+
+  describe("category translations", () => {
+    const bnConfig = JSON.stringify([
+      { categoryName: "Jewelry", customTitle: "গহনা সংগ্রহ" },
+      { categoryName: "watches", customTitle: "ঘড়ি" },
+    ]);
+    const settings = {
+      id: "store-config-default",
+      translations: {
+        bn: { categoryCustomConfig: bnConfig },
+        ar: {
+          categoryCustomConfig: JSON.stringify([
+            { categoryName: "Jewelry", customTitle: "المجوهرات" },
+          ]),
+        },
+      },
+    };
+
+    const localizedTitles = (lang: "bn" | "ar") => {
+      const raw = localizeText(settings, lang, "categoryCustomConfig", "");
+      const map = new Map<string, string>();
+      if (!raw) return map;
+      const parsed = JSON.parse(raw) as Array<{ categoryName: string; customTitle: string }>;
+      for (const item of parsed) {
+        if (item.categoryName && item.customTitle) {
+          map.set(item.categoryName.trim().toLowerCase(), item.customTitle.trim());
+        }
+      }
+      return map;
+    };
+
+    it("delivers per-language custom display titles for the category showcase", () => {
+      const bnTitles = localizedTitles("bn");
+      expect(bnTitles.get("jewelry")).toBe("গহনা সংগ্রহ");
+      expect(bnTitles.get("watches")).toBe("ঘড়ি");
+      expect(localizedTitles("ar").get("jewelry")).toBe("المجوهرات");
+    });
+
+    it("falls back to the base title for missing or cleared overrides", () => {
+      const bnTitles = localizedTitles("bn");
+      expect(bnTitles.get("leather goods") ?? "Leather Goods").toBe("Leather Goods");
+      expect(localizeText(settings, "en", "categoryCustomConfig", "")).toBe("");
+    });
+
+    it("tolerates malformed JSON the same way as the storefront resolver", () => {
+      const malformed = { id: "store-config-default", translations: { bn: { categoryCustomConfig: "{not-json" } } };
+      const raw = localizeText(malformed, "bn", "categoryCustomConfig", "");
+      const map = new Map<string, string>();
+      try {
+        const parsed = JSON.parse(raw || "");
+        for (const item of Array.isArray(parsed) ? parsed : []) {
+          if (item?.categoryName && item?.customTitle) {
+            map.set(item.categoryName.trim().toLowerCase(), item.customTitle.trim());
+          }
+        }
+      } catch {
+        expect(map.size).toBe(0);
+      }
+      expect(map.size).toBe(0);
     });
   });
 

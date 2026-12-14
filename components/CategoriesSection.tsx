@@ -9,6 +9,7 @@ import type {StoreSettings,  Product } from "@/types/ecommerce";
 import { CurtainReveal } from "@/components/CurtainReveal";
 import { KineticTitle } from "@/components/KineticTitle";
 import { useTranslation } from "@/context/LanguageContext";
+import { localizeText } from "@/lib/i18n-content";
 
 interface CategoryCustomOverride {
   categoryName: string;
@@ -45,7 +46,7 @@ export function CategoriesSection({
   title,
   subtitle,
 }: CategoriesSectionProps) {
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
   const sectionTitle = title || t("home.categoriesTitle", "Curated Categories");
   const sectionSubtitle = subtitle || t("home.categoriesSubtitle", "Lifestyle & Collections");
   const masterpieceLabel = t("home.masterpiece", "Masterpiece");
@@ -154,6 +155,35 @@ export function CategoriesSection({
     };
   }, [products, storeSettings?.categoryCustomConfig]);
 
+  // Per-language custom display titles delivered through the categoryConfig
+  // translations model: a JSON array of { categoryName, customTitle } entries
+  // keyed case-insensitively by the same lookup keys as the English overrides.
+  const localizedCategoryTitles = useMemo<Map<string, string>>(() => {
+    const map = new Map<string, string>();
+    const raw = localizeText(storeSettings, language, "categoryCustomConfig", "");
+    if (!raw) return map;
+    try {
+      const parsed: unknown = JSON.parse(raw);
+      if (Array.isArray(parsed)) {
+        for (const item of parsed) {
+          if (
+            item &&
+            typeof item === "object" &&
+            typeof (item as { categoryName?: unknown }).categoryName === "string" &&
+            typeof (item as { customTitle?: unknown }).customTitle === "string"
+          ) {
+            const key = ((item as { categoryName: string }).categoryName || "").trim().toLowerCase();
+            const value = ((item as { customTitle: string }).customTitle || "").trim();
+            if (key && value) map.set(key, value);
+          }
+        }
+      }
+    } catch {
+      return map;
+    }
+    return map;
+  }, [storeSettings, language]);
+
   // Construct card payload based on active filter tab
   const displayCategoryCards = useMemo<CategoryCardItem[]>(() => {
     if (selectedCategoryTab === "All") {
@@ -162,7 +192,7 @@ export function CategoriesSection({
 
         return {
           id: `main-${main.mainName}`,
-          title: override?.customTitle || main.mainName,
+          title: localizedCategoryTitles.get(main.mainName.trim().toLowerCase()) || override?.customTitle || main.mainName,
           subtitle: override?.customSubtitle || masterpieceCountLabel(main.totalCount),
           badge: override?.customBadge || (main.subCategories.length > 0 ? t("home.subCategoriesBadge", "Sub-Categories") : t("home.mainCollectionBadge", "Main Collection")),
           countIndex: String(idx + 1).padStart(2, "0"),
@@ -183,7 +213,7 @@ export function CategoriesSection({
 
         return {
           id: `sub-${selectedMainData.mainName}-${sub.subName}`,
-          title: override?.customTitle || sub.subName,
+          title: localizedCategoryTitles.get(subKey) || override?.customTitle || sub.subName,
           subtitle: override?.customSubtitle || masterpieceCountLabel(sub.count),
           badge: override?.customBadge || t("home.collectionOf", "{name} Collection").replace("{name}", selectedMainData.mainName),
           countIndex: String(idx + 1).padStart(2, "0"),
@@ -200,7 +230,7 @@ export function CategoriesSection({
       return [
         {
           id: `main-${selectedMainData.mainName}`,
-          title: override?.customTitle || selectedMainData.mainName,
+          title: localizedCategoryTitles.get(selectedMainData.mainName.trim().toLowerCase()) || override?.customTitle || selectedMainData.mainName,
           subtitle: override?.customSubtitle || masterpieceCountLabel(selectedMainData.totalCount),
           badge: override?.customBadge || t("home.mainCollectionBadge", "Main Collection"),
           countIndex: "01",
@@ -214,7 +244,7 @@ export function CategoriesSection({
     }
 
     return [];
-  }, [selectedCategoryTab, mainCategoriesMap, customOverridesMap, t, masterpieceCountLabel]);
+  }, [selectedCategoryTab, mainCategoriesMap, customOverridesMap, localizedCategoryTitles, t, masterpieceCountLabel]);
 
   // Synchronize scroll progress bar with RAF
   const handleScroll = useCallback(() => {
