@@ -15,13 +15,7 @@ import { revalidateTag, revalidatePath } from "next/cache";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { handleApiError } from "@/lib/error-handler";
-import { getStoreStats, isHybridStat } from "@/lib/stats";
-
-type StatsCounterRow = {
-  id?: string;
-  value?: number;
-  baseValue?: number;
-} & Record<string, unknown>;
+import { getStoreStats, sanitizeStatsCounters } from "@/lib/stats";
 
 export const dynamic = "force-dynamic";
 const STORE_CONFIG_ID = "store-config-default";
@@ -41,7 +35,12 @@ const StatsPatchSchema = z.union([
 export async function GET(request: Request) {
   try {
     const { searchParams } = new URL(request.url);
-    const forAdminConfig = searchParams.get("admin") === "true";
+    // The isolated base values (un-inflated hybrid numbers) are only served
+    // to authenticated admins; anonymous callers always receive the public
+    // storefront view so the base figures never leak.
+    const session = await getServerSession(authOptions);
+    const forAdminConfig =
+      searchParams.get("admin") === "true" && session?.user?.role === "admin";
 
     const stats = await getStoreStats(forAdminConfig);
 
@@ -60,24 +59,17 @@ export async function PATCH(request: Request) {
   try {
     const body = StatsPatchSchema.parse(await request.json());
 
-    // Sanitize and persist only the base value for hybrid counters to
-    // prevent inflation.
-    const sanitizedCounters = Array.isArray(body)
-      ? body.map((item: StatsCounterRow) => {
-          if (isHybridStat(item as { hybrid?: boolean; id: string })) {
-            const base = Math.max(
-              0,
-              Number(item.baseValue !== undefined ? item.baseValue : item.value) || 0
-            );
-            return {
-              ...item,
-              value: base,
-              baseValue: base,
-            };
-          }
-          return item;
-        })
-      : body;
+    // Server-side sanitization: label-less/duplicate counters are dropped,
+    // labels and affixes are length-capped, numbers clamp to non-negative
+    // integers, and hybrid counters persist only the isolated base value so
+    // inflated totals can never compound.
+    const sanitizedCounters = sanitizeStatsCounters(body);
+    if (sanitizedCounters.length === 0) {
+      return NextResponse.json(
+        { error: "At least one counter with a label is required." },
+        { status: 400 }
+      );
+    }
 
     const existing = await prisma.storeSetting.findUnique({ where: { id: STORE_CONFIG_ID } });
 

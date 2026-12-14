@@ -16,6 +16,7 @@ export const StatsConfigPanel = ({ active }: { active: boolean }) => {
     setAdminStats,
     isSavingStats,
     handleSaveStats,
+    isStatsDirty,
   } = useAdminStatsConfig();
 
   if (!active) return null;
@@ -25,6 +26,7 @@ export const StatsConfigPanel = ({ active }: { active: boolean }) => {
       adminStats={adminStats}
       handleSaveStats={handleSaveStats}
       isSavingStats={isSavingStats}
+      isStatsDirty={isStatsDirty}
       setAdminStats={setAdminStats}
     />
   );

@@ -4,38 +4,28 @@
 // section. Used by both the REST endpoint (app/api/stats/route.ts) and the
 // server-rendered homepage (app/page.tsx) so the storefront HTML contains
 // the real counters on first paint instead of waiting for a client fetch.
+// The client-safe primitives (defaults, hybrid flag, sanitization) live in
+// lib/stats-config.ts and are re-exported here for existing consumers.
 
 import { prisma } from "@/lib/prisma";
 import type { AdminStatItem } from "@/types/admin";
+import { DEFAULT_STATS, isHybridStat, sanitizeStatsCounters } from "@/lib/stats-config";
+
+export { DEFAULT_STATS, isHybridStat, sanitizeStatsCounters };
 
 const STORE_CONFIG_ID = "store-config-default";
 
-// Starter template surfaced only inside the admin configuration tab while
-// nothing has been configured yet — never fabricated for the public store.
-export const DEFAULT_STATS: AdminStatItem[] = [
-  { id: "stat-1", value: 50000, baseValue: 50000, hybrid: true, label: "VIP Patrons", prefix: "", suffix: "+" },
-  { id: "stat-2", value: 120, label: "Countries Delivered", prefix: "", suffix: "+" },
-  { id: "stat-3", value: 100, label: "Secure Escrow", prefix: "$", suffix: "M+" },
-  { id: "stat-4", value: 30, label: "Years of Heritage", prefix: "", suffix: "+" },
-];
-
-// A counter participates in the hybrid calculation (configured base + real
-// registered users) when flagged, with the legacy `stat-1` id kept as a
-// fallback for stores configured before the flag existed.
-export function isHybridStat(item: Pick<AdminStatItem, "hybrid" | "id">): boolean {
-  return item.hybrid === true || item.id === "stat-1";
-}
-
 // Accepts the raw statsConfig blob (string or object) and returns the
-// configured counters array; unparseable or wrong-shaped data yields [].
+// sanitized configured counters array; unparseable or wrong-shaped data
+// yields [].
 export function parseStatsConfig(raw: unknown): AdminStatItem[] {
   if (raw === null || raw === undefined) return [];
   try {
     const parsed = typeof raw === "string" ? JSON.parse(raw) : raw;
 
-    if (Array.isArray(parsed)) return parsed as AdminStatItem[];
+    if (Array.isArray(parsed)) return sanitizeStatsCounters(parsed);
     if (parsed && typeof parsed === "object" && Array.isArray((parsed as { counters?: unknown }).counters)) {
-      return (parsed as { counters: AdminStatItem[] }).counters;
+      return sanitizeStatsCounters((parsed as { counters: AdminStatItem[] }).counters);
     }
   } catch {}
 

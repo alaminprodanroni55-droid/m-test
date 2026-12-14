@@ -654,6 +654,7 @@ export interface StatsConfigTabProps {
   adminStats: AdminStatItem[];
   handleSaveStats: () => void;
   isSavingStats: boolean;
+  isStatsDirty?: boolean;
   setAdminStats: Dispatch<SetStateAction<AdminStatItem[]>>;
 }
 
