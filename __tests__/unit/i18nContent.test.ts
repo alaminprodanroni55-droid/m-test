@@ -318,7 +318,7 @@ describe("language gate and field whitelist", () => {
   });
 
   it("keeps whitelisted fields aligned with the resolver output", () => {
-    expect(Object.keys(TRANSLATABLE_FIELDS)).toEqual(["heroSlide", "blogPost", "product", "lookbook", "faq", "footerConfig", "headerNav", "trustBadges", "videoBanner", "aboutPage", "faqPage", "contactPage", "privacyPage", "termsPage", "refundPage", "outlet", "gatewayConfig", "campaignConfig", "categoryConfig", "paymentMethod", "sizeChart", "storeSetting"]);
+    expect(Object.keys(TRANSLATABLE_FIELDS)).toEqual(["heroSlide", "blogPost", "product", "lookbook", "faq", "footerConfig", "headerNav", "trustBadges", "videoBanner", "aboutPage", "faqPage", "contactPage", "privacyPage", "termsPage", "refundPage", "outlet", "gatewayConfig", "campaignConfig", "categoryConfig", "newsletter", "paymentMethod", "sizeChart", "storeSetting"]);
     expect(TRANSLATABLE_FIELDS.blogPost).toEqual(["title", "excerpt", "content"]);
     expect(TRANSLATABLE_FIELDS.product).toEqual([
       "title",
@@ -532,5 +532,46 @@ describe("language gate and field whitelist", () => {
     expect(sanitizeTranslationValues("aboutPage", { aboutRootsTitle: " গল্প " })).toEqual({ aboutRootsTitle: "গল্প" });
     expect(sanitizeTranslationValues("faqPage", { faqKicker: "  প্রশ্ন  ", rogue: "nope" })).toEqual({ faqKicker: "প্রশ্ন" });
     expect(sanitizeTranslationValues("footerConfig", { aboutRootsTitle: " গল্প " })).toEqual({});
+  });
+
+  it("registers the newsletter model as a store-setting section with its own fields", () => {
+    expect(STORE_SETTING_TRANSLATION_MODELS.has("newsletter")).toBe(true);
+    expect(TRANSLATABLE_FIELDS.newsletter).toEqual([
+      "newsletterTitle",
+      "newsletterSubtitle",
+      "newsletterDesc",
+      "newsletterCtaText",
+    ]);
+  });
+
+  it("sanitizes newsletter translation values with the newsletter whitelist and caps", () => {
+    const clean = sanitizeTranslationValues("newsletter", {
+      newsletterTitle: "  বিশেষ সাবস্ক্রিপশন অফার  ",
+      newsletterCtaText: " এখনই যোগ দিন ",
+      rogueField: "nope",
+    });
+    expect(clean).toEqual({
+      newsletterTitle: "বিশেষ সাবস্ক্রিপশন অফার",
+      newsletterCtaText: "এখনই যোগ দিন",
+    });
+
+    const capped = sanitizeTranslationValues("newsletter", {
+      newsletterDesc: " x ".repeat(900),
+    });
+    expect(capped.newsletterDesc!.length).toBeLessThanOrEqual(2000);
+  });
+
+  it("resolves newsletter overrides per language and falls back to the English base", () => {
+    const settings = {
+      newsletterTitle: "Unlock 10% Off Your First Order",
+      translations: {
+        bn: { newsletterTitle: "প্রথম অর্ডারে ১০% ছাড়", newsletterCtaText: "" },
+      },
+    };
+    expect(localizeText(settings, "bn", "newsletterTitle", "")).toBe("প্রথম অর্ডারে ১০% ছাড়");
+    expect(localizeText(settings, "bn", "newsletterCtaText", "Claim Discount")).toBe("Claim Discount");
+    expect(localizeText(settings, "en", "newsletterTitle", "Unlock 10% Off Your First Order")).toBe(
+      "Unlock 10% Off Your First Order"
+    );
   });
 });

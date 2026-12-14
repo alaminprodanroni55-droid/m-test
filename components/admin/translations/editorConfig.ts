@@ -21,6 +21,7 @@ const MODEL_ENTITIES: Array<{ model: TranslatableModel; key: string; label: stri
   { model: "privacyPage", key: "privacyPage", label: "Privacy Page", fields: TRANSLATABLE_FIELDS.privacyPage },
   { model: "termsPage", key: "termsPage", label: "Terms Page", fields: TRANSLATABLE_FIELDS.termsPage },
   { model: "refundPage", key: "refundPage", label: "Refund Page", fields: TRANSLATABLE_FIELDS.refundPage },
+  { model: "newsletter", key: "newsletter", label: "VIP Newsletter", fields: TRANSLATABLE_FIELDS.newsletter },
 ];
 
 const FIELD_LABELS: Record<string, string> = {
@@ -41,6 +42,10 @@ const FIELD_LABELS: Record<string, string> = {
   footerCopyrightText: "Bottom Copyright Tagline Text",
   footerNavConfig: "Navigation Link Columns",
   headerNavConfig: "Header & Mobile Navigation",
+  newsletterTitle: "Newsletter Main Headline Title",
+  newsletterSubtitle: "Newsletter Section Subtitle / Badge",
+  newsletterDesc: "Newsletter Description",
+  newsletterCtaText: "Newsletter Button Label Text",
   trustBadgesConfig: "Universal Store Trust Badges",
   craftsmanshipTitle: "Video Banner Title",
   craftsmanshipSubtitle: "Video Banner Subtitle",

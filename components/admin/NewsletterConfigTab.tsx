@@ -7,31 +7,10 @@
 
 "use client";
 
-import React from "react";
-
-interface Coupon {
-  id: string;
-  code: string;
-  discountType: "percentage" | "flat";
-  value: number;
-  minSubtotal: number;
-}
-
-interface NewsletterConfigTabProps {
-  handleSaveStoreSettings: (e: React.FormEvent) => void;
-  isSavingSettings: boolean;
-  newsletterCouponCode: string;
-  newsletterCtaText: string;
-  newsletterDesc: string;
-  newsletterSubtitle: string;
-  newsletterTitle: string;
-  setNewsletterCouponCode: (value: string) => void;
-  setNewsletterCtaText: (value: string) => void;
-  setNewsletterDesc: (value: string) => void;
-  setNewsletterSubtitle: (value: string) => void;
-  setNewsletterTitle: (value: string) => void;
-  coupons: Coupon[];
-}
+import React, { useState } from "react";
+import { Globe } from "lucide-react";
+import type { NewsletterConfigTabProps, AdminCoupon as Coupon } from "@/types/admin";
+import NewsletterTranslationsPanel from "./NewsletterTranslationsPanel";
 
 export default function NewsletterConfigTab({
   handleSaveStoreSettings,
@@ -48,6 +27,8 @@ export default function NewsletterConfigTab({
   setNewsletterTitle,
   coupons,
 }: NewsletterConfigTabProps) {
+  const [translationsOpen, setTranslationsOpen] = useState(false);
+
   return (
     <div className="bg-[var(--card-bg)] border border-[var(--border)] rounded-3xl p-6 md:p-8 shadow-sm text-left animate-fadein font-sans space-y-4">
       <div className="border-b border-[var(--border)]/40 pb-3">
@@ -128,6 +109,7 @@ export default function NewsletterConfigTab({
               onChange={(e) => setNewsletterCouponCode(e.target.value)}
               className="w-full bg-[var(--bg)] border border-[var(--border)] rounded px-3 py-2 text-xs font-mono font-bold text-[var(--gold)] focus:outline-none cursor-pointer"
             >
+              <option value="">No voucher — newsletter signup only</option>
               {coupons && coupons.length > 0 ? (
                 coupons.map((c) => (
                   <option key={c.id} value={c.code}>
@@ -141,14 +123,30 @@ export default function NewsletterConfigTab({
           </div>
         </div>
 
-        <button
-          type="submit"
-          disabled={isSavingSettings}
-          className="px-8 py-3 bg-[var(--gold)] text-black hover:bg-black hover:text-[var(--gold)] text-[10px] font-bold uppercase tracking-widest rounded-xl transition-all cursor-pointer disabled:opacity-50 mt-4"
-        >
-          {isSavingSettings ? "Saving..." : "Save Newsletter Settings"}
-        </button>
+        <div className="flex items-center gap-2.5 flex-wrap mt-4">
+          <button
+            type="submit"
+            disabled={isSavingSettings}
+            className="px-8 py-3 bg-[var(--gold)] text-black hover:bg-black hover:text-[var(--gold)] text-[10px] font-bold uppercase tracking-widest rounded-xl transition-all cursor-pointer disabled:opacity-50"
+          >
+            {isSavingSettings ? "Saving..." : "Save Newsletter Settings"}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setTranslationsOpen((prev) => !prev)}
+            className={`px-4 py-3 rounded-xl border font-bold uppercase tracking-wider text-[10px] transition-all cursor-pointer active:scale-95 shadow-sm flex items-center gap-1.5 ${
+              translationsOpen
+                ? "bg-[var(--bg)] text-[var(--text)] border-[var(--gold)]/60"
+                : "bg-[var(--bg)] text-[var(--gold)] border-[var(--gold)]/40 hover:bg-[var(--gold)]/10"
+            }`}
+          >
+            <Globe size={13} /> Content Translations
+          </button>
+        </div>
       </form>
+
+      <NewsletterTranslationsPanel open={translationsOpen} onClose={() => setTranslationsOpen(false)} />
     </div>
   );
 }

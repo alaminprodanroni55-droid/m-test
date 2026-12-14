@@ -339,6 +339,12 @@ export const Footer: FC<FooterProps> = ({ storeSettings: propStoreSettings }) =>
     try {
       const data = await postJson("/api/newsletter", NewsletterResponseSchema, { email: cleanEmail } satisfies NewsletterRequest);
 
+      if (!data.promoCode) {
+        showToast(t("footer.welcomeNoPromo", "🎉 Welcome to our VIP Circle!"), "success");
+        setEmail("");
+        return;
+      }
+
       if (typeof window !== "undefined") {
         localStorage.setItem("maison_applied_coupon", data.promoCode);
       }
@@ -348,7 +354,7 @@ export const Footer: FC<FooterProps> = ({ storeSettings: propStoreSettings }) =>
           '🎉 Welcome! Voucher "{code}" ({discount} Off) granted & saved for checkout!'
         )
           .replace("{code}", data.promoCode)
-          .replace("{discount}", data.discountPercent),
+          .replace("{discount}", data.discountPercent ?? ""),
         "success"
       );
       setEmail("");

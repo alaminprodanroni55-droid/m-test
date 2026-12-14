@@ -15,6 +15,7 @@ import { Mail, Sparkles, ShieldCheck, ArrowRight, Copy, Check, Tag, Lock } from 
 import { useFeedback } from "@/context/FeedbackContext";
 import { useProducts } from "@/context/ProductsContext";
 import { useTranslation } from "@/context/LanguageContext";
+import { localizeText } from "@/lib/i18n-content";
 import type { StoreSettings } from "@/types/ecommerce";
 import type { Coupon } from "@/context/ProductsContext";
 
@@ -34,7 +35,7 @@ export const VIPNewsletter: FC<VIPNewsletterProps> = ({
   description,
 }) => {
   const { storeSettings: contextStoreSettings, coupons: contextCoupons } = useProducts();
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
 
   const hasValue = (v?: string | null) => !!(v && v.trim());
 
@@ -62,7 +63,9 @@ export const VIPNewsletter: FC<VIPNewsletterProps> = ({
   }, []);
 
   // Resolves the actual discount value from the configured coupon code.
-  // Falls back to a default label if the coupon is not found.
+  // Falls back to a default label if the coupon is not found; an empty
+  // configured code means the voucher grant is disabled.
+  const voucherConfigured = hasValue(storeSettings?.newsletterCouponCode);
   const activeCouponCode = storeSettings?.newsletterCouponCode || "WELCOME10";
   const assignedCoupon = coupons?.find(
     (c: Coupon) => c.code.toUpperCase() === activeCouponCode.toUpperCase()
@@ -72,23 +75,34 @@ export const VIPNewsletter: FC<VIPNewsletterProps> = ({
     ? assignedCoupon.discountType === "percentage"
       ? `${assignedCoupon.value}%`
       : `${currency}${assignedCoupon.value}`
-    : "10%";
+    : voucherConfigured
+      ? "10%"
+      : "";
+
+  // Per-language overrides from the store-setting translations column win
+  // over the English base values; empty overrides fall back to the base.
+  const localizedTitle = localizeText(storeSettings, language, "newsletterTitle", "");
+  const localizedSubtitle = localizeText(storeSettings, language, "newsletterSubtitle", "");
+  const localizedDesc = localizeText(storeSettings, language, "newsletterDesc", "");
+  const localizedCta = localizeText(storeSettings, language, "newsletterCtaText", "");
 
   // Replace placeholders in the copy with actual brand and discount values.
   // Admin seeds English defaults when settings are saved (v1.3.8 guard pattern):
   // those defaults are treated as unset so the locale dictionary can translate.
-  const configTitle = title || storeSettings?.newsletterTitle;
+  const configTitle = localizedTitle || title || storeSettings?.newsletterTitle;
   const titleUnset =
     !hasValue(configTitle) ||
     configTitle!.trim() === "Unlock 10% Off Your First Order";
   const displayTitle = titleUnset
-    ? t("home.vipNewsletter.title", "Unlock {discount} Off Your First Order").replace(
-        "{discount}",
-        activeDiscountLabel
-      )
+    ? voucherConfigured
+      ? t("home.vipNewsletter.title", "Unlock {discount} Off Your First Order").replace(
+          "{discount}",
+          activeDiscountLabel
+        )
+      : t("home.vipNewsletter.titleNoPromo", "Join the {brand} VIP Circle").replace("{brand}", brandName)
     : configTitle!.replace(/10%/g, activeDiscountLabel);
 
-  const configSubtitle = subtitle || storeSettings?.newsletterSubtitle;
+  const configSubtitle = localizedSubtitle || subtitle || storeSettings?.newsletterSubtitle;
   const subtitleTemplate = configSubtitle?.trim();
   const subtitleUnset =
     !subtitleTemplate ||
@@ -98,7 +112,7 @@ export const VIPNewsletter: FC<VIPNewsletterProps> = ({
     ? t("home.vipNewsletter.subtitle", "{brand} VIP Privilege").replace("{brand}", brandName)
     : subtitleTemplate!.replace(/Maison/gi, brandName);
 
-  const configDesc = description || storeSettings?.newsletterDesc;
+  const configDesc = localizedDesc || description || storeSettings?.newsletterDesc;
   const descTemplate = configDesc?.trim();
   const descUnset =
     !descTemplate ||
@@ -112,7 +126,7 @@ export const VIPNewsletter: FC<VIPNewsletterProps> = ({
       )
     : descTemplate!.replace(/10%/g, activeDiscountLabel).replace(/Maison/gi, brandName);
 
-  const configCta = storeSettings?.newsletterCtaText?.trim();
+  const configCta = (localizedCta || storeSettings?.newsletterCtaText || "").trim();
   const ctaText =
     configCta && configCta !== "Claim Discount"
       ? configCta
@@ -134,9 +148,18 @@ export const VIPNewsletter: FC<VIPNewsletterProps> = ({
     try {
       const data = await postJson("/api/newsletter", NewsletterResponseSchema, { email: cleanEmail } satisfies NewsletterRequest);
 
+      setEmail("");
+      triggerHaptic();
+
+      // No voucher configured — the subscription succeeds without a coupon.
+      if (!data.promoCode) {
+        showToast(t("home.vipNewsletter.welcomeNoPromo", "Welcome to the VIP Circle!"), "success");
+        return;
+      }
+
       setGrantData({
         promoCode: data.promoCode,
-        discountPercent: data.discountPercent,
+        discountPercent: data.discountPercent ?? "",
       });
 
       // Pre-save the coupon to localStorage so it's ready for checkout.
@@ -144,8 +167,6 @@ export const VIPNewsletter: FC<VIPNewsletterProps> = ({
         localStorage.setItem("maison_applied_coupon", data.promoCode);
       }
 
-      setEmail("");
-      triggerHaptic();
       showToast(
         t("home.vipNewsletter.grantedToast", "Congratulations! {code} voucher granted & saved for checkout!").replace(
           "{code}",

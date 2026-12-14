@@ -896,7 +896,9 @@
       "badgePriorityDrops": "প্রায়োরিটি ড্রপ",
       "badgePrivacy": "১০০% প্রাইভেসি সুরক্ষিত",
       "alreadyMember": "আপনি ইতিমধ্যেই আমাদের ভিআইপি সার্কলের সদস্য।",
-      "copyFailed": "কোডটি কপি করা যায়নি। অনুগ্রহ করে নিজে কপি করুন।"
+      "copyFailed": "কোডটি কপি করা যায়নি। অনুগ্রহ করে নিজে কপি করুন।",
+      "titleNoPromo": "{brand} ভিআইপি সার্কেলে যোগ দিন",
+      "welcomeNoPromo": "ভিআইপি সার্কেলে স্বাগতম!"
     }
   },
   "hero": {
@@ -949,7 +951,8 @@
     "trustShippingLabel": "বীমাস্বৃত ডেলিভারি",
     "trustShippingDesc": "বিনামূলে এক্সপ্রেস ডেলিভারি",
     "trustReturnsLabel": "সহজ রিটার্ন",
-    "trustReturnsDesc": "১৪-দিনের ঝামাঝোমহীন রিটার্ন পলিসি"
+    "trustReturnsDesc": "১৪-দিনের ঝামাঝোমহীন রিটার্ন পলিসি",
+    "welcomeNoPromo": "🎉 আমাদের ভিআইপি সার্কেলে স্বাগতম!"
   },
   "shop": {
     "saveBadge": "{percent}% সাশ্রয়",

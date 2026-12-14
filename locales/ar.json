@@ -896,7 +896,9 @@
       "badgePriorityDrops": "إصدارات مميزة",
       "badgePrivacy": "خصوصية محمية 100%",
       "alreadyMember": "أنت بالفعل عضو في دائرة VIP لدينا.",
-      "copyFailed": "تعذّر نسخ الكود. يرجى نسخه يدويًا."
+      "copyFailed": "تعذّر نسخ الكود. يرجى نسخه يدويًا.",
+      "titleNoPromo": "انضم إلى دائرة {brand} VIP",
+      "welcomeNoPromo": "مرحبًا بك في دائرة VIP!"
     }
   },
   "hero": {
@@ -949,7 +951,8 @@
     "trustShippingLabel": "توصيل مؤمن",
     "trustShippingDesc": "شحن سريع مجاني",
     "trustReturnsLabel": "إرجاع سهل",
-    "trustReturnsDesc": "سياسة إرجاع بلا مزاعم لمدة 14 يومًا"
+    "trustReturnsDesc": "سياسة إرجاع بلا مزاعم لمدة 14 يومًا",
+    "welcomeNoPromo": "🎉 مرحبًا بك في دائرة VIP الخاصة بنا!"
   },
   "shop": {
     "saveBadge": "وفّر {percent}%",

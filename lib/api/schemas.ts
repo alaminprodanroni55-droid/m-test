@@ -92,8 +92,10 @@ export type CheckoutSessionResponse = z.infer<typeof CheckoutSessionResponseSche
 export const NewsletterResponseSchema = z.object({
   success: z.literal(true),
   subscriber: z.record(z.string(), z.unknown()),
-  promoCode: z.string(),
-  discountPercent: z.string(),
+  // Null when the admin disabled the voucher grant — the subscription
+  // still succeeds, just without a promo code.
+  promoCode: z.string().nullable(),
+  discountPercent: z.string().nullable(),
 });
 export type NewsletterResponse = z.infer<typeof NewsletterResponseSchema>;
 

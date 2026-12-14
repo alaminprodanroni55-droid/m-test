@@ -896,7 +896,9 @@
       "badgePriorityDrops": "Priority Drops",
       "badgePrivacy": "100% Privacy Protected",
       "alreadyMember": "You are already a member of our VIP Circle.",
-      "copyFailed": "Could not copy the code. Please copy it manually."
+      "copyFailed": "Could not copy the code. Please copy it manually.",
+      "titleNoPromo": "Join the {brand} VIP Circle",
+      "welcomeNoPromo": "Welcome to the VIP Circle!"
     }
   },
   "hero": {
@@ -949,7 +951,8 @@
     "trustShippingLabel": "Insured Delivery",
     "trustShippingDesc": "Complimentary express shipping",
     "trustReturnsLabel": "Easy Returns",
-    "trustReturnsDesc": "14-day hassle-free return policy"
+    "trustReturnsDesc": "14-day hassle-free return policy",
+    "welcomeNoPromo": "🎉 Welcome to our VIP Circle!"
   },
   "shop": {
     "saveBadge": "Save {percent}%",

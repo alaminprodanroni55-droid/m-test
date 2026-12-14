@@ -60,6 +60,10 @@ export const FIELD_LENGTH_LIMITS: Record<string, number> = {
   flashBadge: 120,
   dealBadge: 120,
   categoryCustomConfig: 20000,
+  newsletterTitle: 300,
+  newsletterSubtitle: 200,
+  newsletterDesc: 2000,
+  newsletterCtaText: 100,
   instructions: 4000,
 };
 
@@ -78,7 +82,7 @@ export type LocalizedTranslations = Record<string, LocalizedTranslationEntry>;
 // write into the same `translations` JSON column. `storeSetting` is kept as
 // a legacy alias covering every section field.
 export const TRANSLATABLE_FIELDS: Record<
-  "heroSlide" | "blogPost" | "product" | "storeSetting" | "lookbook" | "faq" | "footerConfig" | "headerNav" | "trustBadges" | "videoBanner" | "aboutPage" | "faqPage" | "contactPage" | "privacyPage" | "termsPage" | "refundPage" | "outlet" | "gatewayConfig" | "campaignConfig" | "categoryConfig" | "paymentMethod" | "sizeChart",
+  "heroSlide" | "blogPost" | "product" | "storeSetting" | "lookbook" | "faq" | "footerConfig" | "headerNav" | "trustBadges" | "videoBanner" | "aboutPage" | "faqPage" | "contactPage" | "privacyPage" | "termsPage" | "refundPage" | "outlet" | "gatewayConfig" | "campaignConfig" | "categoryConfig" | "newsletter" | "paymentMethod" | "sizeChart",
   string[]
 > = {
   heroSlide: ["title", "subtitle", "ctaText"],
@@ -100,6 +104,7 @@ export const TRANSLATABLE_FIELDS: Record<
   gatewayConfig: ["onlinePaymentTitle", "onlinePaymentMethodsText", "bnplEmiBanks"],
   campaignConfig: ["flashTitle", "flashBadge", "dealBadge"],
   categoryConfig: ["categoryCustomConfig"],
+  newsletter: ["newsletterTitle", "newsletterSubtitle", "newsletterDesc", "newsletterCtaText"],
   paymentMethod: ["name", "instructions"],
   sizeChart: ["instructions"],
   storeSetting: ["footerBrandDesc", "footerCopyrightText", "footerNavConfig", "headerNavConfig", "trustBadgesConfig", "craftsmanshipTitle", "craftsmanshipSubtitle", "craftsmanshipCtaText", "aboutEstablished", "aboutStoryTitle", "aboutHeroImageAlt", "aboutRootsKicker", "aboutRootsTitle", "aboutRootsP1", "aboutRootsP2", "aboutPillarsConfig", "faqKicker", "faqTitle", "contactKicker", "contactTitle", "contactAtelierHeading", "contactHoursValue", "contactFormTitle", "privacyKicker", "privacyTitle", "privacySectionsConfig", "termsKicker", "termsTitle", "termsSectionsConfig", "refundKicker", "refundTitle", "refundSectionsConfig", "onlinePaymentTitle", "onlinePaymentMethodsText", "bnplEmiBanks", "flashTitle", "flashBadge", "dealBadge", "categoryCustomConfig"],
@@ -126,6 +131,7 @@ export const STORE_SETTING_TRANSLATION_MODELS: ReadonlySet<TranslatableModel> = 
   "gatewayConfig",
   "campaignConfig",
   "categoryConfig",
+  "newsletter",
 ]);
 
 // Whitelists submitted translation values for a model: unknown fields are
