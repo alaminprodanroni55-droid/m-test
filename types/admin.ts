@@ -609,7 +609,7 @@ export interface SettingsTabProps {
 
 export interface GatewaysTabProps {
   customGateways: AdminCustomGateway[];
-  deleteGateway: (id: string) => void;
+  deleteGateway: (gw: AdminCustomGateway) => void;
   editingGateway: AdminCustomGateway | null;
   gwBlocks: AdminGatewayBlock[];
   handleCreateGateway: (e: FormEvent) => void;
