@@ -109,6 +109,7 @@ export const StoreConfigPanels = ({ activeTab, coupons }: { activeTab: TabType; 
     pbGiftProductId,
     setPbGiftProductId,
     isSavingSettings,
+    isCraftsmanshipDirty,
     handleSaveTrustBadges,
     handleSaveFooterConfig,
     footerTranslationsOpen,
@@ -221,6 +222,7 @@ export const StoreConfigPanels = ({ activeTab, coupons }: { activeTab: TabType; 
           craftsmanshipTitle={craftsmanshipTitle}
           craftsmanshipVideoSrc={craftsmanshipVideoSrc}
           handleSaveStoreSettings={handleSaveStoreSettings}
+          isCraftsmanshipDirty={isCraftsmanshipDirty}
           isSavingSettings={isSavingSettings}
           setCraftsmanshipCtaLink={setCraftsmanshipCtaLink}
           setCraftsmanshipCtaText={setCraftsmanshipCtaText}

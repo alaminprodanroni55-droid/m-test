@@ -684,6 +684,7 @@ export interface CraftsmanshipTabProps {
   craftsmanshipTitle: string;
   craftsmanshipVideoSrc: string;
   handleSaveStoreSettings?: (e: FormEvent) => void;
+  isCraftsmanshipDirty?: boolean;
   isSavingSettings?: boolean;
   setCraftsmanshipCtaLink: (val: string) => void;
   setCraftsmanshipCtaText: (val: string) => void;
