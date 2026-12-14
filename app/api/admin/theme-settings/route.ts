@@ -7,17 +7,14 @@ import { requireAdmin } from "@/lib/api/requireAdmin";
 // write operations.
 
 import { NextResponse } from "next/server";
-import { z } from "zod";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { DEFAULT_THEME } from "@/types/theme";
+import { sanitizeThemeSettings } from "@/lib/theme-settings";
 import { handleApiError } from "@/lib/error-handler";
 
 export const dynamic = "force-dynamic";
 
-// The theme config is an admin-managed map of sections to style tokens.
-// The schema keeps the envelope an object of JSON-serializable values.
-const ThemeSettingsSchema = z.record(z.string(), z.unknown());
 const DEFAULT_ID = "store-config-default";
 
 // GET handler: retrieves the current theme settings from the database.
@@ -35,7 +32,7 @@ export async function GET() {
         typeof setting.themeSettings === "string"
           ? JSON.parse(setting.themeSettings)
           : setting.themeSettings;
-      return NextResponse.json(theme);
+      return NextResponse.json(sanitizeThemeSettings(theme));
     }
 
     return NextResponse.json(DEFAULT_THEME);
@@ -51,10 +48,12 @@ export async function PATCH(request: Request) {
   if (denied) return denied;
 
   try {
-    const body = ThemeSettingsSchema.parse(await request.json()) as unknown as Prisma.InputJsonValue;
+    // Field-by-field sanitization: invalid colors/enums fall back to the
+    // defaults and unknown keys are dropped before anything is persisted.
+    const body = sanitizeThemeSettings(await request.json()) as unknown as Prisma.InputJsonValue;
 
     // Upsert the settings record, updating the themeSettings field with the
-    // provided payload. The record is automatically created if it doesn't exist.
+    // sanitized payload. The record is automatically created if it doesn't exist.
     const updated = await prisma.storeSetting.upsert({
       where: { id: DEFAULT_ID },
       update: { themeSettings: body },
@@ -69,7 +68,7 @@ export async function PATCH(request: Request) {
         ? JSON.parse(updated.themeSettings)
         : updated.themeSettings;
 
-    return NextResponse.json(theme);
+    return NextResponse.json(sanitizeThemeSettings(theme));
   } catch (error) {
     return handleApiError(error, "Save Theme Settings");
   }
