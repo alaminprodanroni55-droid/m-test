@@ -8,6 +8,9 @@
 import "react";
 import type { StatsConfigTabProps, AdminStatItem, StatLocalizedLabel } from "@/types/admin";
 import { isHybridStat } from "@/lib/stats-config";
+import { useOptionalStoreSettings } from "@/context/ProductsContext";
+import { adminTranslationLanguages } from "@/lib/custom-languages";
+import type { CustomLanguageConfig } from "@/lib/custom-languages";
 import { Sparkles, Users, Plus, Trash2 } from "lucide-react";
 
 // Reads the flat English text out of a plain-string or localized label.
@@ -33,6 +36,12 @@ export default function StatsConfigTab({
   isStatsDirty,
   setAdminStats,
 }: StatsConfigTabProps) {
+  const storeSettings = useOptionalStoreSettings();
+  // Label inputs are driven by the buyer's enabled translation languages —
+  // the built-in bn/ar pair plus every configured custom language — so the
+  // storefront's per-language resolution always has an admin entry point.
+  const labelLanguages = adminTranslationLanguages(storeSettings?.languageConfig);
+
   // Adds a new empty counter card (the API caps the list at 50).
   const handleAddStat = () => {
     setAdminStats((prev) => [
@@ -157,14 +166,15 @@ export default function StatsConfigTab({
                   type="text"
                   value={labelAsText(stat.label)}
                   onChange={(e) => {
+                    const next = e.target.value;
                     setAdminStats((prev) => {
                       const updated = [...prev];
                       updated[idx] = {
                         ...updated[idx],
                         label:
                           typeof updated[idx].label === "object" && updated[idx].label
-                            ? { ...updated[idx].label, en: e.target.value }
-                            : e.target.value,
+                            ? { ...updated[idx].label, en: next }
+                            : next,
                       };
                       return updated;
                     });
@@ -173,46 +183,31 @@ export default function StatsConfigTab({
                 />
               </div>
 
-              {/* Optional per-locale label translations */}
+              {/* Optional per-locale label translations — one dir-aware input
+                  per enabled storefront language (bn/ar + custom languages) */}
               <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <label className="block text-[7px] uppercase tracking-wider text-[var(--muted)] font-bold mb-1">
-                    Label (বাংলা)
-                  </label>
-                  <input
-                    type="text"
-                    value={typeof stat.label === "object" && stat.label ? stat.label.bn || "" : ""}
-                    onChange={(e) => {
-                      setAdminStats((prev) => {
-                        const updated = [...prev];
-                        updated[idx] = { ...updated[idx], label: toLocalizedLabel(updated[idx].label, { bn: e.target.value }) };
-                        return updated;
-                      });
-                    }}
-                    placeholder="ঐচ্ছিক"
-                    className="w-full bg-[var(--card-bg)] border border-[var(--border)] rounded px-2 py-1 text-xs text-[var(--text)] focus:outline-none focus:border-[var(--gold)]"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-[7px] uppercase tracking-wider text-[var(--muted)] font-bold mb-1">
-                    Label (العربية)
-                  </label>
-                  <input
-                    type="text"
-                    dir="rtl"
-                    value={typeof stat.label === "object" && stat.label ? stat.label.ar || "" : ""}
-                    onChange={(e) => {
-                      setAdminStats((prev) => {
-                        const updated = [...prev];
-                        updated[idx] = { ...updated[idx], label: toLocalizedLabel(updated[idx].label, { ar: e.target.value }) };
-                        return updated;
-                      });
-                    }}
-                    placeholder="اختياري"
-                    className="w-full bg-[var(--card-bg)] border border-[var(--border)] rounded px-2 py-1 text-xs text-[var(--text)] focus:outline-none focus:border-[var(--gold)]"
-                  />
-                </div>
+                {labelLanguages.map((lang: CustomLanguageConfig) => (
+                  <div key={lang.code}>
+                    <label className="block text-[7px] uppercase tracking-wider text-[var(--muted)] font-bold mb-1">
+                      Label ({lang.label})
+                    </label>
+                    <input
+                      type="text"
+                      dir={lang.dir === "rtl" ? "rtl" : "ltr"}
+                      value={typeof stat.label === "object" && stat.label ? stat.label[lang.code] || "" : ""}
+                      onChange={(e) => {
+                        const next = e.target.value;
+                        setAdminStats((prev) => {
+                          const updated = [...prev];
+                          updated[idx] = { ...updated[idx], label: toLocalizedLabel(updated[idx].label, { [lang.code]: next }) };
+                          return updated;
+                        });
+                      }}
+                      placeholder="Optional"
+                      className="w-full bg-[var(--card-bg)] border border-[var(--border)] rounded px-2 py-1 text-xs text-[var(--text)] focus:outline-none focus:border-[var(--gold)]"
+                    />
+                  </div>
+                ))}
               </div>
 
               {/* Numeric input field */}
@@ -225,9 +220,9 @@ export default function StatsConfigTab({
                   min={0}
                   value={stat.value}
                   onChange={(e) => {
+                    const numVal = Math.max(0, Number(e.target.value)) || 0;
                     setAdminStats((prev) => {
                       const updated = [...prev];
-                      const numVal = Math.max(0, Number(e.target.value)) || 0;
                       updated[idx] = {
                         ...updated[idx],
                         value: numVal,
@@ -267,9 +262,10 @@ export default function StatsConfigTab({
                     type="text"
                     value={stat.prefix || ""}
                     onChange={(e) => {
+                      const next = e.target.value;
                       setAdminStats((prev) => {
                         const updated = [...prev];
-                        updated[idx] = { ...updated[idx], prefix: e.target.value };
+                        updated[idx] = { ...updated[idx], prefix: next };
                         return updated;
                       });
                     }}
@@ -286,9 +282,10 @@ export default function StatsConfigTab({
                     type="text"
                     value={stat.suffix || ""}
                     onChange={(e) => {
+                      const next = e.target.value;
                       setAdminStats((prev) => {
                         const updated = [...prev];
-                        updated[idx] = { ...updated[idx], suffix: e.target.value };
+                        updated[idx] = { ...updated[idx], suffix: next };
                         return updated;
                       });
                     }}
