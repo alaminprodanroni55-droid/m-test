@@ -32,6 +32,8 @@ interface ThemeProviderProps {
 
 const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
 const STORAGE_KEY = "maison_theme_settings";
+// Must stay in sync with the storageKey passed to next-themes in app/providers.tsx.
+const THEME_MODE_STORAGE_KEY = "maison_theme_mode";
 
 // Maps button style values to their corresponding CSS border-radius values.
 const BUTTON_RADIUS_MAP = {
@@ -65,8 +67,12 @@ export function ThemeProvider({ children, initialTheme }: ThemeProviderProps) {
   const isDirtyRef = useRef(false);
 
   // Applies the theme settings to the document root as CSS custom properties and classes.
+  // When `respectStoredThemeMode` is set (initial-load paths only), the store-wide
+  // enableDarkMode acts as a default: it is skipped if the visitor already has a
+  // personal theme-mode preference saved by the header toggle, so a refresh never
+  // overrides the visitor's choice.
   const applyTheme = useCallback(
-    (theme: ThemeSettings) => {
+    (theme: ThemeSettings, options?: { respectStoredThemeMode?: boolean }) => {
       if (typeof document === "undefined") return;
       const root = document.documentElement;
 
@@ -85,9 +91,18 @@ export function ThemeProvider({ children, initialTheme }: ThemeProviderProps) {
       // setting actually changes. setTheme's identity churns whenever the
       // next-themes theme state changes, so calling it unconditionally would
       // re-trigger effects and fight the visitor's personal header toggle.
+      // On load paths, a saved personal preference wins over the store-wide
+      // default — appliedDarkModeRef is still recorded so later in-session
+      // admin edits keep previewing correctly.
       if (appliedDarkModeRef.current !== theme.enableDarkMode) {
         appliedDarkModeRef.current = theme.enableDarkMode;
-        setTheme(theme.enableDarkMode ? "dark" : "light");
+        const hasStoredThemeMode =
+          options?.respectStoredThemeMode === true &&
+          typeof window !== "undefined" &&
+          localStorage.getItem(THEME_MODE_STORAGE_KEY) !== null;
+        if (!hasStoredThemeMode) {
+          setTheme(theme.enableDarkMode ? "dark" : "light");
+        }
       }
 
       // Apply layout class.
@@ -132,7 +147,7 @@ export function ThemeProvider({ children, initialTheme }: ThemeProviderProps) {
     if (initialTheme) {
       const merged = sanitizeThemeSettings(initialTheme);
       setSettings(merged);
-      applyThemeRef.current(merged);
+      applyThemeRef.current(merged, { respectStoredThemeMode: true });
       setIsLoaded(true);
       return;
     }
@@ -144,7 +159,7 @@ export function ThemeProvider({ children, initialTheme }: ThemeProviderProps) {
           const dbTheme = await res.json();
           const merged = sanitizeThemeSettings(dbTheme);
           setSettings(merged);
-          applyThemeRef.current(merged);
+          applyThemeRef.current(merged, { respectStoredThemeMode: true });
         }
       } catch (_) {
         const stored = localStorage.getItem(STORAGE_KEY);
@@ -152,7 +167,7 @@ export function ThemeProvider({ children, initialTheme }: ThemeProviderProps) {
           try {
             const merged = sanitizeThemeSettings(JSON.parse(stored));
             setSettings(merged);
-            applyThemeRef.current(merged);
+            applyThemeRef.current(merged, { respectStoredThemeMode: true });
           } catch (_) {}
         }
       } finally {
