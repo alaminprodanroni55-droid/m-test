@@ -9,24 +9,11 @@
 
 /** Dynamic Navigation Menu & Dropdown Builder */
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Plus, Trash2, ArrowUp, ArrowDown, RotateCcw, Sparkles, Menu as MenuIcon, ExternalLink, CornerDownRight } from "lucide-react";
 import { useFeedback } from "@/context/FeedbackContext";
-
-export interface NavSubLinkItem {
-  id: string;
-  label: string;
-  href: string;
-  openInNewTab?: boolean;
-}
-
-export interface NavLinkItem {
-  id: string;
-  label: string;
-  href: string;
-  openInNewTab?: boolean;
-  children?: NavSubLinkItem[];
-}
+import { isValidNavHref, sanitizeHeaderNav } from "@/lib/header-nav";
+import type { NavLinkItem, NavSubLinkItem } from "@/lib/header-nav";
 
 const DEFAULT_NAV_LINKS: NavLinkItem[] = [
   { id: "nav-1", label: "Our Story", href: "/about", openInNewTab: false },
@@ -41,26 +28,56 @@ export default function NavConfigTab() {
   const [navLinks, setNavLinks] = useState<NavLinkItem[]>(DEFAULT_NAV_LINKS);
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
+  const savedSnapshotRef = useRef<string>("");
 
-  // Load existing navigation links from the database on mount.
+  // Load existing navigation links from the database on mount. A failed load
+  // is loud so the admin never mistakes the default draft for the saved config
+  // and overwrites the real links.
   useEffect(() => {
-    fetch("/api/admin/settings")
-      .then((res) => res.json())
-      .then((data) => {
-        if (data && data.headerNavConfig) {
+    let cancelled = false;
+
+    const load = async () => {
+      try {
+        const res = await fetch("/api/admin/settings");
+        const data = await res.json().catch(() => null);
+        if (cancelled) return;
+        if (!res.ok || !data || typeof data !== "object") {
+          showToast(data?.error || "Failed to load the navigation configuration.", "error");
+          return;
+        }
+        if (data.headerNavConfig !== undefined && data.headerNavConfig !== null) {
           try {
             const parsed = typeof data.headerNavConfig === "string"
               ? JSON.parse(data.headerNavConfig)
               : data.headerNavConfig;
-            if (Array.isArray(parsed) && parsed.length > 0) setNavLinks(parsed);
+            if (Array.isArray(parsed)) {
+              const sanitized = sanitizeHeaderNav(parsed);
+              setNavLinks(sanitized.length > 0 ? sanitized : DEFAULT_NAV_LINKS);
+              savedSnapshotRef.current = JSON.stringify(sanitized);
+              return;
+            }
           } catch (e) {
             console.warn("[NavConfigTab] Failed to parse headerNavConfig:", e);
           }
         }
-      })
-      .catch(() => {})
-      .finally(() => setIsLoading(false));
-  }, []);
+        savedSnapshotRef.current = JSON.stringify(DEFAULT_NAV_LINKS);
+      } catch {
+        if (!cancelled) {
+          showToast("Network connection error while loading the navigation configuration.", "error");
+        }
+      } finally {
+        if (!cancelled) setIsLoading(false);
+      }
+    };
+
+    void load();
+    return () => {
+      cancelled = true;
+    };
+  }, [showToast]);
+
+  const isDirty =
+    !isLoading && savedSnapshotRef.current !== JSON.stringify(sanitizeHeaderNav(navLinks));
 
   // Adds a new top-level menu link.
   const handleAddLink = () => {
@@ -173,22 +190,37 @@ export default function NavConfigTab() {
     });
   };
 
-  // Saves the current navigation configuration to the database.
+  // Saves the current navigation configuration to the database. The draft is
+  // validated first so the admin fixes problems instead of having links
+  // silently dropped by the server-side sanitizer.
   const handleSaveNavConfig = async () => {
+    const invalidLabels = navLinks.filter((item) => !item.label.trim()).length;
+    const invalidHrefs = navLinks.filter((item) => !isValidNavHref(item.href)).length;
+    if (invalidLabels > 0 || invalidHrefs > 0) {
+      showToast(
+        "Some menu links are invalid: every link needs a label and a URL starting with /, #, or https://.",
+        "error"
+      );
+      return;
+    }
+
     setIsSaving(true);
     try {
+      const sanitized = sanitizeHeaderNav(navLinks);
       const res = await fetch("/api/admin/settings", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          headerNavConfig: JSON.stringify(navLinks),
+          headerNavConfig: JSON.stringify(sanitized),
         }),
       });
+      const data = await res.json().catch(() => null);
 
       if (res.ok) {
+        savedSnapshotRef.current = JSON.stringify(sanitized);
         showToast("Header & Mobile navigation links saved to database!", "success");
       } else {
-        showToast("Failed to save navigation settings.", "error");
+        showToast(data?.error || data?.message || "Failed to save navigation settings.", "error");
       }
     } catch (_err) {
       showToast("Connection error with server.", "error");
@@ -216,6 +248,12 @@ export default function NavConfigTab() {
         </div>
 
         <div className="flex items-center gap-2 flex-wrap">
+          {isDirty && (
+            <span className="text-[10px] uppercase tracking-widest text-amber-600 font-bold flex items-center gap-1.5">
+              <span className="w-1.5 h-1.5 bg-amber-500 rounded-full animate-pulse" />
+              Unsaved Changes
+            </span>
+          )}
           <button
             type="button"
             onClick={handleResetToDefault}

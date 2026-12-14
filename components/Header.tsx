@@ -24,6 +24,7 @@ import { useThemeSettings } from "@/context/ThemeContext";
 import { useTranslation } from "@/context/LanguageContext";
 import { usePatronAvatar } from "@/hooks/usePatronAvatar";
 import { localizeHeaderNav } from "@/lib/i18n-content";
+import { sanitizeHeaderNav } from "@/lib/header-nav";
 import NavSlider from "./header/NavSlider";
 import BrandLogo from "./header/BrandLogo";
 import HeaderActions from "./header/HeaderActions";
@@ -128,8 +129,14 @@ export const Header: FC = (): JSX.Element => {
     if (rawNav) {
       try {
         const parsed = typeof rawNav === "string" ? JSON.parse(rawNav) : rawNav;
-        if (Array.isArray(parsed) && parsed.length > 0)
-          return localizeHeaderNav(storeSettings, language, parsed as DynamicHeaderLink[]);
+        if (Array.isArray(parsed))
+          return localizeHeaderNav(
+            storeSettings,
+            language,
+            // Server-side sanitized on save; re-sanitized here so legacy or
+            // hand-edited DB values can never inject unsafe menu entries.
+            sanitizeHeaderNav(parsed) as DynamicHeaderLink[]
+          );
       } catch (_error) {}
     }
 

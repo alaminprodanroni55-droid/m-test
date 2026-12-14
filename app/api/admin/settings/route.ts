@@ -18,6 +18,7 @@ import { SECRET_FIELDS, isMaskedSecret } from "@/lib/secret-fields";
 import { sanitizeCustomCurrencies } from "@/lib/currency-presets";
 import { normalizeFooterNavColumns } from "@/lib/footer-nav";
 import { normalizeTrustBadges } from "@/lib/trust-badges";
+import { sanitizeHeaderNav } from "@/lib/header-nav";
 import { Prisma } from "@prisma/client";
 
 // Settings are user-specific and must never be served from a static cache.
@@ -150,12 +151,17 @@ export async function PATCH(request: Request) {
       // as an invalid JSON literal.
       ...(body.headerNavConfig !== undefined && {
         headerNavConfig: (() => {
-          if (typeof body.headerNavConfig === "string") {
-            const trimmed = body.headerNavConfig.trim();
+          let parsed: unknown = body.headerNavConfig;
+          if (typeof parsed === "string") {
+            const trimmed = parsed.trim();
             if (!trimmed) return Prisma.JsonNull;
-            try { return JSON.parse(trimmed); } catch { return Prisma.JsonNull; }
+            try { parsed = JSON.parse(trimmed); } catch { return Prisma.JsonNull; }
           }
-          return body.headerNavConfig ?? Prisma.JsonNull;
+          // Link-by-link sanitization: entries without a valid label and a
+          // safe http(s)/relative href are dropped; non-arrays are cleared so
+          // the storefront falls back to its defaults.
+          if (!Array.isArray(parsed)) return Prisma.JsonNull;
+          return sanitizeHeaderNav(parsed) as unknown as Prisma.InputJsonValue;
         })(),
       }),
       ...(body.trustBadgesConfig !== undefined && {
