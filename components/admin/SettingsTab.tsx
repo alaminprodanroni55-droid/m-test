@@ -46,6 +46,7 @@ import { useLanguageSettings } from "@/hooks/admin/settings/useLanguageSettings"
 import { useCurrencySettings } from "@/hooks/admin/settings/useCurrencySettings";
 import { usePaymentMethodSettings } from "@/hooks/admin/settings/usePaymentMethodSettings";
 import { useSettingsSave } from "@/hooks/admin/settings/useSettingsSave";
+import { safeParseSettingsObject, validateGeneralSettings } from "@/lib/settings-validation";
 
 export interface ExtendedSettingsTabProps extends SettingsTabProps {
   pwaIconUrl?: string;
@@ -378,7 +379,7 @@ export default function SettingsTab({
             giftProductId: pbGiftProductId ? Number(pbGiftProductId) : null,
           }),
           statsConfig: JSON.stringify({
-            ...(storeSettings?.statsConfig ? (typeof storeSettings.statsConfig === "string" ? JSON.parse(storeSettings.statsConfig) : storeSettings.statsConfig) : {}),
+            ...safeParseSettingsObject(storeSettings?.statsConfig),
             ...walletPayload,
             title: flashTitle || "Flash Sale",
             badgeText: flashBadge || "Limited Private Selection",
@@ -412,8 +413,8 @@ export default function SettingsTab({
     setIsSendingTestEmail(true);
     try {
       const saved = await saveSettings();
-      if (!saved) {
-        showToast("Could not save email settings before the test.", "error");
+      if (!saved.ok) {
+        showToast(saved.error || "Could not save email settings before the test.", "error");
         return;
       }
       const res = await fetch("/api/admin/settings/test-email", {
@@ -427,6 +428,8 @@ export default function SettingsTab({
       } else {
         showToast(data.error || "Test email failed. Check your email settings.", "error");
       }
+    } catch {
+      showToast("Test email failed. Check your connection and email settings.", "error");
     } finally {
       setIsSendingTestEmail(false);
     }
@@ -437,13 +440,15 @@ export default function SettingsTab({
     setStripeTestResult("");
     try {
       const saved = await saveSettings();
-      if (!saved) {
-        setStripeTestResult("❌ Could not save gateway settings before the test.");
+      if (!saved.ok) {
+        setStripeTestResult(`❌ ${saved.error || "Could not save gateway settings before the test."}`);
         return;
       }
       const res = await fetch("/api/admin/settings/test-stripe", { method: "POST" });
       const data = await res.json().catch(() => ({}));
       setStripeTestResult(res.ok ? data.message : `❌ ${data.error || "Connection failed."}`);
+    } catch {
+      setStripeTestResult("❌ Connection failed.");
     } finally {
       setIsTestingStripe(false);
     }
@@ -454,13 +459,15 @@ export default function SettingsTab({
     setTelegramTestResult("");
     try {
       const saved = await saveSettings();
-      if (!saved) {
-        setTelegramTestResult("❌ Could not save Telegram settings before the test.");
+      if (!saved.ok) {
+        setTelegramTestResult(`❌ ${saved.error || "Could not save Telegram settings before the test."}`);
         return;
       }
       const res = await fetch("/api/admin/settings/test-telegram", { method: "POST" });
       const data = await res.json().catch(() => ({}));
       setTelegramTestResult(res.ok ? data.message : `❌ ${data.error || "Test message failed."}`);
+    } catch {
+      setTelegramTestResult("❌ Test message failed.");
     } finally {
       setIsTestingTelegram(false);
     }
@@ -471,13 +478,15 @@ export default function SettingsTab({
     setGoogleTestResult("");
     try {
       const saved = await saveSettings();
-      if (!saved) {
-        setGoogleTestResult("❌ Could not save Google settings before the test.");
+      if (!saved.ok) {
+        setGoogleTestResult(`❌ ${saved.error || "Could not save Google settings before the test."}`);
         return;
       }
       const res = await fetch("/api/admin/settings/test-google", { method: "POST" });
       const data = await res.json().catch(() => ({}));
       setGoogleTestResult(res.ok ? data.message : `❌ ${data.error || "Connection failed."}`);
+    } catch {
+      setGoogleTestResult("❌ Connection failed.");
     } finally {
       setIsTestingGoogle(false);
     }
@@ -485,15 +494,31 @@ export default function SettingsTab({
 
   const handleMasterSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setIsSavingLocalSettings(true);
 
-    const ok = await saveSettings();
-    if (ok) {
-      showToast("Store Settings & Campaign Timers saved successfully!", "success");
-    } else {
-      showToast("Failed to save settings.", "error");
+    const validationErrors = validateGeneralSettings({
+      supportEmail,
+      contactPhone,
+      whatsappNumber,
+      socialLinksConfig,
+    });
+    if (validationErrors.length > 0) {
+      showToast(validationErrors[0], "error");
+      return;
     }
-    setIsSavingLocalSettings(false);
+
+    setIsSavingLocalSettings(true);
+    try {
+      const saved = await saveSettings();
+      if (saved.ok) {
+        showToast("Store Settings & Campaign Timers saved successfully!", "success");
+      } else {
+        showToast(saved.error || "Failed to save settings.", "error");
+      }
+    } catch {
+      showToast("Failed to save settings.", "error");
+    } finally {
+      setIsSavingLocalSettings(false);
+    }
   };
 
   return (
