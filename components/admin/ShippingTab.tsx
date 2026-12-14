@@ -13,8 +13,6 @@ import { Clock, Truck } from "lucide-react";
 import type { ShippingTabProps, AdminShippingZone } from "@/types/admin";
 import type { ShippingZone } from "@/types/ecommerce";
 
-import { confirmAction } from "@/lib/confirm";
-
 import AdminEmptyState from "@/components/admin/AdminEmptyState";
 export default function ShippingTab({
   editingZone,
@@ -27,9 +25,8 @@ export default function ShippingTab({
   setNewZoneName,
   setNewZoneShipping,
   setNewZoneTax,
-  showToast,
   shippingZones = [],
-  deleteShippingZone,
+  deleteZone,
 }: ShippingTabProps) {
   // Local state for delivery day range (min and max days) for the zone being edited.
   const [zoneMinDays, setZoneMinDays] = useState<number | "">(2);
@@ -196,6 +193,7 @@ export default function ShippingTab({
               <tr className="border-b border-[var(--border)] text-[var(--gold)] uppercase tracking-widest font-semibold bg-[var(--bg)]/30 text-[9px]">
                 <th className="py-4 px-6">Region / City</th>
                 <th className="py-4 px-6 text-center">Delivery Timeline</th>
+                <th className="py-4 px-6 text-center">VAT / Tax</th>
                 <th className="py-4 px-6 text-center">Shipping Charge</th>
                 <th className="py-4 px-6 text-right">Action</th>
               </tr>
@@ -207,6 +205,9 @@ export default function ShippingTab({
                   <td className="py-4 px-6 font-serif font-bold text-sm text-[var(--text)]">{zone.regionName}</td>
                   <td className="py-4 px-6 text-center font-mono text-[var(--gold)] font-bold">
                     ⚡ {(zone as ShippingZone).deliveryDaysMin ?? 2} - {(zone as ShippingZone).deliveryDaysMax ?? 3} Days
+                  </td>
+                  <td className="py-4 px-6 text-center font-mono font-semibold text-[var(--text)]">
+                    {zone.taxRate}%
                   </td>
                   <td className="py-4 px-6 text-center font-serif font-semibold">
                     {zone.shippingCharge === 0 ? "FREE" : `$${zone.shippingCharge}`}
@@ -224,12 +225,7 @@ export default function ShippingTab({
                       {zone.id !== "zone-default" && (
                         <button 
                           type="button"
-                          onClick={() => {
-                            if (confirmAction(`Delete zone "${zone.regionName}"?`)) {
-                              if (deleteShippingZone) deleteShippingZone(zone.id);
-                              showToast("Shipping zone deleted.", "info");
-                            }
-                          }}
+                          onClick={() => deleteZone(zone as AdminShippingZone)}
                           className="text-red-500 hover:underline font-bold cursor-pointer"
                         >
                           Delete

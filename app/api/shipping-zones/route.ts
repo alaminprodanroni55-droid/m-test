@@ -12,17 +12,41 @@ import { DEMO_SHIPPING_ZONES } from "@/lib/demoData";
 
 export const dynamic = "force-dynamic";
 
-const ShippingZoneSchema = z.object({
-  regionName: z.string().min(1).max(120),
+const ShippingZoneObjectSchema = z.object({
+  regionName: z.string().trim().min(1).max(120),
   taxRate: z.coerce.number().nonnegative().max(100),
   shippingCharge: z.coerce.number().nonnegative(),
   deliveryDaysMin: z.coerce.number().int().nonnegative().default(2),
   deliveryDaysMax: z.coerce.number().int().nonnegative().default(3),
 });
 
-const ShippingZonePatchSchema = ShippingZoneSchema.partial().and(
-  z.object({ id: z.string().min(1).max(80) })
+const ShippingZoneSchema = ShippingZoneObjectSchema.refine(
+  (data) => data.deliveryDaysMax >= data.deliveryDaysMin,
+  {
+    message: "deliveryDaysMax must be greater than or equal to deliveryDaysMin",
+    path: ["deliveryDaysMax"],
+  }
 );
+
+const ShippingZonePatchSchema = z
+  .object({
+    id: z.string().min(1).max(80),
+    regionName: z.string().trim().min(1).max(120).optional(),
+    taxRate: z.coerce.number().nonnegative().max(100).optional(),
+    shippingCharge: z.coerce.number().nonnegative().optional(),
+    deliveryDaysMin: z.coerce.number().int().nonnegative().optional(),
+    deliveryDaysMax: z.coerce.number().int().nonnegative().optional(),
+  })
+  .refine(
+    (data) =>
+      data.deliveryDaysMin === undefined ||
+      data.deliveryDaysMax === undefined ||
+      data.deliveryDaysMax >= data.deliveryDaysMin,
+    {
+      message: "deliveryDaysMax must be greater than or equal to deliveryDaysMin",
+      path: ["deliveryDaysMax"],
+    }
+  );
 
 // GET handler: retrieves all configured shipping zones or falls back to demo zones
 export async function GET() {

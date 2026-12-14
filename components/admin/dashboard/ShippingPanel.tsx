@@ -6,14 +6,11 @@
 
 "use client";
 
-import { useFeedback } from "@/context/FeedbackContext";
 import type { useAdminZonesCoupons } from "@/hooks/admin/useAdminZonesCoupons";
 
 import { ShippingTab } from "@/components/admin/dashboard/tabRegistry";
 
 export const ShippingPanel = ({ api }: { api: ReturnType<typeof useAdminZonesCoupons> }) => {
-  const { showToast } = useFeedback();
-
   return (
     <ShippingTab
       editingZone={api.editingZone}
@@ -26,9 +23,8 @@ export const ShippingPanel = ({ api }: { api: ReturnType<typeof useAdminZonesCou
       setNewZoneName={api.setNewZoneName}
       setNewZoneShipping={api.setNewZoneShipping}
       setNewZoneTax={api.setNewZoneTax}
-      showToast={showToast}
       shippingZones={api.shippingZones}
-      deleteShippingZone={api.deleteShippingZone}
+      deleteZone={api.handleDeleteZone}
     />
   );
 };

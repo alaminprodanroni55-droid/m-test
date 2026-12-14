@@ -389,7 +389,7 @@ export interface SizeChartsTabProps {
 
 export interface ShippingTabProps {
   editingZone: AdminShippingZone | null;
-  handleCreateZone: (e: FormEvent, extraData?: { deliveryDaysMin: number; deliveryDaysMax: number }) => void;
+  handleCreateZone: (e: FormEvent, extraData?: { deliveryDaysMin: number; deliveryDaysMax: number }) => void | Promise<void>;
   handleEditZoneClick: (zone: AdminShippingZone) => void;
   newZoneName: string;
   newZoneShipping: number | "";
@@ -398,9 +398,8 @@ export interface ShippingTabProps {
   setNewZoneName: (name: string) => void;
   setNewZoneShipping: (val: number | "") => void;
   setNewZoneTax: (val: number | "") => void;
-  showToast: (msg: string, type?: ToastType) => void;
   shippingZones: (AdminShippingZone | ShippingZone)[];
-  deleteShippingZone?: (id: string) => void;
+  deleteZone: (zone: AdminShippingZone) => void;
 }
 
 export interface CouponsTabProps {
