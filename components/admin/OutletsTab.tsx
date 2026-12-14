@@ -14,8 +14,6 @@ import { Building2 } from "lucide-react";
 import React from "react";
 import type { StoreOutlet } from "@/types/ecommerce";
 
-import { confirmAction } from "@/lib/confirm";
-
 import AdminEmptyState from "@/components/admin/AdminEmptyState";
 interface OutletsTabProps {
   editingOutlet: StoreOutlet | null;
@@ -36,6 +34,7 @@ interface OutletsTabProps {
   setOutletPhone: (value: string) => void;
   setOutletsList: React.Dispatch<React.SetStateAction<StoreOutlet[]>>;
   showToast: (msg: string, type?: "success" | "error" | "info") => void;
+  showConfirm: (options: { title: string; message: string; onConfirm: () => void | Promise<void> }) => void;
 }
 
 export default function OutletsTab({
@@ -57,7 +56,40 @@ export default function OutletsTab({
   setOutletPhone,
   setOutletsList,
   showToast,
+  showConfirm,
 }: OutletsTabProps) {
+  const resetForm = () => {
+    setEditingOutlet(null);
+    setOutletName("");
+    setOutletCity("");
+    setOutletAddress("");
+    setOutletPhone("");
+    setOutletLat("");
+    setOutletLng("");
+  };
+
+  // Toggles the storefront visibility of an outlet. Disabled outlets stay
+  // manageable here but disappear from the customer-facing locator.
+  const handleToggleEnabled = async (outlet: StoreOutlet) => {
+    const nextEnabled = !outlet.enabled;
+    try {
+      const res = await fetch("/api/outlets", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: outlet.id, enabled: nextEnabled }),
+      });
+
+      if (res.ok) {
+        const updated = await res.json();
+        setOutletsList((prev) => prev.map((o) => (o.id === outlet.id ? updated : o)));
+        showToast(`Outlet ${nextEnabled ? "enabled" : "hidden"} on storefront.`, "success");
+      } else {
+        showToast("Failed to update outlet visibility.", "error");
+      }
+    } catch {
+      showToast("Failed to update outlet visibility.", "error");
+    }
+  };
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 animate-fadein text-left font-sans">
       {/* Left column: form for adding or editing an outlet */}
@@ -69,13 +101,7 @@ export default function OutletsTab({
           {editingOutlet && (
             <button
               type="button"
-              onClick={() => {
-                setEditingOutlet(null);
-                setOutletName("");
-                setOutletCity("");
-                setOutletAddress("");
-                setOutletPhone("");
-              }}
+              onClick={resetForm}
               className="text-[9px] uppercase font-bold text-red-500 hover:underline cursor-pointer"
             >
               Cancel
@@ -86,8 +112,15 @@ export default function OutletsTab({
         <form
           onSubmit={async (e) => {
             e.preventDefault();
-            if (!outletName || !outletCity || !outletAddress) {
+            const name = outletName.trim();
+            const city = outletCity.trim();
+            const address = outletAddress.trim();
+            if (!name || !city || !address) {
               showToast("Please complete outlet name, city and street address.", "error");
+              return;
+            }
+            if (outletLat === "" || outletLng === "") {
+              showToast("Please provide GPS latitude and longitude.", "error");
               return;
             }
 
@@ -99,10 +132,10 @@ export default function OutletsTab({
                   headers: { "Content-Type": "application/json" },
                   body: JSON.stringify({
                     id: editingOutlet.id,
-                    name: outletName,
-                    city: outletCity,
-                    address: outletAddress,
-                    phone: outletPhone,
+                    name,
+                    city,
+                    address,
+                    phone: outletPhone.trim(),
                     lat: Number(outletLat),
                     lng: Number(outletLng),
                   }),
@@ -111,11 +144,9 @@ export default function OutletsTab({
                   const updated = await res.json();
                   setOutletsList((prev) => prev.map((o) => (o.id === editingOutlet.id ? updated : o)));
                   showToast("Boutique outlet updated!", "success");
-                  setEditingOutlet(null);
-                  setOutletName("");
-                  setOutletCity("");
-                  setOutletAddress("");
-                  setOutletPhone("");
+                  resetForm();
+                } else {
+                  showToast("Failed to update outlet in database.", "error");
                 }
               } else {
                 // Create a new outlet via POST request.
@@ -123,10 +154,10 @@ export default function OutletsTab({
                   method: "POST",
                   headers: { "Content-Type": "application/json" },
                   body: JSON.stringify({
-                    name: outletName,
-                    city: outletCity,
-                    address: outletAddress,
-                    phone: outletPhone,
+                    name,
+                    city,
+                    address,
+                    phone: outletPhone.trim(),
                     lat: Number(outletLat),
                     lng: Number(outletLng),
                   }),
@@ -135,10 +166,9 @@ export default function OutletsTab({
                   const newOutlet = await res.json();
                   setOutletsList((prev) => [...prev, newOutlet]);
                   showToast("New Flagship Boutique Outlet created!", "success");
-                  setOutletName("");
-                  setOutletCity("");
-                  setOutletAddress("");
-                  setOutletPhone("");
+                  resetForm();
+                } else {
+                  showToast("Failed to create outlet in database.", "error");
                 }
               }
             } catch (_err) {
@@ -254,6 +284,11 @@ export default function OutletsTab({
                     <span className="text-[8px] font-bold text-[var(--gold)] bg-[var(--gold)]/10 px-2 py-0.5 rounded-full uppercase">
                       {outlet.city}
                     </span>
+                    {outlet.enabled === false && (
+                      <span className="text-[8px] font-bold text-[var(--muted)] bg-[var(--bg)] border border-[var(--border)] px-2 py-0.5 rounded-full uppercase">
+                        Hidden on storefront
+                      </span>
+                    )}
                   </div>
                   <p className="text-[10px] text-[var(--muted)]">{outlet.address}</p>
                   <span className="text-[8px] font-mono text-[var(--gold)] block">
@@ -262,6 +297,18 @@ export default function OutletsTab({
                 </div>
 
                 <div className="flex items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => handleToggleEnabled(outlet)}
+                    className={`px-3 py-1.5 border text-[8px] uppercase font-bold tracking-wider rounded-lg cursor-pointer transition-all ${
+                      outlet.enabled === false
+                        ? "border-green-600/30 text-green-600 hover:bg-green-500/10"
+                        : "border-amber-500/30 text-amber-500 hover:bg-amber-500/10"
+                    }`}
+                    title="Toggle storefront visibility"
+                  >
+                    {outlet.enabled === false ? "Enable" : "Hide"}
+                  </button>
                   <button
                     type="button"
                     onClick={() => {
@@ -280,19 +327,26 @@ export default function OutletsTab({
                   </button>
                   <button
                     type="button"
-                    onClick={async () => {
-                      if (confirmAction(`Remove outlet "${outlet.name}"?`)) {
-                        try {
-                          const res = await fetch(`/api/outlets?id=${outlet.id}`, { method: "DELETE" });
-                          if (res.ok) {
-                            setOutletsList((prev) => prev.filter((o) => o.id !== outlet.id));
-                            showToast("Outlet deleted.", "info");
+                    onClick={() => {
+                      showConfirm({
+                        title: "Delete Outlet",
+                        message: `Remove outlet "${outlet.name}" permanently from the database?`,
+                        onConfirm: async () => {
+                          try {
+                            const res = await fetch(`/api/outlets?id=${outlet.id}`, { method: "DELETE" });
+                            if (res.ok) {
+                              setOutletsList((prev) => prev.filter((o) => o.id !== outlet.id));
+                              if (editingOutlet?.id === outlet.id) resetForm();
+                              showToast("Outlet deleted.", "info");
+                            } else {
+                              showToast("Failed to delete outlet from database.", "error");
+                            }
+                          } catch (e) {
+                            console.error("[OutletsTab] Error deleting outlet:", e);
+                            showToast("Failed to delete outlet.", "error");
                           }
-                        } catch (e) {
-                          console.error("[OutletsTab] Error deleting outlet:", e);
-                          showToast("Failed to delete outlet.", "error");
-                        }
-                      }
+                        },
+                      });
                     }}
                     className="px-3 py-1.5 border border-red-500/30 text-red-500 hover:bg-red-500/10 text-[8px] uppercase font-bold tracking-wider rounded-lg cursor-pointer"
                   >

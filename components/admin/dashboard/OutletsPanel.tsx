@@ -12,7 +12,7 @@ import type { useAdminOutlets } from "@/hooks/admin/useAdminOutlets";
 import { OutletsTab } from "@/components/admin/dashboard/tabRegistry";
 
 export const OutletsPanel = ({ api }: { api: ReturnType<typeof useAdminOutlets> }) => {
-  const { showToast } = useFeedback();
+  const { showToast, showConfirm } = useFeedback();
 
   return (
     <OutletsTab
@@ -34,6 +34,7 @@ export const OutletsPanel = ({ api }: { api: ReturnType<typeof useAdminOutlets> 
       setOutletPhone={api.setOutletPhone}
       setOutletsList={api.setOutletsList}
       showToast={showToast}
+      showConfirm={showConfirm}
     />
   );
 };

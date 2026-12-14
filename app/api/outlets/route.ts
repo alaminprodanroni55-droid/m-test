@@ -6,6 +6,7 @@
 // in the database.
 
 import { NextResponse } from "next/server";
+import { revalidateTag } from "next/cache";
 import { z } from "zod";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
@@ -15,10 +16,10 @@ import { handleApiError } from "@/lib/error-handler";
 export const dynamic = "force-dynamic";
 
 const OutletSchema = z.object({
-  name: z.string().min(1).max(200),
-  city: z.string().min(1).max(120),
-  address: z.string().min(1).max(500),
-  phone: z.union([z.string().max(40), z.null()]).optional(),
+  name: z.string().trim().min(1).max(200),
+  city: z.string().trim().min(1).max(120),
+  address: z.string().trim().min(1).max(500),
+  phone: z.union([z.string().trim().max(40), z.null()]).optional(),
   lat: z.coerce.number().min(-90).max(90).default(0),
   lng: z.coerce.number().min(-180).max(180).default(0),
   enabled: z.boolean().optional(),
@@ -123,6 +124,8 @@ export async function POST(request: Request) {
       },
     });
 
+    revalidateTag("outlets");
+
     return NextResponse.json(newOutlet);
   } catch (error) {
     return handleApiError(error, "Create Outlet");
@@ -150,12 +153,16 @@ export async function PATCH(request: Request) {
         ...(data.name && { name: data.name }),
         ...(data.city && { city: data.city }),
         ...(data.address && { address: data.address }),
-        ...(data.phone !== undefined && { phone: data.phone }),
+        // An empty phone string is stored as null so PATCH matches the
+        // POST behavior of leaving the field unset.
+        ...(data.phone !== undefined && { phone: data.phone === "" ? null : data.phone }),
         ...(data.lat !== undefined && { lat: data.lat }),
         ...(data.lng !== undefined && { lng: data.lng }),
         ...(data.enabled !== undefined && { enabled: !!data.enabled }),
       },
     });
+
+    revalidateTag("outlets");
 
     return NextResponse.json(updatedOutlet);
   } catch (error) {
@@ -179,6 +186,9 @@ export async function DELETE(request: Request) {
     }
 
     await prisma.storeOutlet.delete({ where: { id } });
+
+    revalidateTag("outlets");
+
     return NextResponse.json({ success: true });
   } catch (error) {
     return handleApiError(error, "Delete Outlet");
