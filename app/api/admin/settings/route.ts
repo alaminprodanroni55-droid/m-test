@@ -30,6 +30,32 @@ export const dynamic = "force-dynamic";
 // schema gates that the envelope is an object; each field is coerced,
 // defaulted and spread conditionally below.
 const SettingsPatchSchema = z.object({}).catchall(z.unknown());
+
+// Page Manager JSON blobs land in Text columns and ship to every storefront
+// render, so each one is capped. 64 KB is far above any real page's copy
+// while keeping an abusive payload from bloating the settings row.
+const PAGE_CONFIG_KEYS = [
+  "aboutPageConfig",
+  "faqPageConfig",
+  "contactPageConfig",
+  "privacyPageConfig",
+  "termsPageConfig",
+  "refundPageConfig",
+] as const;
+const PAGE_CONFIG_MAX_CHARS = 64 * 1024;
+
+const SettingsPatchWithLimitsSchema = SettingsPatchSchema.superRefine((body, ctx) => {
+  for (const key of PAGE_CONFIG_KEYS) {
+    const value = body[key];
+    if (typeof value === "string" && value.length > PAGE_CONFIG_MAX_CHARS) {
+      ctx.addIssue({
+        code: "custom",
+        path: [key],
+        message: `${key} is too large (max ${PAGE_CONFIG_MAX_CHARS} characters).`,
+      });
+    }
+  }
+});
 // There is only ever one settings row, addressed by this fixed id.
 const DEFAULT_ID = "store-config-default";
 
@@ -98,7 +124,7 @@ export async function PATCH(request: Request) {
   if (denied) return denied;
 
   try {
-    const body = SettingsPatchSchema.parse(await request.json());
+    const body = SettingsPatchWithLimitsSchema.parse(await request.json());
 
     // Build the update payload using Prisma's unchecked input type. Every
     // field is spread conditionally, so an omitted key leaves the existing

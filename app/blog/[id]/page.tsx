@@ -16,6 +16,7 @@ import { prisma } from "@/lib/prisma";
 import { cookies } from "next/headers";
 import { localizeText, formatLocalizedDate } from "@/lib/i18n-content";
 import { getCachedStoreSettings } from "@/lib/cachedData";
+import { stringifyJsonLd } from "@/lib/json-ld";
 import { getSiteBaseUrl } from "@/lib/siteUrl";
 import BlogShareButton from "./BlogShareButton";
 import { getServerTranslation } from "@/lib/server-i18n";
@@ -194,7 +195,7 @@ export default async function BlogPostPage(props: { params: Promise<{ id: string
       <script
         type="application/ld+json"
 
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(blogJsonLd).replace(/</g, "\\u003c") }}
+        dangerouslySetInnerHTML={{ __html: stringifyJsonLd(blogJsonLd) }}
       />
       <div className="max-w-3xl mx-auto px-6 md:px-10">
 

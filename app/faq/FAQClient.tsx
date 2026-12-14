@@ -11,6 +11,7 @@ import { useState, useEffect, useMemo, useCallback } from "react";
 import { ChevronDown, HelpCircle } from "lucide-react";
 import { useTranslation } from "@/context/LanguageContext";
 import { localizeText } from "@/lib/i18n-content";
+import { stringifyJsonLd } from "@/lib/json-ld";
 import type { FAQItem } from "@/components/FAQAccordion";
 
 interface FAQClientProps {
@@ -114,7 +115,7 @@ export default function FAQClient({ initialFaqs, kicker, title }: FAQClientProps
         {faqSchemaJsonLd && (
           <script
             type="application/ld+json"
-            dangerouslySetInnerHTML={{ __html: JSON.stringify(faqSchemaJsonLd) }}
+            dangerouslySetInnerHTML={{ __html: stringifyJsonLd(faqSchemaJsonLd) }}
           />
         )}
 

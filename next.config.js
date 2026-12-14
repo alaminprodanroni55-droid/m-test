@@ -106,6 +106,8 @@ const nextConfig = {
     minimumCacheTTL: 31536000,
 
     // Allows loading images from trusted external domains.
+    // Mirrored in lib/remote-image.ts (canUseNextImage) — keep both in sync;
+    // __tests__/unit/remoteImage.test.ts fails if they drift apart.
     remotePatterns: [
       {
         protocol: "https",
