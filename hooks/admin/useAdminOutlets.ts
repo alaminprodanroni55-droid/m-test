@@ -19,8 +19,10 @@ export function useAdminOutlets() {
   const [outletCity, setOutletCity] = useState("");
   const [outletAddress, setOutletAddress] = useState("");
   const [outletPhone, setOutletPhone] = useState("");
-  const [outletLat, setOutletLat] = useState<number | "">(40.7635);
-  const [outletLng, setOutletLng] = useState<number | "">(-73.9741);
+  // GPS fields start empty (the inputs are required) so a new outlet can
+  // never silently inherit another city's coordinates.
+  const [outletLat, setOutletLat] = useState<number | "">("");
+  const [outletLng, setOutletLng] = useState<number | "">("");
 
   const fetchOutlets = async () => {
     setIsLoadingOutlets(true);
