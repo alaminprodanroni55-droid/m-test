@@ -130,6 +130,16 @@ export async function PUT(request: Request) {
           data: { translations: merged },
           select: { translations: true },
         });
+      } else if (model === "outlet") {
+        const row = await prisma.storeOutlet.findUnique({ where: { id } });
+        if (!row) return NextResponse.json({ error: "Outlet not found." }, { status: 404 });
+        const merged = parseTranslations(row.translations);
+        merged[langKey] = values;
+        updated = await prisma.storeOutlet.update({
+          where: { id },
+          data: { translations: merged },
+          select: { translations: true },
+        });
       } else if (STORE_SETTING_TRANSLATION_MODELS.has(model)) {
         const row = await prisma.storeSetting.findUnique({ where: { id: STORE_SETTINGS_ID } });
         if (!row) return NextResponse.json({ error: "Store settings not found." }, { status: 404 });
@@ -170,6 +180,8 @@ export async function PUT(request: Request) {
     try {
       revalidateTag("products");
       revalidateTag("settings");
+      // Outlet translations feed the storefront store-locator cache.
+      if (model === "outlet") revalidateTag("outlets");
     } catch {}
 
     return NextResponse.json({ ok: true, translations: updated.translations });

@@ -379,6 +379,7 @@ model StoreOutlet {
   lat       Float
   lng       Float
   enabled   Boolean  @default(true)
+  translations Json?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 

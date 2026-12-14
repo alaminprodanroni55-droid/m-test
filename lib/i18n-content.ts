@@ -30,6 +30,9 @@ export const FIELD_LENGTH_LIMITS: Record<string, number> = {
   passport: 5000,
   sourcing: 20000,
   category: 200,
+  name: 300,
+  city: 200,
+  address: 500,
   footerNavConfig: 20000,
   headerNavConfig: 20000,
   trustBadgesConfig: 20000,
@@ -67,7 +70,7 @@ export type LocalizedTranslations = Record<string, LocalizedTranslationEntry>;
 // write into the same `translations` JSON column. `storeSetting` is kept as
 // a legacy alias covering every section field.
 export const TRANSLATABLE_FIELDS: Record<
-  "heroSlide" | "blogPost" | "product" | "storeSetting" | "lookbook" | "faq" | "footerConfig" | "headerNav" | "trustBadges" | "videoBanner" | "aboutPage" | "faqPage" | "contactPage" | "privacyPage" | "termsPage" | "refundPage",
+  "heroSlide" | "blogPost" | "product" | "storeSetting" | "lookbook" | "faq" | "footerConfig" | "headerNav" | "trustBadges" | "videoBanner" | "aboutPage" | "faqPage" | "contactPage" | "privacyPage" | "termsPage" | "refundPage" | "outlet",
   string[]
 > = {
   heroSlide: ["title", "subtitle", "ctaText"],
@@ -85,6 +88,7 @@ export const TRANSLATABLE_FIELDS: Record<
   privacyPage: ["privacyKicker", "privacyTitle", "privacySectionsConfig"],
   termsPage: ["termsKicker", "termsTitle", "termsSectionsConfig"],
   refundPage: ["refundKicker", "refundTitle", "refundSectionsConfig"],
+  outlet: ["name", "city", "address"],
   storeSetting: ["footerBrandDesc", "footerCopyrightText", "footerNavConfig", "headerNavConfig", "trustBadgesConfig", "craftsmanshipTitle", "craftsmanshipSubtitle", "craftsmanshipCtaText", "aboutEstablished", "aboutStoryTitle", "aboutHeroImageAlt", "aboutRootsKicker", "aboutRootsTitle", "aboutRootsP1", "aboutRootsP2", "aboutPillarsConfig", "faqKicker", "faqTitle", "contactKicker", "contactTitle", "contactAtelierHeading", "contactHoursValue", "contactFormTitle", "privacyKicker", "privacyTitle", "privacySectionsConfig", "termsKicker", "termsTitle", "termsSectionsConfig", "refundKicker", "refundTitle", "refundSectionsConfig"],
 };
 

@@ -318,7 +318,7 @@ describe("language gate and field whitelist", () => {
   });
 
   it("keeps whitelisted fields aligned with the resolver output", () => {
-    expect(Object.keys(TRANSLATABLE_FIELDS)).toEqual(["heroSlide", "blogPost", "product", "lookbook", "faq", "footerConfig", "headerNav", "trustBadges", "videoBanner", "aboutPage", "faqPage", "contactPage", "privacyPage", "termsPage", "refundPage", "storeSetting"]);
+    expect(Object.keys(TRANSLATABLE_FIELDS)).toEqual(["heroSlide", "blogPost", "product", "lookbook", "faq", "footerConfig", "headerNav", "trustBadges", "videoBanner", "aboutPage", "faqPage", "contactPage", "privacyPage", "termsPage", "refundPage", "outlet", "storeSetting"]);
     expect(TRANSLATABLE_FIELDS.blogPost).toEqual(["title", "excerpt", "content"]);
     expect(TRANSLATABLE_FIELDS.product).toEqual([
       "title",
@@ -337,6 +337,36 @@ describe("language gate and field whitelist", () => {
     TRANSLATABLE_FIELDS.heroSlide.forEach((field) =>
       expect(localizeText(slideWithOverrides, "bn", field, `base-${field}`)).toBeTruthy()
     );
+    expect(TRANSLATABLE_FIELDS.outlet).toEqual(["name", "city", "address"]);
+  });
+
+  describe("outlet translations", () => {
+    const outlet = {
+      id: "outlet-1",
+      name: "Maison Gulshan Atelier",
+      city: "Dhaka",
+      address: "Road 11, Block D, Gulshan 1, Dhaka 1212",
+      translations: {
+        bn: {
+          name: "\u09ae\u09c7\u09b8\u09a8 \u0997\u09c1\u09b2\u09b6\u09a8 \u0986\u099f\u09c7\u09b2\u09bf\u09df\u09c7",
+          city: "\u09a2\u09be\u0995\u09be",
+          address: "", // cleared override must fall back to the base address
+        },
+        ar: { name: "\u0645\u064a\u0632\u0648\u0646 \u063a\u0644\u0634\u0627\u0646" },
+      },
+    };
+
+    it("localizes the outlet name and city per language", () => {
+      expect(localizeText(outlet, "bn", "name", outlet.name)).toBe("\u09ae\u09c7\u09b8\u09a8 \u0997\u09c1\u09b2\u09b6\u09a8 \u0986\u099f\u09c7\u09b2\u09bf\u09df\u09c7");
+      expect(localizeText(outlet, "bn", "city", outlet.city)).toBe("\u09a2\u09be\u0995\u09be");
+      expect(localizeText(outlet, "ar", "name", outlet.name)).toBe("\u0645\u064a\u0632\u0648\u0646 \u063a\u0644\u0634\u0627\u0646");
+    });
+
+    it("falls back to the base fields for missing or cleared overrides", () => {
+      expect(localizeText(outlet, "bn", "address", outlet.address)).toBe(outlet.address);
+      expect(localizeText(outlet, "ar", "city", outlet.city)).toBe(outlet.city);
+      expect(localizeText(outlet, "en", "name", outlet.name)).toBe(outlet.name);
+    });
   });
 
   it("keeps cleared (empty) values so a save removes the stored override", () => {
