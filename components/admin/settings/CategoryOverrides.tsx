@@ -19,6 +19,7 @@ interface CategoryOverridesSectionProps {
   setCategoryCustomConfig: (val: string) => void;
   storeSettings: StoreSettings | null;
   products: Product[];
+  translationsSlot?: React.ReactNode;
 }
 
 function collectCategoryOverrides(
@@ -42,7 +43,7 @@ function collectCategoryOverrides(
   return categoryOverrides;
 }
 
-export default function CategoryOverridesSection({ open, onToggle, categoryCustomConfig, setCategoryCustomConfig, storeSettings, products }: CategoryOverridesSectionProps) {
+export default function CategoryOverridesSection({ open, onToggle, categoryCustomConfig, setCategoryCustomConfig, storeSettings, products, translationsSlot }: CategoryOverridesSectionProps) {
   const { showToast } = useFeedback();
   const [catManagerSearch, setCatManagerSearch] = useState("");
   const [catFilterMode, setCatFilterMode] = useState<"all" | "active">("all");
@@ -117,6 +118,7 @@ export default function CategoryOverridesSection({ open, onToggle, categoryCusto
       open={open}
       onToggle={onToggle}
     >
+              {translationsSlot}
               <div className="p-3 bg-[var(--bg)]/50 border border-[var(--border)]/60 rounded-2xl flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">
                 <div className="relative w-full sm:w-72">
                   <input

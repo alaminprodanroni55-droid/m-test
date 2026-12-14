@@ -8,7 +8,7 @@
 
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import { Layers, Globe } from "lucide-react";
 import { useProducts } from "@/context/ProductsContext";
 import { useFeedback } from "@/context/FeedbackContext";
@@ -36,6 +36,8 @@ import type { CampaignTranslationDraft, CampaignTranslationField } from "./setti
 import SocialLinksSection from "./settings/SocialLinks";
 import PaymentBadgesSection from "./settings/PaymentBadges";
 import CategoryOverridesSection from "./settings/CategoryOverrides";
+import CategoryTranslationsPanel from "./settings/CategoryTranslationsPanel";
+import type { CategoryTranslationEntry } from "./settings/CategoryTranslationsPanel";
 import ContactInfoSection from "./settings/ContactInfo";
 import { useEmailSettings } from "@/hooks/admin/settings/useEmailSettings";
 import { usePaymentSettings } from "@/hooks/admin/settings/usePaymentSettings";
@@ -619,6 +621,207 @@ export default function SettingsTab({
     </div>
   );
 
+  // ---- Inline category title translations (Category Showcase block).
+  // Same lifecycle as the gateway/campaign panels: state lives here because
+  // the accordion unmounts collapsed children; per-language drafts hold one
+  // translated display title per category key (lowercase).
+  const [categoryTranslationsOpen, setCategoryTranslationsOpen] = useState(false);
+  const [categoryTranslationsActiveLang, setCategoryTranslationsActiveLang] = useState("bn");
+  const [categoryTranslationDrafts, setCategoryTranslationDrafts] = useState<Record<string, Record<string, string>>>({});
+  const [categoryTranslationsEdited, setCategoryTranslationsEdited] = useState<Record<string, boolean>>({});
+  const [isSavingCategoryTranslations, setIsSavingCategoryTranslations] = useState(false);
+
+  // Every category key the showcase can render: mains ("Jewelry") and
+  // sub-categories ("Jewelry / Rings"), derived from the product catalog.
+  const categoryTranslationEntries = useMemo<CategoryTranslationEntry[]>(() => {
+    const entries = new Map<string, CategoryTranslationEntry>();
+    products.forEach((p) => {
+      const rawCat = (p.category || "General").trim();
+      const parts = rawCat.split(/[\/➔]/).map((s) => s.trim()).filter(Boolean);
+      if (parts[0]) {
+        const key = parts[0].toLowerCase();
+        if (!entries.has(key)) entries.set(key, { name: parts[0], baseTitle: "" });
+      }
+      if (parts.length > 1) {
+        const full = `${parts[0]} / ${parts[1]}`;
+        const key = full.toLowerCase();
+        if (!entries.has(key)) entries.set(key, { name: full, baseTitle: "" });
+      }
+    });
+
+    const activeConfigStr = categoryCustomConfig || storeSettings?.categoryCustomConfig;
+    if (activeConfigStr) {
+      try {
+        const parsed = typeof activeConfigStr === "string" ? JSON.parse(activeConfigStr) : activeConfigStr;
+        if (Array.isArray(parsed)) {
+          parsed.forEach((item: { categoryName?: unknown; customTitle?: unknown }) => {
+            if (typeof item.categoryName !== "string" || typeof item.customTitle !== "string") return;
+            const key = item.categoryName.trim().toLowerCase();
+            const existing = entries.get(key);
+            if (existing && item.customTitle.trim()) existing.baseTitle = item.customTitle.trim();
+          });
+        }
+      } catch {
+        // Malformed config — placeholders fall back to the raw names.
+      }
+    }
+    return Array.from(entries.values());
+  }, [products, categoryCustomConfig, storeSettings]);
+
+  useEffect(() => {
+    const rawTranslations = (storeSettings as { translations?: unknown } | null)?.translations;
+    if (!rawTranslations) return;
+    try {
+      const stored = typeof rawTranslations === "string" ? JSON.parse(rawTranslations) : rawTranslations;
+      if (!stored || typeof stored !== "object") return;
+      setCategoryTranslationDrafts((prev) => {
+        const next = { ...prev };
+        Object.entries(stored as Record<string, unknown>).forEach(([lang, entry]) => {
+          if (categoryTranslationsEdited[lang] || next[lang]) return;
+          if (!entry || typeof entry !== "object") return;
+          const rawConfig = (entry as Record<string, unknown>).categoryCustomConfig;
+          if (typeof rawConfig !== "string" || !rawConfig.trim()) return;
+          try {
+            const parsed = JSON.parse(rawConfig);
+            if (!Array.isArray(parsed)) return;
+            const titles: Record<string, string> = {};
+            parsed.forEach((item: { categoryName?: unknown; customTitle?: unknown }) => {
+              if (typeof item.categoryName === "string" && typeof item.customTitle === "string" && item.customTitle.trim()) {
+                titles[item.categoryName.trim().toLowerCase()] = item.customTitle.trim();
+              }
+            });
+            next[lang] = titles;
+          } catch {
+            // Malformed stored config — the language just starts empty.
+          }
+        });
+        return next;
+      });
+    } catch {
+      // Malformed stored translations — the panel just starts empty.
+    }
+  }, [storeSettings, categoryTranslationsEdited]);
+
+  const updateCategoryTranslationField = (lang: string, categoryName: string, value: string) => {
+    setCategoryTranslationDrafts((prev) => ({
+      ...prev,
+      [lang]: { ...(prev[lang] || {}), [categoryName.toLowerCase()]: value },
+    }));
+    setCategoryTranslationsEdited((prev) => ({ ...prev, [lang]: true }));
+  };
+
+  // Saves the edited languages only; the config is persisted as a JSON list
+  // of { categoryName, customTitle } through the categoryConfig model, which
+  // merges per field into the shared settings translations column.
+  const handleSaveCategoryTranslations = async () => {
+    const editedLangs = Object.keys(categoryTranslationsEdited).filter((lang) => categoryTranslationsEdited[lang]);
+    if (editedLangs.length === 0) {
+      showToast("No translation changes to save.", "info");
+      return;
+    }
+
+    setIsSavingCategoryTranslations(true);
+    try {
+      const results = await Promise.all(
+        editedLangs.map(async (language) => {
+          const titles = categoryTranslationDrafts[language] || {};
+          const entries = Object.entries(titles)
+            .filter(([, title]) => title.trim())
+            .map(([key, title]) => ({ categoryName: key, customTitle: title.trim() }));
+          const res = await fetch("/api/admin/translations", {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              model: "categoryConfig",
+              id: "store-config-default",
+              language,
+              values: { categoryCustomConfig: JSON.stringify(entries) },
+            }),
+          });
+          const body = await res.json().catch(() => null);
+          return { language, ok: res.ok, translations: body?.translations };
+        })
+      );
+
+      const okResults = results.filter((r) => r.ok);
+      if (okResults.length === 0) {
+        showToast("Failed to save category translations.", "error");
+        return;
+      }
+
+      setCategoryTranslationDrafts((prev) => {
+        const next = { ...prev };
+        okResults.forEach((r) => {
+          const entry = (r.translations as Record<string, unknown> | null | undefined)?.categoryCustomConfig;
+          if (typeof entry !== "string" || !entry.trim()) return;
+          try {
+            const parsed = JSON.parse(entry);
+            if (!Array.isArray(parsed)) return;
+            const titles: Record<string, string> = {};
+            parsed.forEach((item: { categoryName?: unknown; customTitle?: unknown }) => {
+              if (typeof item.categoryName === "string" && typeof item.customTitle === "string" && item.customTitle.trim()) {
+                titles[item.categoryName.trim().toLowerCase()] = item.customTitle.trim();
+              }
+            });
+            next[r.language] = titles;
+          } catch {}
+        });
+        return next;
+      });
+      setCategoryTranslationsEdited({});
+
+      showToast(
+        okResults.length === editedLangs.length
+          ? "Category translations saved!"
+          : "Some languages failed to save.",
+        okResults.length === editedLangs.length ? "success" : "error"
+      );
+    } catch {
+      showToast("Failed to save category translations.", "error");
+    } finally {
+      setIsSavingCategoryTranslations(false);
+    }
+  };
+
+  const categoryTranslationsSlot = (
+    <div className="space-y-3">
+      <button
+        type="button"
+        onClick={() => setCategoryTranslationsOpen(!categoryTranslationsOpen)}
+        className={`w-full py-2.5 rounded-xl border text-[9px] font-bold uppercase tracking-widest flex items-center justify-center gap-2 transition-all cursor-pointer ${
+          categoryTranslationsOpen
+            ? "bg-[var(--gold)]/15 border-[var(--gold)] text-[var(--gold)]"
+            : "bg-[var(--bg)] border-[var(--border)] text-[var(--muted)] hover:border-[var(--gold)] hover:text-[var(--gold)]"
+        }`}
+      >
+        <Globe size={13} /> Content Translations
+      </button>
+
+      <CategoryTranslationsPanel
+        open={categoryTranslationsOpen}
+        activeLang={categoryTranslationsActiveLang}
+        drafts={categoryTranslationDrafts}
+        edited={categoryTranslationsEdited}
+        isSaving={isSavingCategoryTranslations}
+        categories={categoryTranslationEntries}
+        onLangChange={setCategoryTranslationsActiveLang}
+        onFieldChange={updateCategoryTranslationField}
+        onClose={() => setCategoryTranslationsOpen(false)}
+      />
+
+      {categoryTranslationsOpen && (
+        <button
+          type="button"
+          onClick={handleSaveCategoryTranslations}
+          disabled={isSavingCategoryTranslations}
+          className="w-full py-2.5 bg-[var(--gold)] text-black text-[9px] font-bold uppercase tracking-widest rounded-xl hover:bg-white transition-colors cursor-pointer disabled:opacity-50"
+        >
+          {isSavingCategoryTranslations ? "Saving Translations..." : "Save Category Translations"}
+        </button>
+      )}
+    </div>
+  );
+
   // Synchronize parent-owned state (cart progress and campaign timers) from
   // the database; section-level state is hydrated inside its own hook.
   useEffect(() => {
@@ -1110,6 +1313,7 @@ export default function SettingsTab({
           setCategoryCustomConfig={setCategoryCustomConfig}
           storeSettings={storeSettings}
           products={products}
+          translationsSlot={categoryTranslationsSlot}
         />
 
         <ContactInfoSection
