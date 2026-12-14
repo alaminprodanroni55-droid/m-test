@@ -4,6 +4,11 @@ import type React from "react";
 import { useEffect, useState } from "react";
 
 import { useFeedback } from "@/context/FeedbackContext";
+import {
+  parsePaymentTranslations,
+  type PaymentTranslationDraft,
+  type PaymentTranslationField,
+} from "@/components/admin/PaymentMethodTranslationsPanel";
 
 import type {
   AdminCustomGateway,
@@ -184,6 +189,102 @@ export function useAdminGateways() {
     });
   };
 
+  // ---- Inline payment method translations (per-row): name + structured
+  // instruction block overrides stored under the `paymentMethod` model on
+  // the method's own translations column.
+  const [translationsGateway, setTranslationsGateway] = useState<AdminCustomGateway | null>(null);
+  const [translationsActiveLang, setTranslationsActiveLang] = useState("bn");
+  const [translationDrafts, setTranslationDrafts] = useState<Record<string, PaymentTranslationDraft>>({});
+  const [translationsEdited, setTranslationsEdited] = useState<Record<string, boolean>>({});
+  const [isSavingTranslations, setIsSavingTranslations] = useState(false);
+
+  // Seed the drafts from the method being translated and reset the panel.
+  useEffect(() => {
+    setTranslationDrafts(translationsGateway ? parsePaymentTranslations(translationsGateway.translations) : {});
+    setTranslationsEdited({});
+    setTranslationsActiveLang("bn");
+  }, [translationsGateway]);
+
+  const openTranslationsFor = (gw: AdminCustomGateway) => setTranslationsGateway(gw);
+  const closeTranslations = () => setTranslationsGateway(null);
+
+  const updatePaymentTranslationField = (lang: string, field: PaymentTranslationField, value: string) => {
+    setTranslationDrafts((prev) => ({
+      ...prev,
+      [lang]: { ...(prev[lang] || { name: "", instructions: "" }), [field]: value },
+    }));
+    setTranslationsEdited((prev) => ({ ...prev, [lang]: true }));
+  };
+
+  // Saves only the edited languages. The entity branch of the translations
+  // API replaces the whole language entry, so both whitelisted fields are
+  // always submitted — drafts are pre-seeded from stored overrides, so an
+  // untouched field carries its saved value instead of wiping it.
+  const handleSaveGatewayTranslations = async () => {
+    if (!translationsGateway) return;
+    const editedLangs = Object.keys(translationsEdited).filter((lang) => translationsEdited[lang]);
+    if (editedLangs.length === 0) {
+      showToast("No translation changes to save.", "info");
+      return;
+    }
+
+    setIsSavingTranslations(true);
+    try {
+      const results = await Promise.all(
+        editedLangs.map(async (language) => {
+          const draft = translationDrafts[language] || { name: "", instructions: "" };
+          const res = await fetch("/api/admin/translations", {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              model: "paymentMethod",
+              id: translationsGateway.id,
+              language,
+              values: { name: draft.name || "", instructions: draft.instructions || "" },
+            }),
+          });
+          const body = await res.json().catch(() => null);
+          return { language, ok: res.ok, error: body?.error, translations: body?.translations };
+        })
+      );
+
+      const okResults = results.filter((r) => r.ok);
+      if (okResults.length === 0) {
+        const firstError = results.find((r) => typeof r.error === "string")?.error;
+        showToast(typeof firstError === "string" ? firstError : "Failed to save payment method translations.", "error");
+        return;
+      }
+
+      // Each success carries the row's cumulative translations — union them
+      // into the local list so it reflects every saved language.
+      const mergedTranslations = okResults.reduce<Record<string, unknown>>(
+        (acc, r) => ({
+          ...acc,
+          ...((r.translations as Record<string, unknown> | null | undefined) || {}),
+        }),
+        {}
+      );
+      setCustomGateways((prev) =>
+        prev.map((gw) =>
+          gw.id === translationsGateway.id ? { ...gw, translations: mergedTranslations } : gw
+        )
+      );
+      setTranslationDrafts(parsePaymentTranslations(mergedTranslations));
+      setTranslationsEdited({});
+
+      showToast(
+        okResults.length === editedLangs.length
+          ? "Payment method translations saved!"
+          : "Some languages failed to save.",
+        okResults.length === editedLangs.length ? "success" : "error"
+      );
+    } catch {
+      showToast("Connection error while saving payment method translations.", "error");
+    } finally {
+      setIsSavingTranslations(false);
+    }
+  };
+
   // Uploads an image and writes its URL into the given block's content field.
   const handleGwDetailImageUpload = async (bIdx: number, e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -234,6 +335,16 @@ export function useAdminGateways() {
     toggleGatewayStatus,
     deleteGateway,
     handleGwDetailImageUpload,
+    translationsGateway,
+    translationsActiveLang,
+    translationDrafts,
+    translationsEdited,
+    isSavingTranslations,
+    openTranslationsFor,
+    closeTranslations,
+    setTranslationsActiveLang,
+    updatePaymentTranslationField,
+    handleSaveGatewayTranslations,
     showToast,
   };
 }

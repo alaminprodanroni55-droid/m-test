@@ -438,6 +438,7 @@ model CustomPaymentMethod {
   instructions String   @db.Text
   enabled      Boolean  @default(true)
   date         DateTime @default(now())
+  translations Json?
   createdAt    DateTime @default(now())
 
   @@index([enabled])

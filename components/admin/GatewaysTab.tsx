@@ -9,6 +9,12 @@
 "use client";
 
 import React from "react";
+import PaymentMethodTranslationsPanel, {
+  type PaymentTranslationDraft,
+  type PaymentTranslationField,
+} from "@/components/admin/PaymentMethodTranslationsPanel";
+import { Globe } from "lucide-react";
+import type { AdminGatewayBlock } from "@/types/admin";
 
 type GatewayBlockType = "title" | "paragraph" | "bullet" | "warning" | "image";
 
@@ -34,13 +40,23 @@ interface GatewaysTabProps {
   handleCreateGateway: (e: React.FormEvent) => void;
   handleEditGatewayClick: (gw: Gateway) => void;
   handleGwDetailImageUpload: (bIdx: number, e: React.ChangeEvent<HTMLInputElement>) => void;
+  isSavingTranslations: boolean;
   newGwAccount: string;
   newGwName: string;
+  openTranslationsFor: (gw: Gateway) => void;
+  closeTranslations: () => void;
+  paymentTranslationDrafts: Record<string, PaymentTranslationDraft>;
+  paymentTranslationsEdited: Record<string, boolean>;
   resetGatewayForm: () => void;
+  saveGatewayTranslations: () => void;
   setGwBlocks: React.Dispatch<React.SetStateAction<GatewayBlock[]>>;
   setNewGwAccount: (value: string) => void;
   setNewGwName: (value: string) => void;
+  setTranslationsActiveLang: (lang: string) => void;
   toggleGatewayStatus: (gw: Gateway) => void;
+  translationsActiveLang: string;
+  translationsGateway: Gateway | null;
+  updatePaymentTranslationField: (lang: string, field: PaymentTranslationField, value: string) => void;
 }
 
 export default function GatewaysTab({
@@ -51,13 +67,23 @@ export default function GatewaysTab({
   handleCreateGateway,
   handleEditGatewayClick,
   handleGwDetailImageUpload,
+  isSavingTranslations,
   newGwAccount,
   newGwName,
+  openTranslationsFor,
+  closeTranslations,
+  paymentTranslationDrafts,
+  paymentTranslationsEdited,
   resetGatewayForm,
+  saveGatewayTranslations,
   setGwBlocks,
   setNewGwAccount,
   setNewGwName,
+  setTranslationsActiveLang,
   toggleGatewayStatus,
+  translationsActiveLang,
+  translationsGateway,
+  updatePaymentTranslationField,
 }: GatewaysTabProps) {
   return (
     <div className="bg-[var(--card-bg)] border border-[var(--border)] rounded-3xl p-6 md:p-8 shadow-sm text-left animate-fadein font-sans">
@@ -243,6 +269,39 @@ export default function GatewaysTab({
         </button>
       </form>
 
+      {/* Inline per-method translations panel */}
+      {translationsGateway && (
+        <div className="space-y-3 mb-6">
+          <PaymentMethodTranslationsPanel
+            open
+            activeLang={translationsActiveLang}
+            drafts={paymentTranslationDrafts}
+            edited={paymentTranslationsEdited}
+            isSaving={isSavingTranslations}
+            baseName={translationsGateway.name}
+            baseBlocks={(() => {
+              try {
+                const parsed = JSON.parse(translationsGateway.instructions) as unknown;
+                if (Array.isArray(parsed)) return parsed as AdminGatewayBlock[];
+              } catch {}
+              return [{ type: "paragraph", content: translationsGateway.instructions || "" }];
+            })()}
+            onLangChange={setTranslationsActiveLang}
+            onFieldChange={updatePaymentTranslationField}
+            onClose={closeTranslations}
+          />
+
+          <button
+            type="button"
+            onClick={saveGatewayTranslations}
+            disabled={isSavingTranslations}
+            className="px-6 py-2.5 bg-[var(--gold)] text-black hover:bg-white text-[9.5px] font-bold uppercase tracking-widest rounded-xl transition-all cursor-pointer disabled:opacity-50 shadow-md active:scale-95 border border-transparent hover:border-[var(--gold)]"
+          >
+            {isSavingTranslations ? "Saving Translations..." : "Save Method Translations"}
+          </button>
+        </div>
+      )}
+
       {/* List of existing gateways with edit, toggle status, and delete actions */}
       <div className="space-y-3">
         {customGateways.map((gw: Gateway) => (
@@ -253,6 +312,18 @@ export default function GatewaysTab({
             </div>
 
             <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => openTranslationsFor(gw)}
+                title="Edit translations for this method"
+                className={`px-2.5 py-1 rounded-full text-[8px] font-bold uppercase tracking-widest border cursor-pointer flex items-center gap-1 transition-all ${
+                  translationsGateway?.id === gw.id
+                    ? "bg-[var(--gold)] text-black border-[var(--gold)]"
+                    : "bg-[var(--bg)] text-[var(--gold)] border-[var(--gold)]/30 hover:border-[var(--gold)]"
+                }`}
+              >
+                <Globe size={10} /> Translations
+              </button>
               <button
                 type="button"
                 onClick={() => handleEditGatewayClick(gw)}

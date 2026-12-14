@@ -26,6 +26,16 @@ export const GatewaysPanel = ({ active }: { active: boolean }) => {
     toggleGatewayStatus,
     deleteGateway,
     handleGwDetailImageUpload,
+    translationsGateway,
+    translationsActiveLang,
+    translationDrafts,
+    translationsEdited,
+    isSavingTranslations,
+    openTranslationsFor,
+    closeTranslations,
+    setTranslationsActiveLang,
+    updatePaymentTranslationField,
+    handleSaveGatewayTranslations,
   } = useAdminGateways();
 
   if (!active) return null;
@@ -39,13 +49,23 @@ export const GatewaysPanel = ({ active }: { active: boolean }) => {
       handleCreateGateway={handleCreateGateway}
       handleEditGatewayClick={handleEditGatewayClick}
       handleGwDetailImageUpload={handleGwDetailImageUpload}
+      isSavingTranslations={isSavingTranslations}
       newGwAccount={newGwAccount}
       newGwName={newGwName}
+      openTranslationsFor={openTranslationsFor}
+      closeTranslations={closeTranslations}
+      paymentTranslationDrafts={translationDrafts}
+      paymentTranslationsEdited={translationsEdited}
       resetGatewayForm={resetGatewayForm}
+      saveGatewayTranslations={handleSaveGatewayTranslations}
       setGwBlocks={setGwBlocks}
       setNewGwAccount={setNewGwAccount}
       setNewGwName={setNewGwName}
+      setTranslationsActiveLang={setTranslationsActiveLang}
       toggleGatewayStatus={toggleGatewayStatus}
+      translationsActiveLang={translationsActiveLang}
+      translationsGateway={translationsGateway}
+      updatePaymentTranslationField={updatePaymentTranslationField}
     />
   );
 };

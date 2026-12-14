@@ -20,6 +20,11 @@ import type {
   StoreSettings} from "./ecommerce";
 import "./ecommerce";
 
+import type {
+  PaymentTranslationDraft,
+  PaymentTranslationField,
+} from "@/components/admin/PaymentMethodTranslationsPanel";
+
 // ─────────────────────────────────────────────────────────────
 // 1. CORE ADMIN DATA MODELS
 // ─────────────────────────────────────────────────────────────
@@ -143,6 +148,7 @@ export interface AdminCustomGateway {
   accountInfo: string;
   instructions: string;
   enabled: boolean;
+  translations?: Record<string, unknown> | string | null;
 }
 
 export interface AdminHeroSlide {
@@ -615,13 +621,22 @@ export interface GatewaysTabProps {
   handleCreateGateway: (e: FormEvent) => void;
   handleEditGatewayClick: (gw: AdminCustomGateway) => void;
   handleGwDetailImageUpload: (bIdx: number, e: ChangeEvent<HTMLInputElement>) => void;
+  isSavingTranslations: boolean;
   newGwAccount: string;
   newGwName: string;
+  openTranslationsFor: (gw: AdminCustomGateway) => void;
+  paymentTranslationDrafts: Record<string, PaymentTranslationDraft>;
+  paymentTranslationsEdited: Record<string, boolean>;
   resetGatewayForm: () => void;
+  saveGatewayTranslations: () => void;
   setGwBlocks: Dispatch<SetStateAction<AdminGatewayBlock[]>>;
   setNewGwAccount: (val: string) => void;
   setNewGwName: (val: string) => void;
+  setTranslationsActiveLang: (lang: string) => void;
   toggleGatewayStatus: (gw: AdminCustomGateway) => void;
+  translationsActiveLang: string;
+  translationsGateway: AdminCustomGateway | null;
+  updatePaymentTranslationField: (lang: string, field: PaymentTranslationField, value: string) => void;
 }
 
 export interface StatsConfigTabProps {
