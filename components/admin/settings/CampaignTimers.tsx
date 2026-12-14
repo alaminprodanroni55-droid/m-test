@@ -23,9 +23,10 @@ interface CampaignTimersSectionProps {
   setDealEndDate: (val: string) => void;
   useDealCustomTimer: boolean;
   setUseDealCustomTimer: (val: boolean) => void;
+  translationsSlot?: React.ReactNode;
 }
 
-export default function CampaignTimersSection({ open, onToggle, flashTitle, setFlashTitle, flashBadge, setFlashBadge, flashEndDate, setFlashEndDate, useCustomTimer, setUseCustomTimer, dealBadge, setDealBadge, dealEndDate, setDealEndDate, useDealCustomTimer, setUseDealCustomTimer }: CampaignTimersSectionProps) {
+export default function CampaignTimersSection({ open, onToggle, flashTitle, setFlashTitle, flashBadge, setFlashBadge, flashEndDate, setFlashEndDate, useCustomTimer, setUseCustomTimer, dealBadge, setDealBadge, dealEndDate, setDealEndDate, useDealCustomTimer, setUseDealCustomTimer, translationsSlot }: CampaignTimersSectionProps) {
   return (
     <SettingsSection
       n={10}
@@ -37,6 +38,8 @@ export default function CampaignTimersSection({ open, onToggle, flashTitle, setF
       onToggle={onToggle}
       contentClass="space-y-6"
     >
+              {translationsSlot}
+
               {/* Flash Sale */}
               <div className="p-4 bg-[var(--bg)]/40 border border-[var(--border)] rounded-2xl space-y-4">
                 <span className="text-[9px] uppercase tracking-widest text-[var(--gold)] font-bold block border-b border-[var(--border)]/40 pb-2">

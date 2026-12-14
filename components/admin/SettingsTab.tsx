@@ -31,6 +31,8 @@ import CartMilestonesSection from "./settings/CartMilestones";
 import DeliverySection from "./settings/Delivery";
 import SocialToastSection from "./settings/SocialToast";
 import CampaignTimersSection from "./settings/CampaignTimers";
+import CampaignTranslationsPanel from "./settings/CampaignTranslationsPanel";
+import type { CampaignTranslationDraft, CampaignTranslationField } from "./settings/CampaignTranslationsPanel";
 import SocialLinksSection from "./settings/SocialLinks";
 import PaymentBadgesSection from "./settings/PaymentBadges";
 import CategoryOverridesSection from "./settings/CategoryOverrides";
@@ -459,6 +461,159 @@ export default function SettingsTab({
           className="w-full py-2.5 bg-[var(--gold)] text-black text-[9px] font-bold uppercase tracking-widest rounded-xl hover:bg-white transition-colors cursor-pointer disabled:opacity-50"
         >
           {isSavingGatewayTranslations ? "Saving Translations..." : "Save Gateway Translations"}
+        </button>
+      )}
+    </div>
+  );
+
+  // ---- Inline campaign translations (Flash Sale & Deal of the Day block).
+  // Same lifecycle as the gateway panel: state lives here because the
+  // accordion unmounts collapsed children; drafts seed once from the shared
+  // settings row and never clobber languages being actively edited.
+  const [campaignTranslationsOpen, setCampaignTranslationsOpen] = useState(false);
+  const [campaignTranslationsActiveLang, setCampaignTranslationsActiveLang] = useState("bn");
+  const [campaignTranslationDrafts, setCampaignTranslationDrafts] = useState<Record<string, CampaignTranslationDraft>>({});
+  const [campaignTranslationsEdited, setCampaignTranslationsEdited] = useState<Record<string, boolean>>({});
+  const [isSavingCampaignTranslations, setIsSavingCampaignTranslations] = useState(false);
+
+  useEffect(() => {
+    const rawTranslations = (storeSettings as { translations?: unknown } | null)?.translations;
+    if (!rawTranslations) return;
+    try {
+      const stored = typeof rawTranslations === "string" ? JSON.parse(rawTranslations) : rawTranslations;
+      if (!stored || typeof stored !== "object") return;
+      setCampaignTranslationDrafts((prev) => {
+        const next = { ...prev };
+        Object.entries(stored as Record<string, unknown>).forEach(([lang, entry]) => {
+          if (campaignTranslationsEdited[lang] || next[lang]) return;
+          if (!entry || typeof entry !== "object") return;
+          const e = entry as Record<string, unknown>;
+          const seeded: CampaignTranslationDraft = {};
+          if (typeof e.flashTitle === "string") seeded.flashTitle = e.flashTitle;
+          if (typeof e.flashBadge === "string") seeded.flashBadge = e.flashBadge;
+          if (typeof e.dealBadge === "string") seeded.dealBadge = e.dealBadge;
+          next[lang] = seeded;
+        });
+        return next;
+      });
+    } catch {
+      // Malformed stored translations — the panel just starts empty.
+    }
+  }, [storeSettings, campaignTranslationsEdited]);
+
+  const updateCampaignTranslationField = (lang: string, field: CampaignTranslationField, value: string) => {
+    setCampaignTranslationDrafts((prev) => ({
+      ...prev,
+      [lang]: { ...(prev[lang] || {}), [field]: value },
+    }));
+    setCampaignTranslationsEdited((prev) => ({ ...prev, [lang]: true }));
+  };
+
+  // Saves the edited languages only; the API merges per field into the
+  // shared settings translations column, so other sections' overrides for
+  // the same language are never wiped.
+  const handleSaveCampaignTranslations = async () => {
+    const editedLangs = Object.keys(campaignTranslationsEdited).filter((lang) => campaignTranslationsEdited[lang]);
+    if (editedLangs.length === 0) {
+      showToast("No translation changes to save.", "info");
+      return;
+    }
+
+    setIsSavingCampaignTranslations(true);
+    try {
+      const results = await Promise.all(
+        editedLangs.map(async (language) => {
+          const res = await fetch("/api/admin/translations", {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              model: "campaignConfig",
+              id: "store-config-default",
+              language,
+              values: campaignTranslationDrafts[language] || {},
+            }),
+          });
+          const body = await res.json().catch(() => null);
+          return { language, ok: res.ok, translations: body?.translations };
+        })
+      );
+
+      const okResults = results.filter((r) => r.ok);
+      if (okResults.length === 0) {
+        showToast("Failed to save campaign translations.", "error");
+        return;
+      }
+
+      const mergedTranslations = okResults.reduce<Record<string, unknown>>(
+        (acc, r) => ({
+          ...acc,
+          ...((r.translations as Record<string, unknown> | null | undefined) || {}),
+        }),
+        {}
+      );
+      setCampaignTranslationDrafts((prev) => {
+        const next = { ...prev };
+        Object.entries(mergedTranslations as Record<string, Record<string, unknown>>).forEach(([lang, entry]) => {
+          if (!next[lang]) return;
+          const seeded: CampaignTranslationDraft = {};
+          (Object.entries(entry) as [CampaignTranslationField, unknown][]).forEach(([field, val]) => {
+            if (typeof val === "string") seeded[field] = val;
+          });
+          next[lang] = seeded;
+        });
+        return next;
+      });
+      setCampaignTranslationsEdited({});
+
+      showToast(
+        okResults.length === editedLangs.length
+          ? "Campaign translations saved!"
+          : "Some languages failed to save.",
+        okResults.length === editedLangs.length ? "success" : "error"
+      );
+    } catch {
+      showToast("Failed to save campaign translations.", "error");
+    } finally {
+      setIsSavingCampaignTranslations(false);
+    }
+  };
+
+  const campaignTranslationsSlot = (
+    <div className="space-y-3">
+      <button
+        type="button"
+        onClick={() => setCampaignTranslationsOpen(!campaignTranslationsOpen)}
+        className={`w-full py-2.5 rounded-xl border text-[9px] font-bold uppercase tracking-widest flex items-center justify-center gap-2 transition-all cursor-pointer ${
+          campaignTranslationsOpen
+            ? "bg-[var(--gold)]/15 border-[var(--gold)] text-[var(--gold)]"
+            : "bg-[var(--bg)] border-[var(--border)] text-[var(--muted)] hover:border-[var(--gold)] hover:text-[var(--gold)]"
+        }`}
+      >
+        <Globe size={13} /> Content Translations
+      </button>
+
+      <CampaignTranslationsPanel
+        open={campaignTranslationsOpen}
+        activeLang={campaignTranslationsActiveLang}
+        drafts={campaignTranslationDrafts}
+        edited={campaignTranslationsEdited}
+        isSaving={isSavingCampaignTranslations}
+        onLangChange={setCampaignTranslationsActiveLang}
+        onFieldChange={updateCampaignTranslationField}
+        baseFlashTitle={flashTitle}
+        baseFlashBadge={flashBadge}
+        baseDealBadge={dealBadge}
+        onClose={() => setCampaignTranslationsOpen(false)}
+      />
+
+      {campaignTranslationsOpen && (
+        <button
+          type="button"
+          onClick={handleSaveCampaignTranslations}
+          disabled={isSavingCampaignTranslations}
+          className="w-full py-2.5 bg-[var(--gold)] text-black text-[9px] font-bold uppercase tracking-widest rounded-xl hover:bg-white transition-colors cursor-pointer disabled:opacity-50"
+        >
+          {isSavingCampaignTranslations ? "Saving Translations..." : "Save Campaign Translations"}
         </button>
       )}
     </div>
@@ -929,6 +1084,7 @@ export default function SettingsTab({
           setDealEndDate={setDealEndDate}
           useDealCustomTimer={useDealCustomTimer}
           setUseDealCustomTimer={setUseDealCustomTimer}
+          translationsSlot={campaignTranslationsSlot}
         />
 
         <SocialLinksSection
