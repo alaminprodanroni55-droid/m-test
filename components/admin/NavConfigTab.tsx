@@ -10,10 +10,13 @@
 /** Dynamic Navigation Menu & Dropdown Builder */
 
 import { useState, useEffect, useRef } from "react";
-import { Plus, Trash2, ArrowUp, ArrowDown, RotateCcw, Sparkles, Menu as MenuIcon, ExternalLink, CornerDownRight } from "lucide-react";
+import { Plus, Trash2, ArrowUp, ArrowDown, RotateCcw, Sparkles, Menu as MenuIcon, ExternalLink, CornerDownRight, Globe } from "lucide-react";
 import { useFeedback } from "@/context/FeedbackContext";
+import { useOptionalStoreSettings } from "@/context/ProductsContext";
 import { isValidNavHref, sanitizeHeaderNav } from "@/lib/header-nav";
 import type { NavLinkItem, NavSubLinkItem } from "@/lib/header-nav";
+import NavTranslationsPanel from "./NavTranslationsPanel";
+import type { NavTranslationDraft } from "./NavTranslationsPanel";
 
 const DEFAULT_NAV_LINKS: NavLinkItem[] = [
   { id: "nav-1", label: "Our Story", href: "/about", openInNewTab: false },
@@ -25,10 +28,49 @@ const DEFAULT_NAV_LINKS: NavLinkItem[] = [
 export default function NavConfigTab() {
   const { showToast, showConfirm } = useFeedback();
 
+  const storeSettings = useOptionalStoreSettings();
   const [navLinks, setNavLinks] = useState<NavLinkItem[]>(DEFAULT_NAV_LINKS);
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const savedSnapshotRef = useRef<string>("");
+
+  const [translationsOpen, setTranslationsOpen] = useState(false);
+  const [translationsActiveLang, setTranslationsActiveLang] = useState("bn");
+  const [translationDrafts, setTranslationDrafts] = useState<Record<string, NavTranslationDraft>>({});
+  const [translationsEdited, setTranslationsEdited] = useState<Record<string, boolean>>({});
+
+  const updateTranslationNav = (lang: string, value: string) => {
+    setTranslationDrafts((prev) => ({
+      ...prev,
+      [lang]: { ...prev[lang], headerNavConfig: value },
+    }));
+    setTranslationsEdited((prev) => ({ ...prev, [lang]: true }));
+  };
+
+  // Seed the translation drafts with stored overrides so the inline panel
+  // opens pre-filled. Each language is seeded once — already-seeded drafts
+  // and languages the admin is actively editing are never clobbered, even
+  // when the shared settings row refreshes with stale translations.
+  useEffect(() => {
+    const rawTranslations = (storeSettings as { translations?: unknown } | null)?.translations;
+    if (!rawTranslations) return;
+    try {
+      const stored = typeof rawTranslations === "string" ? JSON.parse(rawTranslations) : rawTranslations;
+      if (!stored || typeof stored !== "object") return;
+      setTranslationDrafts((prev) => {
+        const next = { ...prev };
+        Object.entries(stored as Record<string, unknown>).forEach(([lang, entry]) => {
+          if (translationsEdited[lang] || next[lang]) return;
+          if (!entry || typeof entry !== "object") return;
+          const e = entry as Record<string, unknown>;
+          if (typeof e.headerNavConfig === "string") next[lang] = { headerNavConfig: e.headerNavConfig };
+        });
+        return next;
+      });
+    } catch {
+      // Malformed stored translations — the panel just starts empty.
+    }
+  }, [storeSettings, translationsEdited]);
 
   // Load existing navigation links from the database on mount. A failed load
   // is loud so the admin never mistakes the default draft for the saved config
@@ -218,7 +260,41 @@ export default function NavConfigTab() {
 
       if (res.ok) {
         savedSnapshotRef.current = JSON.stringify(sanitized);
-        showToast("Header & Mobile navigation links saved to database!", "success");
+        // Persist every language the admin actually edited through the
+        // headerNav store-setting model. The endpoint merges per field, so
+        // other settings sections' overrides are never wiped. A failed
+        // language write never rolls the config save back.
+        const editedLangs = Object.keys(translationDrafts).filter((lang) => translationsEdited[lang]);
+        if (editedLangs.length === 0) {
+          showToast("Header & Mobile navigation links saved to database!", "success");
+        } else {
+          let translationFailures = 0;
+          for (const lang of editedLangs) {
+            const values = translationDrafts[lang];
+            if (typeof values.headerNavConfig !== "string" || !values.headerNavConfig.trim()) continue;
+            try {
+              const tRes = await fetch("/api/admin/translations", {
+                method: "PUT",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  model: "headerNav",
+                  id: "store-config-default",
+                  language: lang,
+                  values: { headerNavConfig: values.headerNavConfig },
+                }),
+              });
+              if (!tRes.ok) translationFailures += 1;
+            } catch {
+              translationFailures += 1;
+            }
+          }
+          if (translationFailures === 0) {
+            setTranslationsEdited({});
+            showToast(`Navigation links saved with ${editedLangs.length} translation language(s).`, "success");
+          } else {
+            showToast(`Navigation links saved, but ${translationFailures} translation language(s) failed. Re-open translations and save again.`, "error");
+          }
+        }
       } else {
         showToast(data?.error || data?.message || "Failed to save navigation settings.", "error");
       }
@@ -256,6 +332,18 @@ export default function NavConfigTab() {
           )}
           <button
             type="button"
+            onClick={() => setTranslationsOpen((prev) => !prev)}
+            className={`px-3.5 py-2 rounded-xl border font-bold uppercase tracking-wider text-[9px] transition-all cursor-pointer active:scale-95 shadow-sm flex items-center gap-1.5 ${
+              translationsOpen
+                ? "bg-[var(--bg)] text-[var(--text)] border-[var(--gold)]/60"
+                : "bg-[var(--bg)] text-[var(--gold)] border-[var(--gold)]/40 hover:bg-[var(--gold)]/10"
+            }`}
+          >
+            <Globe size={12} /> Content Translations
+          </button>
+
+          <button
+            type="button"
             onClick={handleResetToDefault}
             className="px-3.5 py-2 border border-[var(--border)] hover:border-red-500 text-[var(--text)] hover:text-red-500 text-[9px] font-bold uppercase tracking-wider rounded-xl transition-all cursor-pointer active:scale-95"
           >
@@ -280,6 +368,19 @@ export default function NavConfigTab() {
           </button>
         </div>
       </div>
+
+      <NavTranslationsPanel
+        open={translationsOpen}
+        controller={{
+          activeLang: translationsActiveLang,
+          drafts: translationDrafts,
+          edited: translationsEdited,
+          onLangChange: setTranslationsActiveLang,
+          onNavChange: updateTranslationNav,
+        }}
+        baseLinks={navLinks}
+        onClose={() => setTranslationsOpen(false)}
+      />
 
       {/* Menu items list */}
       {isLoading ? (
