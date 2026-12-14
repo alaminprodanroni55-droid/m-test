@@ -19,6 +19,7 @@ import { sanitizeCustomCurrencies } from "@/lib/currency-presets";
 import { normalizeFooterNavColumns } from "@/lib/footer-nav";
 import { normalizeTrustBadges } from "@/lib/trust-badges";
 import { sanitizeHeaderNav } from "@/lib/header-nav";
+import { sanitizeVideoBannerInput } from "@/lib/video-banner";
 import { Prisma } from "@prisma/client";
 
 // Settings are user-specific and must never be served from a static cache.
@@ -129,13 +130,9 @@ export async function PATCH(request: Request) {
       ...(body.bankRoutingSwift !== undefined && { bankRoutingSwift: body.bankRoutingSwift ? String(body.bankRoutingSwift) : null }),
       ...(body.bankInstructions !== undefined && { bankInstructions: body.bankInstructions ? String(body.bankInstructions) : null }),
 
-      // Craftsmanship banner copy.
-      ...(body.craftsmanshipVideoSrc !== undefined && { craftsmanshipVideoSrc: body.craftsmanshipVideoSrc ? String(body.craftsmanshipVideoSrc) : null }),
-      ...(body.craftsmanshipPosterSrc !== undefined && { craftsmanshipPosterSrc: body.craftsmanshipPosterSrc ? String(body.craftsmanshipPosterSrc) : null }),
-      ...(body.craftsmanshipTitle !== undefined && { craftsmanshipTitle: body.craftsmanshipTitle ? String(body.craftsmanshipTitle) : null }),
-      ...(body.craftsmanshipSubtitle !== undefined && { craftsmanshipSubtitle: body.craftsmanshipSubtitle ? String(body.craftsmanshipSubtitle) : null }),
-      ...(body.craftsmanshipCtaText !== undefined && { craftsmanshipCtaText: body.craftsmanshipCtaText ? String(body.craftsmanshipCtaText) : null }),
-      ...(body.craftsmanshipCtaLink !== undefined && { craftsmanshipCtaLink: body.craftsmanshipCtaLink ? String(body.craftsmanshipCtaLink) : null }),
+      // Craftsmanship banner copy — URLs scheme-checked and copy
+      // length-capped before persist; invalid URLs store as null.
+      ...sanitizeVideoBannerInput(body),
 
       // Newsletter & footer copy.
       ...(body.newsletterTitle !== undefined && { newsletterTitle: body.newsletterTitle ? String(body.newsletterTitle) : null }),

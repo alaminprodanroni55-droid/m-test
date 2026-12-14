@@ -9,9 +9,11 @@
 "use client";
 
 import React, { useState } from "react";
-import { Video, Upload } from "lucide-react";
+import { Video, Upload, Globe } from "lucide-react";
 import { useFeedback } from "@/context/FeedbackContext";
 import type { CraftsmanshipTabProps } from "@/types/admin";
+import { isValidVideoBannerUrl, isValidVideoBannerCtaHref } from "@/lib/video-banner";
+import VideoBannerTranslationsPanel from "./VideoBannerTranslationsPanel";
 
 export default function CraftsmanshipTab({
   craftsmanshipCtaLink,
@@ -21,6 +23,7 @@ export default function CraftsmanshipTab({
   craftsmanshipTitle,
   craftsmanshipVideoSrc,
   handleSaveStoreSettings,
+  isCraftsmanshipDirty,
   isSavingSettings,
   setCraftsmanshipCtaLink,
   setCraftsmanshipCtaText,
@@ -31,8 +34,30 @@ export default function CraftsmanshipTab({
 }: CraftsmanshipTabProps) {
   const { showToast } = useFeedback();
   const [isUploadingPoster, setIsUploadingPoster] = useState(false);
-  
   const [isUploadingVideo, setIsUploadingVideo] = useState(false);
+  const [translationsOpen, setTranslationsOpen] = useState(false);
+
+  // Blocks the save when any URL field holds a value the storefront cannot
+  // render safely (script-style schemes, malformed links) so bad input never
+  // reaches the database.
+  const handleFormSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+
+    if (craftsmanshipVideoSrc.trim() && !isValidVideoBannerUrl(craftsmanshipVideoSrc)) {
+      showToast("Video URL must be a full http(s):// link.", "error");
+      return;
+    }
+    if (craftsmanshipPosterSrc.trim() && !isValidVideoBannerUrl(craftsmanshipPosterSrc)) {
+      showToast("Poster URL must be a full http(s):// link.", "error");
+      return;
+    }
+    if (craftsmanshipCtaLink.trim() && !isValidVideoBannerCtaHref(craftsmanshipCtaLink)) {
+      showToast("Button link must be a relative route (/about) or a full http(s):// URL.", "error");
+      return;
+    }
+
+    handleSaveStoreSettings?.(e);
+  };
 
   // Handles direct video file upload for the craftsmanship banner
   const handleVideoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -127,7 +152,7 @@ export default function CraftsmanshipTab({
         </p>
       </div>
 
-      <form onSubmit={handleSaveStoreSettings} className="space-y-4 text-xs font-sans">
+      <form onSubmit={handleFormSubmit} className="space-y-4 text-xs font-sans">
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
             <label className="block text-[8px] uppercase tracking-wider text-[var(--muted)] font-bold mb-1.5">
@@ -266,7 +291,25 @@ export default function CraftsmanshipTab({
           </div>
         </div>
 
-        <div className="flex justify-end pt-4 border-t border-[var(--border)]/40 mt-6">
+        <div className="flex items-center justify-end gap-2.5 flex-wrap pt-4 border-t border-[var(--border)]/40 mt-6">
+          {isCraftsmanshipDirty && (
+            <span className="text-[8px] font-bold uppercase tracking-widest text-amber-600 bg-amber-500/10 border border-amber-500/40 rounded-lg px-2.5 py-1">
+              Unsaved Changes
+            </span>
+          )}
+
+          <button
+            type="button"
+            onClick={() => setTranslationsOpen((prev) => !prev)}
+            className={`px-4 py-3 rounded-xl border font-bold uppercase tracking-wider text-[10px] transition-all cursor-pointer active:scale-95 shadow-sm flex items-center gap-1.5 ${
+              translationsOpen
+                ? "bg-[var(--bg)] text-[var(--text)] border-[var(--gold)]/60"
+                : "bg-[var(--bg)] text-[var(--gold)] border-[var(--gold)]/40 hover:bg-[var(--gold)]/10"
+            }`}
+          >
+            <Globe size={13} /> Content Translations
+          </button>
+
           <button 
             type="submit" 
             disabled={isSavingSettings}
@@ -276,6 +319,8 @@ export default function CraftsmanshipTab({
           </button>
         </div>
       </form>
+
+      <VideoBannerTranslationsPanel open={translationsOpen} onClose={() => setTranslationsOpen(false)} />
     </div>
   );
 }

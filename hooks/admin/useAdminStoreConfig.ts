@@ -1,7 +1,7 @@
 "use client";
 
 import type React from "react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { useProducts } from "@/context/ProductsContext";
 import { useFeedback } from "@/context/FeedbackContext";
@@ -303,6 +303,10 @@ export function useAdminStoreConfig({ active }: { active: boolean }) {
   const [craftsmanshipCtaText, setCraftsmanshipCtaText] = useState("");
   const [craftsmanshipCtaLink, setCraftsmanshipCtaLink] = useState("");
 
+  // Last-known-persisted craftsmanship values; compared against live state
+  // to drive the tab's "Unsaved Changes" badge.
+  const savedCraftsmanshipSnapshotRef = useRef("");
+
   const [newsletterTitle, setNewsletterTitle] = useState("");
   const [newsletterSubtitle, setNewsletterSubtitle] = useState("");
   const [newsletterDesc, setNewsletterDesc] = useState("");
@@ -363,12 +367,28 @@ export function useAdminStoreConfig({ active }: { active: boolean }) {
       setBankRoutingSwift(data.bankRoutingSwift || "");
       setBankInstructions(data.bankInstructions || "");
 
-      setCraftsmanshipVideoSrc(data.craftsmanshipVideoSrc || "");
-      setCraftsmanshipPosterSrc(data.craftsmanshipPosterSrc || "");
-      setCraftsmanshipTitle(data.craftsmanshipTitle || "Craftsmanship & Heritage");
-      setCraftsmanshipSubtitle(data.craftsmanshipSubtitle || "Every stitch tells a story...");
-      setCraftsmanshipCtaText(data.craftsmanshipCtaText || "Discover Our Artisanal Roots");
-      setCraftsmanshipCtaLink(data.craftsmanshipCtaLink || "/about");
+      const loadedCraftsmanship = {
+        videoSrc: data.craftsmanshipVideoSrc || "",
+        posterSrc: data.craftsmanshipPosterSrc || "",
+        title: data.craftsmanshipTitle || "Craftsmanship & Heritage",
+        subtitle: data.craftsmanshipSubtitle || "Every stitch tells a story...",
+        ctaText: data.craftsmanshipCtaText || "Discover Our Artisanal Roots",
+        ctaLink: data.craftsmanshipCtaLink || "/about",
+      };
+      setCraftsmanshipVideoSrc(loadedCraftsmanship.videoSrc);
+      setCraftsmanshipPosterSrc(loadedCraftsmanship.posterSrc);
+      setCraftsmanshipTitle(loadedCraftsmanship.title);
+      setCraftsmanshipSubtitle(loadedCraftsmanship.subtitle);
+      setCraftsmanshipCtaText(loadedCraftsmanship.ctaText);
+      setCraftsmanshipCtaLink(loadedCraftsmanship.ctaLink);
+      savedCraftsmanshipSnapshotRef.current = JSON.stringify([
+        loadedCraftsmanship.videoSrc,
+        loadedCraftsmanship.posterSrc,
+        loadedCraftsmanship.title,
+        loadedCraftsmanship.subtitle,
+        loadedCraftsmanship.ctaText,
+        loadedCraftsmanship.ctaLink,
+      ]);
       setNewsletterTitle(data.newsletterTitle || "Unlock 10% Off Your First Order");
       setNewsletterSubtitle(data.newsletterSubtitle || "La Maison VIP Privilege");
       setNewsletterDesc(data.newsletterDesc || "Join our private circle...");
@@ -590,6 +610,14 @@ export function useAdminStoreConfig({ active }: { active: boolean }) {
 
       const data = await res.json().catch(() => null);
       if (res.ok) {
+        savedCraftsmanshipSnapshotRef.current = JSON.stringify([
+          craftsmanshipVideoSrc,
+          craftsmanshipPosterSrc,
+          craftsmanshipTitle,
+          craftsmanshipSubtitle,
+          craftsmanshipCtaText,
+          craftsmanshipCtaLink,
+        ]);
         showToast("Settings updated successfully in database.", "success");
       } else {
         showToast(data?.error || data?.message || "Failed to save the store settings. Please try again.", "error");
@@ -601,7 +629,20 @@ export function useAdminStoreConfig({ active }: { active: boolean }) {
     }
   };
 
+  const isCraftsmanshipDirty =
+    savedCraftsmanshipSnapshotRef.current !== "" &&
+    savedCraftsmanshipSnapshotRef.current !==
+      JSON.stringify([
+        craftsmanshipVideoSrc,
+        craftsmanshipPosterSrc,
+        craftsmanshipTitle,
+        craftsmanshipSubtitle,
+        craftsmanshipCtaText,
+        craftsmanshipCtaLink,
+      ]);
+
   return {
+    isCraftsmanshipDirty,
     adminTrustBadges,
     setAdminTrustBadges,
     footerBrandDesc,
