@@ -17,6 +17,18 @@ export function isValidThemeColor(value: unknown): boolean {
   return /^(rgba?|hsla?)\(\s*[\d.]+%?\s*,\s*[\d.]+%?\s*,\s*[\d.]+%?\s*(,\s*[\d.]+\s*)?\)$/i.test(color);
 }
 
+// Normalizes any accepted color notation to a 6-digit hex string suitable
+// for the native color input; falls back to black for non-hex values.
+export function toHexColor(value: unknown): string {
+  if (typeof value !== "string") return "#000000";
+  const color = value.trim();
+  const hex6 = /^#([0-9a-f]{6})$/i.exec(color);
+  if (hex6) return `#${hex6[1]}`;
+  const hex3 = /^#([0-9a-f]{3})$/i.exec(color);
+  if (hex3) return `#${hex3[1].split("").map((c) => c + c).join("")}`;
+  return "#000000";
+}
+
 function colorOr(value: unknown, fallback: string): string {
   return isValidThemeColor(value) ? (value as string).trim() : fallback;
 }

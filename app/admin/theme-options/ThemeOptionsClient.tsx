@@ -8,11 +8,11 @@
 
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useThemeSettings } from "@/context/ThemeContext";
 import { useFeedback } from "@/context/FeedbackContext";
 import type { LayoutOption, HeaderStyle, ButtonStyle, CardStyle } from "@/types/theme";
-import { isValidThemeColor } from "@/lib/theme-settings";
+import { isValidThemeColor, toHexColor } from "@/lib/theme-settings";
 import { Save, RotateCcw, Upload, Download, CheckCircle2, FileCode } from "lucide-react";
 
 export default function ThemeOptionsPage() {
@@ -320,27 +320,42 @@ export default function ThemeOptionsPage() {
 // ─── Sub-components ───────────────────────────────────────────────
 
 // A color picker with both a native color input and a text field for manual entry.
-function ColorPicker({ label, value, onChange }: { label: string; value: string; onChange: (val: string) => void }) {
+// The text field keeps a local draft so every keystroke registers; only valid
+// colors are committed to the theme, while the invalid draft shows a red border.
+export function ColorPicker({ label, value, onChange }: { label: string; value: string; onChange: (val: string) => void }) {
+  const [draft, setDraft] = useState(value);
+
+  // Re-sync the draft whenever the committed value changes externally
+  // (reset to defaults, JSON import, or a saved value loading).
+  useEffect(() => {
+    setDraft(value);
+  }, [value]);
+
+  const draftValid = isValidThemeColor(draft);
+
   return (
     <div className="flex items-center justify-between gap-4">
       <label className="text-[10px] uppercase tracking-wider text-[var(--muted)] font-bold">{label}</label>
       <div className="flex items-center gap-2">
         <input
           type="color"
-          value={value}
+          value={toHexColor(value)}
           onChange={(e) => {
-            if (isValidThemeColor(e.target.value)) onChange(e.target.value);
+            setDraft(e.target.value);
+            onChange(e.target.value);
           }}
           className="w-8 h-8 p-0 border border-[var(--border)] rounded cursor-pointer bg-transparent"
         />
         <input
           type="text"
-          value={value}
+          value={draft}
           onChange={(e) => {
-            if (isValidThemeColor(e.target.value)) onChange(e.target.value);
+            const next = e.target.value;
+            setDraft(next);
+            if (isValidThemeColor(next)) onChange(next);
           }}
           className={`w-20 bg-[var(--bg)] border rounded px-2 py-1 text-xs text-[var(--text)] focus:outline-none font-mono uppercase ${
-            isValidThemeColor(value) ? "border-[var(--border)] focus:border-[var(--gold)]" : "border-red-500"
+            draftValid ? "border-[var(--border)] focus:border-[var(--gold)]" : "border-red-500"
           }`}
         />
       </div>
