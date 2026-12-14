@@ -5,6 +5,9 @@
 
 import {
   isValidEmail,
+  isValidFbPixelId,
+  isValidGa4Id,
+  isValidGtmContainerId,
   isValidHttpUrl,
   isValidPhone,
   safeParseSettingsObject,
@@ -56,6 +59,49 @@ describe("settings validation", () => {
       expect(isValidHttpUrl("instagram.com/maison")).toBe(false);
       expect(isValidHttpUrl("https://")).toBe(false);
       expect(isValidHttpUrl("javascript:alert(1)")).toBe(false);
+    });
+  });
+
+  describe("isValidGa4Id", () => {
+    it("accepts standard G- prefixed measurement IDs", () => {
+      expect(isValidGa4Id("G-1234567890")).toBe(true);
+      expect(isValidGa4Id("  G-ABCDEF12  ")).toBe(true);
+    });
+
+    it("rejects missing prefix, wrong prefix or bad characters", () => {
+      expect(isValidGa4Id("1234567890")).toBe(false);
+      expect(isValidGa4Id("GTM-ABC123")).toBe(false);
+      expect(isValidGa4Id("G-abc123")).toBe(false);
+      expect(isValidGa4Id("G-AB;CD12")).toBe(false);
+      expect(isValidGa4Id("")).toBe(false);
+    });
+  });
+
+  describe("isValidGtmContainerId", () => {
+    it("accepts standard GTM- prefixed container IDs", () => {
+      expect(isValidGtmContainerId("GTM-N12345X")).toBe(true);
+      expect(isValidGtmContainerId("  GTM-ABC123  ")).toBe(true);
+    });
+
+    it("rejects missing or wrong prefixes and bad characters", () => {
+      expect(isValidGtmContainerId("G-1234567890")).toBe(false);
+      expect(isValidGtmContainerId("N12345X")).toBe(false);
+      expect(isValidGtmContainerId("GTM-abc12")).toBe(false);
+      expect(isValidGtmContainerId("")).toBe(false);
+    });
+  });
+
+  describe("isValidFbPixelId", () => {
+    it("accepts numeric pixel IDs", () => {
+      expect(isValidFbPixelId("123456789012345")).toBe(true);
+      expect(isValidFbPixelId("  1234567890123456  ")).toBe(true);
+    });
+
+    it("rejects non-numeric or out-of-range values", () => {
+      expect(isValidFbPixelId("G-1234567890")).toBe(false);
+      expect(isValidFbPixelId("12345")).toBe(false);
+      expect(isValidFbPixelId("1234-5678-9012")).toBe(false);
+      expect(isValidFbPixelId("")).toBe(false);
     });
   });
 

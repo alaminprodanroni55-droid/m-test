@@ -11,6 +11,11 @@
 import React, { useState, useEffect } from "react";
 import { BarChart3, Activity, Sparkles } from "lucide-react";
 import { useFeedback } from "@/context/FeedbackContext";
+import {
+  isValidFbPixelId,
+  isValidGa4Id,
+  isValidGtmContainerId,
+} from "@/lib/settings-validation";
 
 export default function AnalyticsConfigTab() {
   const { showToast } = useFeedback();
@@ -26,6 +31,7 @@ export default function AnalyticsConfigTab() {
   const [enableEcommerceEvents, setEnableEcommerceEvents] = useState(true);
 
   const [isSaving, setIsSaving] = useState(false);
+  const [isLoaded, setIsLoaded] = useState(false);
 
   // Load existing analytics settings from the API when the component mounts.
   useEffect(() => {
@@ -41,13 +47,34 @@ export default function AnalyticsConfigTab() {
           setEnableGtm(data.enableGtm !== false);
           setEnableEcommerceEvents(data.enableEcommerceEvents !== false);
         }
+        setIsLoaded(true);
       })
-      .catch(() => {});
-  }, []);
+      .catch(() => {
+        setIsLoaded(true);
+        showToast("Could not load saved analytics settings. Refresh before saving to avoid overwriting stored IDs.", "error");
+      });
+  }, [showToast]);
 
   // Saves the current analytics configuration to the API.
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
+
+    const gaId = gaMeasurementId.trim();
+    const pixelId = fbPixelId.trim();
+    const gtmId = gtmContainerId.trim();
+    if (gaId && !isValidGa4Id(gaId)) {
+      showToast("GA4 Measurement ID must look like G-XXXXXXXXXX (e.g. G-1234567890).", "error");
+      return;
+    }
+    if (pixelId && !isValidFbPixelId(pixelId)) {
+      showToast("Facebook Pixel ID must be a numeric ID of 10-20 digits.", "error");
+      return;
+    }
+    if (gtmId && !isValidGtmContainerId(gtmId)) {
+      showToast("GTM Container ID must look like GTM-XXXXXXX (e.g. GTM-N12345X).", "error");
+      return;
+    }
+
     setIsSaving(true);
 
     try {
@@ -77,14 +104,29 @@ export default function AnalyticsConfigTab() {
     }
   };
 
-  // Triggers a test event across all enabled tracking services to verify configuration.
+  // Triggers a test event across enabled tracking services and reports which
+  // ones actually received it, instead of claiming a blanket success.
   const handleTestEventTrigger = () => {
-    if (typeof window !== "undefined") {
-      if (window.gtag) window.gtag("event", "test_admin_ping", { time: new Date().toISOString() });
-      if (window.fbq) window.fbq("trackCustom", "AdminPingEvent", { timestamp: Date.now() });
-      if (window.dataLayer) window.dataLayer.push({ event: "admin_test_ping", time: new Date() });
+    if (typeof window === "undefined") return;
+    const fired: string[] = [];
 
-      showToast("Test ping event dispatched to GA4, Meta Pixel & GTM!", "info");
+    if (enableGa4 && gaMeasurementId.trim() && window.gtag) {
+      window.gtag("event", "test_admin_ping", { time: new Date().toISOString() });
+      fired.push("GA4");
+    }
+    if (enableFbPixel && fbPixelId.trim() && window.fbq) {
+      window.fbq("trackCustom", "AdminPingEvent", { timestamp: Date.now() });
+      fired.push("Meta Pixel");
+    }
+    if (enableGtm && gtmContainerId.trim() && window.dataLayer) {
+      window.dataLayer.push({ event: "admin_test_ping", time: new Date() });
+      fired.push("GTM");
+    }
+
+    if (fired.length > 0) {
+      showToast(`Test ping dispatched to: ${fired.join(", ")}.`, "info");
+    } else {
+      showToast("No tracking service fired. Check that IDs are saved, services are Active, and scripts loaded.", "error");
     }
   };
 
@@ -232,7 +274,7 @@ export default function AnalyticsConfigTab() {
 
         <button
           type="submit"
-          disabled={isSaving}
+          disabled={isSaving || !isLoaded}
           className="px-8 py-3.5 bg-[var(--gold)] text-black hover:bg-white text-[10px] font-bold uppercase tracking-widest rounded-xl transition-all cursor-pointer disabled:opacity-50 shadow-md active:scale-95 border border-transparent hover:border-[var(--gold)]"
         >
           {isSaving ? "Saving Configuration..." : "Save Tracking Integration Settings"}

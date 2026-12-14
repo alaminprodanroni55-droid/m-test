@@ -9,6 +9,7 @@
 import { useEffect, useState } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 import Script from "next/script";
+import { setEcommerceEventsEnabled } from "@/lib/analytics";
 
 export function AnalyticsScripts() {
   const pathname = usePathname();
@@ -40,6 +41,7 @@ export function AnalyticsScripts() {
               enableFbPixel: data.enableFbPixel !== false,
               enableGtm: data.enableGtm !== false,
             });
+            setEcommerceEventsEnabled(data.enableEcommerceEvents !== false);
           }
         })
         .catch(() => {});
@@ -55,7 +57,7 @@ export function AnalyticsScripts() {
 
   // Track page views on route changes (SPA navigation) for all enabled services.
   useEffect(() => {
-    if (!pathname || typeof window !== "undefined" === false) return;
+    if (!pathname || typeof window === "undefined") return;
     const fullUrl = `${pathname}${searchParams?.toString() ? `?${searchParams.toString()}` : ""}`;
 
     if (config.enableGa4 && config.gaMeasurementId && window.gtag) {
