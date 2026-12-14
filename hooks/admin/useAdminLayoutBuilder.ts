@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { useFeedback } from "@/context/FeedbackContext";
+import { sanitizeHomepageLayout } from "@/lib/homepage-layout";
 
 export function useAdminLayoutBuilder() {
 
@@ -12,21 +13,44 @@ export function useAdminLayoutBuilder() {
   const [homeSections, setHomeSections] = useState<{ id: string; label: string; enabled: boolean }[]>([]);
   const [isSavingLayout, setIsSavingLayout] = useState(false);
   const [isImporting, setIsImporting] = useState(false);
+  const savedSnapshotRef = useRef<string>("");
   // null = status unknown (probe still running or failed); false = the API
   // reported reseeding is disabled (e.g. production without ALLOW_DEMO_RESEED).
   const [seedEnabled, setSeedEnabled] = useState<boolean | null>(null);
 
   useEffect(() => {
-    fetch("/api/admin/homepage-sections")
-      .then(res => res.json())
-      .then(data => setHomeSections(data))
-      .catch(() => {});
+    let cancelled = false;
+
+    const loadLayout = async () => {
+      try {
+        const res = await fetch("/api/admin/homepage-sections");
+        const data = await res.json().catch(() => null);
+        if (cancelled) return;
+        if (!res.ok || !Array.isArray(data)) {
+          showToast(data?.error || "Failed to load the homepage layout.", "error");
+          return;
+        }
+        const merged = sanitizeHomepageLayout(data);
+        setHomeSections(merged);
+        savedSnapshotRef.current = JSON.stringify(merged);
+      } catch {
+        if (!cancelled) {
+          showToast("Network connection error while loading the homepage layout.", "error");
+        }
+      }
+    };
+
+    void loadLayout();
 
     fetch("/api/admin/seed")
       .then(res => res.json())
-      .then(data => setSeedEnabled(Boolean(data?.enabled)))
-      .catch(() => setSeedEnabled(null));
-  }, []);
+      .then(data => { if (!cancelled) setSeedEnabled(Boolean(data?.enabled)); })
+      .catch(() => {});
+
+    return () => {
+      cancelled = true;
+    };
+  }, [showToast]);
 
   // Swaps the section at `index` with its neighbour in the given direction.
   // Out-of-bounds moves are silently ignored.
@@ -44,7 +68,7 @@ export function useAdminLayoutBuilder() {
     setHomeSections(homeSections.map(sec => sec.id === id ? { ...sec, enabled: !sec.enabled } : sec));
   };
 
-  const saveHomepageLayout = async () => {
+  const persistLayout = async () => {
     setIsSavingLayout(true);
     try {
       const res = await fetch("/api/admin/homepage-sections", {
@@ -52,10 +76,15 @@ export function useAdminLayoutBuilder() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(homeSections),
       });
+      const data = await res.json().catch(() => null);
       if (res.ok) {
+        if (Array.isArray(data)) {
+          const merged = sanitizeHomepageLayout(data);
+          setHomeSections(merged);
+          savedSnapshotRef.current = JSON.stringify(merged);
+        }
         showToast("Homepage layout sequence updated live!", "success");
       } else {
-        const data = await res.json().catch(() => null);
         showToast(data?.error || data?.message || "Failed to update the homepage layout.", "error");
       }
     } catch {
@@ -64,6 +93,23 @@ export function useAdminLayoutBuilder() {
       setIsSavingLayout(false);
     }
   };
+
+  const saveHomepageLayout = async () => {
+    if (!homeSections.some((sec) => sec.enabled)) {
+      showConfirm({
+        title: "Hide every homepage section?",
+        message: "All sections are currently disabled. Saving now will render a completely blank homepage for visitors. Continue?",
+        onConfirm: () => {
+          void persistLayout();
+        },
+      });
+      return;
+    }
+    await persistLayout();
+  };
+
+  const isLayoutDirty =
+    homeSections.length > 0 && savedSnapshotRef.current !== JSON.stringify(homeSections);
 
   // Restores the default demo dataset. Reloads the page on success so the
   // whole dashboard reflects the seeded content.
@@ -107,6 +153,7 @@ export function useAdminLayoutBuilder() {
   return {
     homeSections,
     setHomeSections,
+    isLayoutDirty,
     isSavingLayout,
     setIsSavingLayout,
     isImporting,

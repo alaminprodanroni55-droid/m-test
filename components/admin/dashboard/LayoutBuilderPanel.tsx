@@ -13,6 +13,7 @@ import { LayoutBuilderTab } from "@/components/admin/dashboard/tabRegistry";
 export const LayoutBuilderPanel = ({ api }: { api: ReturnType<typeof useAdminLayoutBuilder> }) => (
   <LayoutBuilderTab
     homeSections={api.homeSections}
+    isLayoutDirty={api.isLayoutDirty}
     isSavingLayout={api.isSavingLayout}
     moveSection={api.moveSection}
     saveHomepageLayout={api.saveHomepageLayout}

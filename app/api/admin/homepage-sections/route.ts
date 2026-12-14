@@ -10,21 +10,23 @@ import { NextResponse } from "next/server";
 import { revalidateTag, revalidatePath } from "next/cache"; // Cache revalidation utilities for on-demand purging.
 import { prisma } from "@/lib/prisma";
 import { handleApiError } from "@/lib/error-handler";
-import { DEFAULT_HOMEPAGE_SECTIONS } from "@/lib/constants";
+import { sanitizeHomepageLayout } from "@/lib/homepage-layout";
 import { z } from "zod";
 import type { Prisma } from "@prisma/client";
 
 export const dynamic = "force-dynamic";
 const DEFAULT_ID = "store-config-default";
 
-// Zod schema for validating the homepage sections array.
+// Zod schema for validating the homepage sections array shape and size. The
+// sanitized result additionally drops duplicate/unknown ids and merges any
+// missing default sections.
 const HomepageSectionSchema = z.array(
   z.object({
-    id: z.string().min(1, "Section ID is required"),
-    label: z.string().min(1, "Section label is required"),
+    id: z.string().min(1, "Section ID is required").max(64),
+    label: z.string().min(1, "Section label is required").max(120),
     enabled: z.boolean(),
   })
-);
+).max(64);
 
 // GET handler: retrieves the current homepage layout from the database,
 // falling back to default sections if no configuration exists.
@@ -41,10 +43,10 @@ export async function GET() {
         typeof setting.homepageLayout === "string"
           ? JSON.parse(setting.homepageLayout)
           : setting.homepageLayout;
-      return NextResponse.json(layout);
+      return NextResponse.json(sanitizeHomepageLayout(layout));
     }
 
-    return NextResponse.json(DEFAULT_HOMEPAGE_SECTIONS);
+    return NextResponse.json(sanitizeHomepageLayout(null));
   } catch (error) {
     return handleApiError(error, "Fetch Homepage Sections");
   }
@@ -59,7 +61,7 @@ export async function PATCH(request: Request) {
 
   try {
     const body = await request.json();
-    const validData = HomepageSectionSchema.parse(body);
+    const validData = sanitizeHomepageLayout(HomepageSectionSchema.parse(body));
 
     const updated = await prisma.storeSetting.upsert({
       where: { id: DEFAULT_ID },
@@ -80,7 +82,7 @@ export async function PATCH(request: Request) {
         ? JSON.parse(updated.homepageLayout)
         : updated.homepageLayout;
 
-    return NextResponse.json(layout);
+    return NextResponse.json(sanitizeHomepageLayout(layout));
   } catch (error) {
     return handleApiError(error, "Save Homepage Layout");
   }
