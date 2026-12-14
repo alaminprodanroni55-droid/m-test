@@ -11,6 +11,7 @@ import React, { useState } from "react";
 import { useFeedback } from "@/context/FeedbackContext";
 import type { TrustBadgesTabProps } from "@/types/admin";
 import type { TrustBadgeItem } from "@/types/ecommerce";
+import { TRUST_BADGE_LIMITS } from "@/lib/trust-badges";
 import { Plus, Trash2, ShieldCheck, Sparkles, Upload } from "lucide-react";
 
 export default function TrustBadgesTab({
@@ -169,6 +170,7 @@ export default function TrustBadgesTab({
                     value={badge.customLogoUrl || ""}
                     onChange={(e) => handleUpdateField(idx, "customLogoUrl", e.target.value)}
                     placeholder="https://.../logo.svg"
+                    maxLength={TRUST_BADGE_LIMITS.customLogoUrl}
                     className="flex-1 bg-[var(--card-bg)] border border-[var(--border)] rounded-xl px-2.5 py-1.5 text-xs text-[var(--text)] font-mono focus:outline-none focus:border-[var(--gold)] min-w-0"
                   />
                   <label className="px-2.5 py-1.5 border border-[var(--gold)]/40 hover:border-[var(--gold)] text-[8px] font-bold uppercase tracking-wider text-[var(--gold)] hover:bg-[var(--gold)]/10 rounded-xl cursor-pointer transition-all shrink-0 bg-[var(--card-bg)] flex items-center gap-1 shadow-sm active:scale-95">
@@ -197,10 +199,10 @@ export default function TrustBadgesTab({
                 </label>
                 <input
                   type="text"
-                  required
                   value={badge.label}
                   onChange={(e) => handleUpdateField(idx, "label", e.target.value)}
                   placeholder="e.g., Guaranteed Checkout"
+                  maxLength={TRUST_BADGE_LIMITS.label}
                   className="w-full bg-[var(--card-bg)] border border-[var(--border)] rounded-xl px-3 py-2 text-xs text-[var(--text)] font-semibold focus:outline-none focus:border-[var(--gold)]"
                 />
               </div>
@@ -214,6 +216,7 @@ export default function TrustBadgesTab({
                   value={badge.description || ""}
                   onChange={(e) => handleUpdateField(idx, "description", e.target.value)}
                   placeholder="e.g., 256-bit SSL encrypted"
+                  maxLength={TRUST_BADGE_LIMITS.description}
                   className="w-full bg-[var(--card-bg)] border border-[var(--border)] rounded-xl px-3 py-2 text-xs text-[var(--muted)] focus:outline-none focus:border-[var(--gold)]"
                 />
               </div>
