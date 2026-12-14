@@ -33,9 +33,9 @@ interface ProductsContextType {
   deleteProduct: (id: number) => void;
 
   sizeCharts: SizeChartTemplate[];
-  addSizeChart: (newChart: Omit<SizeChartTemplate, "id">) => void;
-  updateSizeChart: (id: string, updatedChart: Partial<SizeChartTemplate>) => void;
-  deleteSizeChart: (id: string) => void;
+  addSizeChart: (newChart: Omit<SizeChartTemplate, "id">) => Promise<boolean>;
+  updateSizeChart: (id: string, updatedChart: Partial<SizeChartTemplate>) => Promise<boolean>;
+  deleteSizeChart: (id: string) => Promise<boolean>;
 
   shippingZones: ShippingZone[];
   addShippingZone: (zone: Omit<ShippingZone, "id">) => Promise<boolean>;
@@ -367,7 +367,7 @@ export function ProductsProvider({ children, initialStoreSettings }: ProductsPro
   }, []);
 
   // Size chart CRUD operations.
-  const addSizeChart = useCallback(async (newChart: Omit<SizeChartTemplate, "id">) => {
+  const addSizeChart = useCallback(async (newChart: Omit<SizeChartTemplate, "id">): Promise<boolean> => {
     try {
       const response = await fetch("/api/size-charts", {
         method: "POST",
@@ -377,13 +377,16 @@ export function ProductsProvider({ children, initialStoreSettings }: ProductsPro
       if (response.ok) {
         const data = await response.json();
         setSizeCharts((prev) => [...prev, data]);
+        return true;
       }
+      return false;
     } catch (e) {
       console.error(e);
+      return false;
     }
   }, []);
 
-  const updateSizeChart = useCallback(async (id: string, updatedChart: Partial<SizeChartTemplate>) => {
+  const updateSizeChart = useCallback(async (id: string, updatedChart: Partial<SizeChartTemplate>): Promise<boolean> => {
     try {
       const response = await fetch("/api/size-charts", {
         method: "PATCH",
@@ -393,20 +396,26 @@ export function ProductsProvider({ children, initialStoreSettings }: ProductsPro
       if (response.ok) {
         const data = await response.json();
         setSizeCharts((prev) => prev.map((c) => (c.id === id ? data : c)));
+        return true;
       }
+      return false;
     } catch (e) {
       console.error("Failed to update size chart:", e);
+      return false;
     }
   }, []);
 
-  const deleteSizeChart = useCallback(async (id: string) => {
+  const deleteSizeChart = useCallback(async (id: string): Promise<boolean> => {
     try {
       const response = await fetch(`/api/size-charts?id=${id}`, { method: "DELETE" });
       if (response.ok) {
         setSizeCharts((prev) => prev.filter((chart) => chart.id !== id));
+        return true;
       }
+      return false;
     } catch (e) {
       console.error(e);
+      return false;
     }
   }, []);
 

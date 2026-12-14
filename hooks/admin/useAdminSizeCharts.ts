@@ -12,8 +12,8 @@ import type {
 
 export function useAdminSizeCharts() {
 
-  const { addSizeChart, updateSizeChart, sizeCharts, deleteSizeChart } = useProducts();
-  const { showToast } = useFeedback();
+  const { addSizeChart, updateSizeChart, sizeCharts, deleteSizeChart, products } = useProducts();
+  const { showToast, showConfirm } = useFeedback();
 
   // ----- Size charts -----
   const [editingChart, setEditingChart] = useState<SizeChartTemplate | null>(null);
@@ -46,9 +46,10 @@ export function useAdminSizeCharts() {
 
   // Headers entered as a comma list are expanded into per-row objects, so any
   // extra columns the user typed are dropped before persisting.
-  const handleCreateSizeChart = (e: React.FormEvent) => {
+  const handleCreateSizeChart = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!chartNameInput.trim() || !chartHeadersInput.trim()) {
+    const name = chartNameInput.trim();
+    if (!name || !chartHeadersInput.trim()) {
       showToast("Please provide size chart name and measurement headers.", "error");
       return;
     }
@@ -60,6 +61,31 @@ export function useAdminSizeCharts() {
       return;
     }
 
+    const duplicate = sizeCharts.some(
+      (c) => c.id !== editingChart?.id && c.name.trim().toLowerCase() === name.toLowerCase()
+    );
+    if (duplicate) {
+      showToast(`A sizing template named "${name}" already exists.`, "error");
+      return;
+    }
+
+    // Warn instead of silently dropping values when a column was renamed:
+    // rows keyed by removed headers would lose those measurements on save.
+    if (editingChart) {
+      const previousHeaders = new Set(editingChart.headers.map(h => h.trim().toLowerCase()));
+      const lostColumns = editingChart.headers.filter((h) => !headersArray.some((nh) => nh.trim().toLowerCase() === h.trim().toLowerCase()));
+      const hadData = editingChart.rows.some((row) =>
+        lostColumns.some((col) => (row[col] || "").toString().trim() !== "")
+      );
+      if (previousHeaders.size > 0 && lostColumns.length > 0 && hadData) {
+        showToast(
+          `Column${lostColumns.length > 1 ? "s" : ""} ${lostColumns.join(", ")} ha${lostColumns.length > 1 ? "ve" : "s"} filled values but ${lostColumns.length > 1 ? "were" : "was"} removed from the headers. Re-add ${lostColumns.length > 1 ? "them" : "it"} or the measurements will be dropped on save.`,
+          "error"
+        );
+        return;
+      }
+    }
+
     const sanitizedRows = chartRowsInput.map((row) => {
       const cleanRow: Record<string, string> = {};
       headersArray.forEach((header) => {
@@ -69,7 +95,7 @@ export function useAdminSizeCharts() {
     });
 
     const payload = {
-      name: chartNameInput.trim(),
+      name,
       headers: headersArray,
       rows: sanitizedRows,
       guideImage: chartGuideImageInput.trim() || undefined,
@@ -77,14 +103,44 @@ export function useAdminSizeCharts() {
     };
 
     if (editingChart) {
-      updateSizeChart(editingChart.id, payload);
+      const ok = await updateSizeChart(editingChart.id, payload);
+      if (!ok) {
+        showToast("Failed to update the sizing template. Please try again.", "error");
+        return;
+      }
       showToast("Sizing template updated live in database!", "success");
     } else {
-      addSizeChart(payload);
+      const ok = await addSizeChart(payload);
+      if (!ok) {
+        showToast("Failed to create the sizing template. Please try again.", "error");
+        return;
+      }
       showToast("Sizing template created successfully!", "success");
     }
 
     resetChartForm();
+  };
+
+  // Deletion is permanent and products may still reference this template, so
+  // confirm first and report how many linked products will fall back to the
+  // category defaults.
+  const handleDeleteSizeChart = (chart: SizeChartTemplate) => {
+    const linkedProducts = products.filter((p) => p.sizeChartTemplateId === chart.id).length;
+    const linkedNote = linkedProducts > 0
+      ? ` ${linkedProducts} product${linkedProducts > 1 ? "s" : ""} currently use${linkedProducts > 1 ? "" : "s"} it and will fall back to the category default sizing guide.`
+      : "";
+    showConfirm({
+      title: "Delete sizing template?",
+      message: `"${chart.name}" will be permanently removed.${linkedNote} This cannot be undone.`,
+      onConfirm: async () => {
+        const ok = await deleteSizeChart(chart.id);
+        showToast(
+          ok ? "Sizing template removed." : "Failed to delete the sizing template. Please try again.",
+          ok ? "info" : "error"
+        );
+        if (ok && editingChart?.id === chart.id) resetChartForm();
+      },
+    });
   };
 
   const handleAddChartRow = (headers: string[]) => {
@@ -108,6 +164,8 @@ export function useAdminSizeCharts() {
         const result = await res.json();
         setChartGuideImageInput(result.url);
         showToast("Sizing guide image uploaded successfully!", "success");
+      } else {
+        showToast("Failed to upload the sizing guide image. Please try again.", "error");
       }
     } catch {
       showToast("Upload error.", "error");
@@ -134,6 +192,7 @@ export function useAdminSizeCharts() {
     handleEditChartClick,
     resetChartForm,
     handleCreateSizeChart,
+    handleDeleteSizeChart,
     handleAddChartRow,
     handleChartGuideImageUpload,
     addSizeChart,

@@ -378,13 +378,12 @@ export interface SizeChartsTabProps {
   editingChart: SizeChartTemplate | null;
   handleAddChartRow: (headers: string[]) => void;
   handleChartGuideImageUpload: (e: ChangeEvent<HTMLInputElement>) => void;
-  handleCreateSizeChart: (e: FormEvent) => void;
+  handleCreateSizeChart: (e: FormEvent) => void | Promise<void>;
   handleEditChartClick: (chart: SizeChartTemplate) => void;
+  deleteChart: (chart: SizeChartTemplate) => void;
   isUploadingChartImg: boolean;
   resetChartForm: () => void;
-  showToast: (msg: string, type?: ToastType) => void;
   sizeCharts: SizeChartTemplate[];
-  deleteSizeChart?: (id: string) => void;
 }
 
 export interface ShippingTabProps {
