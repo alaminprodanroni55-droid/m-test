@@ -145,8 +145,12 @@ export async function PATCH(request: Request) {
         });
 
         if (waitlistEntries.length > 0) {
+          // Only entries whose email actually dispatched are marked "Notified";
+          // failed sends stay "Pending" so they can be retried from the
+          // admin Priority Waitlist tab.
+          const notifiedIds: string[] = [];
           for (const entry of waitlistEntries) {
-            await sendBackInStockEmail(
+            const dispatched = await sendBackInStockEmail(
               entry.email,
               updatedProduct.title,
               updatedProduct.id,
@@ -154,12 +158,17 @@ export async function PATCH(request: Request) {
               entry.variant || undefined,
               entry.size || undefined
             );
+            if (dispatched) {
+              notifiedIds.push(entry.id);
+            }
           }
 
-          await prisma.waitlist.updateMany({
-            where: { productId: numericId, status: "Pending" },
-            data: { status: "Notified" },
-          });
+          if (notifiedIds.length > 0) {
+            await prisma.waitlist.updateMany({
+              where: { id: { in: notifiedIds } },
+              data: { status: "Notified" },
+            });
+          }
         }
       }
     }

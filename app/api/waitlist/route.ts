@@ -35,31 +35,53 @@ export async function GET() {
 }
 
 // POST handler: adds a new entry to the waitlist for a specific product.
-// Prevents duplicate registrations by checking for existing entries with the
-// same product, email, variant, and size combination.
+// The duplicate pre-check gives a friendly 409; the composite unique index on
+// (productId, email, variant, size) is the source of truth against concurrent
+// POST races and surfaces as P2002 -> 409.
+
+const waitlistInputSchema = z.object({
+  productId: z.coerce.number().int().positive(),
+  email: z.string().trim().email(),
+  variant: z.string().trim().max(80).optional(),
+  size: z.string().trim().max(80).optional(),
+});
+
 export async function POST(request: NextRequest) {
   try {
     const limited = rateLimitResponse(await rateLimit(request, "form"));
     if (limited) return limited;
 
-    const body = await request.json();
-    const { productId, email, variant, size } = body;
+    const parsed = waitlistInputSchema.safeParse(await request.json());
 
-    const parsedEmail = z.string().email().safeParse(email);
-
-    if (!productId || !parsedEmail.success) {
+    if (!parsed.success) {
       return NextResponse.json({ error: "A valid email and Product ID are required" }, { status: 400 });
     }
 
-    const cleanEmail = parsedEmail.data.trim().toLowerCase();
+    const productId = parsed.data.productId;
+    const cleanEmail = parsed.data.email.trim().toLowerCase();
+    // Normalized to empty strings (not null) so the composite unique index
+    // treats "no variant/size" as an equal, deduplicatable value.
+    const variant = parsed.data.variant || "";
+    const size = parsed.data.size || "";
+
+    // Reject unknown products up front instead of letting the foreign key
+    // surface as a 500.
+    const product = await prisma.product.findUnique({
+      where: { id: productId },
+      select: { id: true },
+    });
+
+    if (!product) {
+      return NextResponse.json({ error: "Product not found" }, { status: 404 });
+    }
 
     // Check if the user is already registered for this product variant.
     const existing = await prisma.waitlist.findFirst({
       where: {
-        productId: Number(productId),
+        productId,
         email: cleanEmail,
-        variant: variant || null,
-        size: size || null,
+        variant,
+        size,
       },
     });
 
@@ -73,15 +95,21 @@ export async function POST(request: NextRequest) {
     // Create the new waitlist entry.
     const newEntry = await prisma.waitlist.create({
       data: {
-        productId: Number(productId),
+        productId,
         email: cleanEmail,
-        variant: variant || null,
-        size: size || null,
+        variant,
+        size,
       },
     });
 
     return NextResponse.json({ success: true, data: newEntry });
   } catch (error) {
+    if ((error as { code?: string })?.code === "P2002") {
+      return NextResponse.json(
+        { error: "You are already registered on the waitlist for this specific item!" },
+        { status: 409 }
+      );
+    }
     return handleApiError(error, "Join Waitlist");
   }
 }
@@ -121,7 +149,7 @@ export async function PATCH(request: Request) {
     if (!product) return NextResponse.json({ error: "Product not found" }, { status: 404 });
 
     const { sendBackInStockEmail } = await import("@/lib/notifications");
-    await sendBackInStockEmail(
+    const dispatched = await sendBackInStockEmail(
       entry.email,
       product.title,
       product.id,
@@ -129,6 +157,15 @@ export async function PATCH(request: Request) {
       entry.variant || undefined,
       entry.size || undefined
     );
+
+    // Only mark the entry "Notified" after a real send, so a failed dispatch
+    // stays "Pending" and can be retried instead of being silently lost.
+    if (!dispatched) {
+      return NextResponse.json(
+        { error: "Email could not be dispatched. Check the store email settings and try again." },
+        { status: 502 }
+      );
+    }
 
     const updated = await prisma.waitlist.update({
       where: { id },
