@@ -11,10 +11,41 @@
 import { Building2 } from "lucide-react";
 /** Flagship Store Outlets Directory Manager */
 
-import React from "react";
+import React, { useEffect, useState } from "react";
+import { Globe } from "lucide-react";
 import type { StoreOutlet } from "@/types/ecommerce";
 
 import AdminEmptyState from "@/components/admin/AdminEmptyState";
+import OutletTranslationsPanel from "./OutletTranslationsPanel";
+import type { OutletTranslationDraft, OutletTranslationField } from "./OutletTranslationsPanel";
+
+// Parses the outlet's stored translations JSON (string or object form) into
+// per-language draft records for the translations panel.
+function parseOutletTranslations(raw: unknown): Record<string, OutletTranslationDraft> {
+  let value: unknown = raw;
+  if (typeof value === "string") {
+    try {
+      value = JSON.parse(value);
+    } catch {
+      return {};
+    }
+  }
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return {};
+  const drafts: Record<string, OutletTranslationDraft> = {};
+  Object.entries(value as Record<string, unknown>).forEach(([lang, entry]) => {
+    if (typeof entry !== "object" || entry === null || Array.isArray(entry)) return;
+    const draft: OutletTranslationDraft = {};
+    (Object.entries(entry as Record<string, unknown>) as [OutletTranslationField, unknown][]).forEach(
+      ([field, val]) => {
+        if (field === "name" || field === "city" || field === "address") {
+          if (typeof val === "string") draft[field] = val;
+        }
+      }
+    );
+    drafts[lang] = draft;
+  });
+  return drafts;
+}
 interface OutletsTabProps {
   editingOutlet: StoreOutlet | null;
   isLoadingOutlets: boolean;
@@ -68,6 +99,92 @@ export default function OutletsTab({
     setOutletLng("");
   };
 
+  // ---- Inline outlet translations (edit mode only — an outlet id is
+  // required to address the per-outlet translations row). ----
+  const [translationsOpen, setTranslationsOpen] = useState(false);
+  const [translationsActiveLang, setTranslationsActiveLang] = useState("bn");
+  const [translationDrafts, setTranslationDrafts] = useState<Record<string, OutletTranslationDraft>>({});
+  const [translationsEdited, setTranslationsEdited] = useState<Record<string, boolean>>({});
+  const [isSavingTranslations, setIsSavingTranslations] = useState(false);
+
+  // Seed the drafts from the outlet being edited and close any open panel.
+  useEffect(() => {
+    setTranslationDrafts(editingOutlet ? parseOutletTranslations(editingOutlet.translations) : {});
+    setTranslationsEdited({});
+    setTranslationsOpen(false);
+  }, [editingOutlet]);
+
+  const updateOutletTranslationField = (lang: string, field: OutletTranslationField, value: string) => {
+    setTranslationDrafts((prev) => ({
+      ...prev,
+      [lang]: { ...(prev[lang] || {}), [field]: value },
+    }));
+    setTranslationsEdited((prev) => ({ ...prev, [lang]: true }));
+  };
+
+  // Saves the edited languages only; the API replaces the whole language
+  // entry per outlet, so untouched languages are never submitted.
+  const handleSaveOutletTranslations = async () => {
+    if (!editingOutlet) return;
+    const editedLangs = Object.keys(translationsEdited).filter((lang) => translationsEdited[lang]);
+    if (editedLangs.length === 0) {
+      showToast("No translation changes to save.", "info");
+      return;
+    }
+
+    setIsSavingTranslations(true);
+    try {
+      const results = await Promise.all(
+        editedLangs.map(async (language) => {
+          const res = await fetch("/api/admin/translations", {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              model: "outlet",
+              id: editingOutlet.id,
+              language,
+              values: translationDrafts[language] || {},
+            }),
+          });
+          const body = await res.json().catch(() => null);
+          return { language, ok: res.ok, translations: body?.translations };
+        })
+      );
+
+      const okResults = results.filter((r) => r.ok);
+      if (okResults.length === 0) {
+        showToast("Failed to save outlet translations.", "error");
+        return;
+      }
+
+      // Each success response carries the row's cumulative translations —
+      // union them so the local list reflects every saved language.
+      const mergedTranslations = okResults.reduce<Record<string, unknown>>(
+        (acc, r) => ({
+          ...acc,
+          ...((r.translations as Record<string, unknown> | null | undefined) || {}),
+        }),
+        {}
+      );
+      setOutletsList((prev) =>
+        prev.map((o) => (o.id === editingOutlet.id ? { ...o, translations: mergedTranslations } : o))
+      );
+      setTranslationDrafts(parseOutletTranslations(mergedTranslations));
+      setTranslationsEdited({});
+
+      showToast(
+        okResults.length === editedLangs.length
+          ? "Outlet translations saved!"
+          : "Some languages failed to save.",
+        okResults.length === editedLangs.length ? "success" : "error"
+      );
+    } catch {
+      showToast("Failed to save outlet translations.", "error");
+    } finally {
+      setIsSavingTranslations(false);
+    }
+  };
+
   // Toggles the storefront visibility of an outlet. Disabled outlets stay
   // manageable here but disappear from the customer-facing locator.
   const handleToggleEnabled = async (outlet: StoreOutlet) => {
@@ -108,6 +225,36 @@ export default function OutletsTab({
             </button>
           )}
         </div>
+
+        {editingOutlet && (
+          <button
+            type="button"
+            onClick={() => setTranslationsOpen(!translationsOpen)}
+            className={`w-full mb-4 py-2.5 rounded-xl border text-[9px] font-bold uppercase tracking-widest flex items-center justify-center gap-2 transition-all cursor-pointer ${
+              translationsOpen
+                ? "bg-[var(--gold)]/15 border-[var(--gold)] text-[var(--gold)]"
+                : "bg-[var(--bg)] border-[var(--border)] text-[var(--muted)] hover:border-[var(--gold)] hover:text-[var(--gold)]"
+            }`}
+          >
+            <Globe size={13} /> Content Translations
+          </button>
+        )}
+
+        {editingOutlet && (
+          <OutletTranslationsPanel
+            open={translationsOpen}
+            activeLang={translationsActiveLang}
+            drafts={translationDrafts}
+            edited={translationsEdited}
+            isSaving={isSavingTranslations}
+            onLangChange={setTranslationsActiveLang}
+            onFieldChange={updateOutletTranslationField}
+            baseName={outletName}
+            baseCity={outletCity}
+            baseAddress={outletAddress}
+            onClose={() => setTranslationsOpen(false)}
+          />
+        )}
 
         <form
           onSubmit={async (e) => {
@@ -261,6 +408,17 @@ export default function OutletsTab({
             {editingOutlet ? "Update Boutique Outlet" : "+ Register Flagship Outlet"}
           </button>
         </form>
+
+        {editingOutlet && translationsOpen && (
+          <button
+            type="button"
+            onClick={handleSaveOutletTranslations}
+            disabled={isSavingTranslations}
+            className="w-full mt-3 py-2.5 bg-[var(--gold)] text-black text-[9px] font-bold uppercase tracking-widest rounded-xl hover:bg-white transition-colors cursor-pointer disabled:opacity-50"
+          >
+            {isSavingTranslations ? "Saving Translations..." : "Save Outlet Translations"}
+          </button>
+        )}
       </div>
 
       {/* Right column: list of active outlets */}

@@ -8,11 +8,12 @@
 
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { X, MapPin, Search, RefreshCw, Compass, WifiOff } from "lucide-react";
 import type { Product, StoreOutlet, OutletStockItem } from "@/types/ecommerce";
 import { sortOutletsByDistance } from "@/lib/geo";
 import { useTranslation } from "@/context/LanguageContext";
+import { localizeText } from "@/lib/i18n-content";
 import { useLeaflet, type LeafletMap, type LeafletMarker } from "@/hooks/useLeaflet";
 
 interface ProductStoreStockModalProps {
@@ -31,7 +32,22 @@ export function ProductStoreStockModal({
   showToast,
 }: ProductStoreStockModalProps) {
   const [storeSearch, setStoreSearch] = useState("");
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
+
+  // Localized outlet fields — translated name/city/address when the active
+  // content language has an override, English base otherwise.
+  const outletName = useCallback(
+    (outlet: StoreOutlet) => localizeText(outlet, language, "name", outlet.name),
+    [language]
+  );
+  const outletCity = useCallback(
+    (outlet: StoreOutlet) => localizeText(outlet, language, "city", outlet.city),
+    [language]
+  );
+  const outletAddress = useCallback(
+    (outlet: StoreOutlet) => localizeText(outlet, language, "address", outlet.address),
+    [language]
+  );
   const [detectingLocation, setDetectingLocation] = useState(false);
   const [userCoords, setUserCoords] = useState<{ lat: number; lng: number } | null>(null);
 
@@ -123,10 +139,10 @@ export function ProductStoreStockModal({
       });
 
       const marker = L.marker([outlet.lat, outlet.lng], { icon: outletIcon }).addTo(map);
-      marker.bindPopup(`<strong style="font-family: serif; color: #111;">${outlet.name}</strong><br/><span style="font-size: 10px;">${outlet.city}</span>`);
+      marker.bindPopup(`<strong style="font-family: serif; color: #111;">${outletName(outlet)}</strong><br/><span style="font-size: 10px;">${outletCity(outlet)}</span>`);
       markersRef.current.push(marker);
     });
-  }, [isOpen, isMapReady, userCoords, outlets, L]);
+  }, [isOpen, isMapReady, userCoords, outlets, L, language, outletName, outletCity, outletAddress]);
 
   // Clean up the map instance when the modal closes.
   useEffect(() => {
@@ -350,10 +366,10 @@ export function ProductStoreStockModal({
                       <h5 className={`font-serif text-xs font-bold truncate transition-colors ${
                         isSelected ? "text-[var(--gold)]" : "text-[var(--text)]"
                       }`}>
-                        📍 {outlet.name}
+                        📍 {outletName(outlet)}
                       </h5>
                       <p className="text-[9px] text-[var(--muted)] leading-relaxed font-light truncate">
-                        {outlet.address}
+                        {outletAddress(outlet)}
                       </p>
                       {userCoords && outlet.distanceText && (
                         <span className="text-[8px] font-mono text-green-600 font-bold block pt-0.5">

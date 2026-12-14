@@ -122,6 +122,7 @@ export interface StoreOutlet {
   lat: number;
   lng: number;
   enabled: boolean;
+  translations?: unknown;
   createdAt?: string | Date;
   distanceKm?: number;
   distanceText?: string;
