@@ -93,12 +93,37 @@ describe("dark mode sync between ThemeContext and next-themes", () => {
     expect(document.documentElement.classList.contains("dark")).toBe(true);
   });
 
-  it("store-wide dark setting is enforced on load even when the personal preference is light", async () => {
+  it("respects the saved personal preference on load even when the store-wide dark setting is on", async () => {
     window.localStorage.setItem("maison_theme_mode", "light");
 
     renderHarness({ ...DEFAULT_THEME, enableDarkMode: true });
     await act(async () => {});
 
+    expect(document.documentElement.classList.contains("dark")).toBe(false);
+  });
+
+  it("still applies the store-wide setting on load when the visitor has no saved preference", async () => {
+    renderHarness({ ...DEFAULT_THEME, enableDarkMode: true });
+    await act(async () => {});
+
+    expect(document.documentElement.classList.contains("dark")).toBe(true);
+  });
+
+  it("in-session admin edits still drive the theme after a stored preference was respected on load", async () => {
+    window.localStorage.setItem("maison_theme_mode", "light");
+
+    renderHarness({ ...DEFAULT_THEME, enableDarkMode: true });
+    await act(async () => {});
+    expect(document.documentElement.classList.contains("dark")).toBe(false);
+
+    fireEvent.click(screen.getByTestId("toggle"));
+    await act(async () => {});
+
+    expect(screen.getByTestId("dark").textContent).toBe("false");
+    expect(document.documentElement.classList.contains("dark")).toBe(false);
+
+    fireEvent.click(screen.getByTestId("toggle"));
+    await act(async () => {});
     expect(document.documentElement.classList.contains("dark")).toBe(true);
   });
 });
