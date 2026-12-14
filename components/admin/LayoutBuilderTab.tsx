@@ -17,6 +17,7 @@ import { DEFAULT_HOMEPAGE_SECTIONS } from "@/lib/constants";
 
 interface LayoutBuilderTabProps {
   homeSections: HomepageSection[];
+  isLayoutDirty: boolean;
   isSavingLayout: boolean;
   moveSection: (index: number, direction: "up" | "down") => void;
   saveHomepageLayout: () => void;
@@ -26,6 +27,7 @@ interface LayoutBuilderTabProps {
 
 export default function LayoutBuilderTab({
   homeSections,
+  isLayoutDirty,
   isSavingLayout,
   moveSection,
   saveHomepageLayout,
@@ -168,6 +170,12 @@ export default function LayoutBuilderTab({
         </div>
 
         <div className="flex items-center gap-2 flex-wrap">
+          {isLayoutDirty && (
+            <span className="text-[10px] uppercase tracking-widest text-amber-600 font-bold flex items-center gap-1.5">
+              <span className="w-1.5 h-1.5 bg-amber-500 rounded-full animate-pulse" />
+              Unsaved Changes
+            </span>
+          )}
           <button
             type="button"
             onClick={handleResetDefault}

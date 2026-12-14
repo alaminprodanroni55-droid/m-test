@@ -694,6 +694,7 @@ export interface CraftsmanshipTabProps {
 
 export interface LayoutBuilderTabProps {
   homeSections: AdminHomeSection[];
+  isLayoutDirty: boolean;
   isSavingLayout: boolean;
   moveSection: (index: number, direction: "up" | "down") => void;
   saveHomepageLayout: () => void;
