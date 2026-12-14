@@ -22,6 +22,7 @@ import {
   getCachedSizeCharts 
 } from "@/lib/cachedData";
 import { PRODUCTS_DATA } from "@/lib/data";
+import { stringifyJsonLd } from "@/lib/json-ld";
 import { DEMO_SIZE_CHARTS, DEMO_OUTLETS } from "@/lib/demoData";
 import type { Product, StoreOutlet, StoreSettings, SizeChartTemplate, ProductReview, ProductQuestion } from "@/types/ecommerce";
 
@@ -214,7 +215,7 @@ export default async function ProductPage(props: { params: Promise<{ id: string 
       <script
         type="application/ld+json"
 
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(productJsonLd) }}
+        dangerouslySetInnerHTML={{ __html: stringifyJsonLd(productJsonLd) }}
       />
       <ProductDetailClient
         productId={String(productId)}

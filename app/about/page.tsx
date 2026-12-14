@@ -28,6 +28,7 @@ import {
 import { getCachedStoreSettings } from "@/lib/cachedData";
 import { getServerTranslation } from "@/lib/server-i18n";
 import { parseAboutPageConfig, resolveAboutField, localizeAboutPillars, type AboutPillar } from "@/lib/about-page";
+import { canUseNextImage } from "@/lib/remote-image";
 import { CurtainReveal } from "@/components/CurtainReveal";
 import { PAGE_CONTAINER } from "@/components/ui/PageContainer";
 
@@ -109,14 +110,25 @@ export default async function AboutPage() {
           {/* Image container with responsive aspect ratio and cinematic curtain reveal */}
           <div className="relative aspect-[3/4] md:aspect-square w-full rounded-3xl overflow-hidden border border-[var(--border)] bg-[var(--card-bg)] shadow-sm">
             <CurtainReveal direction="left" delay={0.1} className="w-full h-full absolute inset-0">
-              <Image
-                src={heroImageUrl}
-                alt={heroImageAlt}
-                fill
-                sizes="(max-width: 768px) 100vw, 50vw"
-                className="object-cover"
-                priority
-              />
+              {canUseNextImage(heroImageUrl) ? (
+                <Image
+                  src={heroImageUrl}
+                  alt={heroImageAlt}
+                  fill
+                  sizes="(max-width: 768px) 100vw, 50vw"
+                  className="object-cover"
+                  priority
+                />
+              ) : (
+                // Hosts outside next.config.js images.remotePatterns would make
+                // next/image throw and take the page down; render unoptimized instead.
+                <img
+                  src={heroImageUrl}
+                  alt={heroImageAlt}
+                  className="w-full h-full object-cover"
+                  loading="eager"
+                />
+              )}
             </CurtainReveal>
           </div>
 
