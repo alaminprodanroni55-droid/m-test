@@ -14,7 +14,7 @@
 
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useMemo } from "react";
 import {
   FileText,
   Save,
@@ -51,6 +51,7 @@ import { parseContactPageConfig } from "@/lib/contact-page";
 import { parsePrivacyPageConfig, type PrivacySection } from "@/lib/privacy-page";
 import { parseTermsPageConfig, type TermsSection } from "@/lib/terms-page";
 import { parseRefundPageConfig, type RefundSection } from "@/lib/refund-page";
+import PageTranslationsPanel, { type PageTranslationModel } from "@/components/admin/PageTranslationsPanel";
 
 const PILLAR_ICONS: Record<string, LucideIcon> = {
   Anchor,
@@ -184,6 +185,7 @@ export default function PagesTab() {
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [isUploadingHero, setIsUploadingHero] = useState(false);
+  const [translationsOpen, setTranslationsOpen] = useState(false);
 
   // FAQ Q&A management shares the exact same admin-managed `Faq` records as
   // the dedicated FAQ dashboard tab (and therefore the storefront /faq page
@@ -589,6 +591,69 @@ export default function PagesTab() {
   const updateField = (field: keyof AboutFormState, value: string) =>
     setAbout((prev) => ({ ...prev, [field]: value }));
 
+  // Per-language translation target for the active page. The English base
+  // values double as placeholders inside the translations panel, and section
+  // arrays (pillars, policy sections) are offered to the panel row by row so
+  // overrides stay aligned by index with what the storefront resolvers merge.
+  const translationModel: PageTranslationModel | null = (
+    {
+      about: "aboutPage",
+      faq: "faqPage",
+      contact: "contactPage",
+      privacy: "privacyPage",
+      terms: "termsPage",
+      refund: "refundPage",
+    } as Record<string, PageTranslationModel>
+  )[activePage] ?? null;
+
+  const translationBase = useMemo<
+    { baseTexts: Record<string, string>; baseSections: { title: string; body: string }[] }
+  >(() => {
+    const result: { baseTexts: Record<string, string>; baseSections: { title: string; body: string }[] } = {
+      baseTexts: {},
+      baseSections: [],
+    };
+    switch (activePage) {
+      case "about":
+        result.baseTexts = {
+          aboutEstablished: about.established,
+          aboutStoryTitle: about.storyTitle,
+          aboutHeroImageAlt: about.heroImageAlt,
+          aboutRootsKicker: about.rootsKicker,
+          aboutRootsTitle: about.rootsTitle,
+          aboutRootsP1: about.rootsP1,
+          aboutRootsP2: about.rootsP2,
+        };
+        result.baseSections = about.pillars.map((p) => ({ title: p.title || "", body: p.body || "" }));
+        break;
+      case "faq":
+        result.baseTexts = { faqKicker: faq.kicker, faqTitle: faq.title };
+        break;
+      case "contact":
+        result.baseTexts = {
+          contactKicker: contact.kicker,
+          contactTitle: contact.title,
+          contactAtelierHeading: contact.atelierHeading,
+          contactHoursValue: contact.hoursValue,
+          contactFormTitle: contact.formTitle,
+        };
+        break;
+      case "privacy":
+        result.baseTexts = { privacyKicker: privacy.kicker, privacyTitle: privacy.title };
+        result.baseSections = privacy.sections.map((s) => ({ title: s.title || "", body: s.body || "" }));
+        break;
+      case "terms":
+        result.baseTexts = { termsKicker: terms.kicker, termsTitle: terms.title };
+        result.baseSections = terms.sections.map((s) => ({ title: s.title || "", body: s.body || "" }));
+        break;
+      case "refund":
+        result.baseTexts = { refundKicker: refund.kicker, refundTitle: refund.title };
+        result.baseSections = refund.sections.map((s) => ({ title: s.title || "", body: s.body || "" }));
+        break;
+    }
+    return result;
+  }, [activePage, about, faq, contact, privacy, terms, refund]);
+
   const labelClass = "block text-[8px] uppercase tracking-wider text-[var(--muted)] font-bold mb-1.5";
   const inputClass =
     "w-full bg-[var(--bg)] border border-[var(--border)] rounded-xl p-3.5 text-xs text-[var(--text)] focus:outline-none focus:border-[var(--gold)] font-light leading-relaxed";
@@ -611,16 +676,36 @@ export default function PagesTab() {
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={handleSave}
-          disabled={isSaving || isLoading}
-          className="px-6 py-2.5 bg-[var(--gold)] text-black hover:bg-white text-[10px] font-bold uppercase tracking-widest rounded-xl transition-all cursor-pointer disabled:opacity-50 shadow-md active:scale-95 border border-transparent hover:border-[var(--gold)] self-start sm:self-auto flex items-center gap-2"
-        >
-          {isSaving ? <Loader2 size={13} className="animate-spin" /> : <Save size={13} />}
-          {isSaving ? "Saving..." : "Save Page Content"}
-        </button>
+        <div className="flex flex-col sm:flex-row gap-2 self-start sm:self-auto">
+          <button
+            type="button"
+            onClick={() => setTranslationsOpen((prev) => !prev)}
+            disabled={isLoading}
+            className="px-5 py-2.5 border border-[var(--gold)] text-[var(--gold)] hover:bg-[var(--gold)]/10 text-[10px] font-bold uppercase tracking-widest rounded-xl transition-all cursor-pointer disabled:opacity-50 flex items-center gap-2"
+          >
+            <Globe size={13} /> Content Translations
+          </button>
+          <button
+            type="button"
+            onClick={handleSave}
+            disabled={isSaving || isLoading}
+            className="px-6 py-2.5 bg-[var(--gold)] text-black hover:bg-white text-[10px] font-bold uppercase tracking-widest rounded-xl transition-all cursor-pointer disabled:opacity-50 shadow-md active:scale-95 border border-transparent hover:border-[var(--gold)] flex items-center gap-2"
+          >
+            {isSaving ? <Loader2 size={13} className="animate-spin" /> : <Save size={13} />}
+            {isSaving ? "Saving..." : "Save Page Content"}
+          </button>
+        </div>
       </div>
+
+      {translationModel && translationsOpen && (
+        <PageTranslationsPanel
+          open={translationsOpen}
+          onClose={() => setTranslationsOpen(false)}
+          model={translationModel}
+          baseTexts={translationBase.baseTexts}
+          baseSections={translationBase.baseSections}
+        />
+      )}
 
       <div className="flex flex-wrap gap-2">
         {MANAGED_PAGES.map((page) => (
