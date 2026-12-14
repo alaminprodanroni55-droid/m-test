@@ -286,12 +286,15 @@ export function DealOfDaySection({
 
   // Admin config seeds English defaults; treat empty or default-English
   // values as unset so the locale dictionary applies, while genuine custom
-  // text still takes precedence.
+  // text still takes precedence. A per-language translation override, when
+  // present, always wins over the English base and locale dictionaries.
+  const localizedDealBadge = localizeText(storeSettings, language, "dealBadge", "");
   const configDealBadge = flashSaleConfig?.dealBadge?.trim();
   const sectionDealBadge =
-    configDealBadge && configDealBadge.toLowerCase() !== "deal of the day"
+    localizedDealBadge ||
+    (configDealBadge && configDealBadge.toLowerCase() !== "deal of the day"
       ? configDealBadge
-      : t("home.dealOfDay.badge", "Deal of the Day");
+      : t("home.dealOfDay.badge", "Deal of the Day"));
 
   const hasDiscount = activeOldPrice && activeOldPrice > activePrice;
   const discountPct = hasDiscount

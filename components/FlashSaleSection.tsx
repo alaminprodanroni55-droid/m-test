@@ -14,6 +14,7 @@ import type {StoreSettings,  Product } from "@/types/ecommerce";
 import { ProductCard } from "@/components/ProductCard";
 import { KineticTitle } from "@/components/KineticTitle";
 import { useTranslation } from "@/context/LanguageContext";
+import { localizeText } from "@/lib/i18n-content";
 
 interface FlashProduct extends Product {
   claimed: number;
@@ -126,21 +127,26 @@ export function FlashSaleSection({
   flashSaleConfig,
 }: FlashSaleSectionProps) {
   const brandName = storeSettings?.storeName || "Maison";
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
 
   // Admin config seeds English defaults; treat empty or default-English
   // values as unset so the locale dictionaries apply, while genuine custom
-  // text still takes precedence.
+  // text still takes precedence. A per-language translation override, when
+  // present, always wins over the English base and locale dictionaries.
+  const localizedTitle = localizeText(storeSettings, language, "flashTitle", "");
+  const localizedBadge = localizeText(storeSettings, language, "flashBadge", "");
   const configTitle = flashSaleConfig?.title?.trim();
   const configBadge = flashSaleConfig?.badgeText?.trim();
   const sectionBadge =
-    configBadge && configBadge.toLowerCase() !== "limited private selection"
+    localizedBadge ||
+    (configBadge && configBadge.toLowerCase() !== "limited private selection"
       ? configBadge
-      : t("home.flashSale.badge", "Limited Private Selection");
+      : t("home.flashSale.badge", "Limited Private Selection"));
   const sectionTitle =
-    configTitle && configTitle.toLowerCase() !== "flash sale"
+    localizedTitle ||
+    (configTitle && configTitle.toLowerCase() !== "flash sale"
       ? configTitle
-      : t("home.flashSale.title", "Flash Sale");
+      : t("home.flashSale.title", "Flash Sale"));
 
   // Mouse drag scrolling state for the product carousel.
   const [isMouseDown, setIsMouseDown] = useState(false);

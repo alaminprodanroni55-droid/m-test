@@ -318,7 +318,7 @@ describe("language gate and field whitelist", () => {
   });
 
   it("keeps whitelisted fields aligned with the resolver output", () => {
-    expect(Object.keys(TRANSLATABLE_FIELDS)).toEqual(["heroSlide", "blogPost", "product", "lookbook", "faq", "footerConfig", "headerNav", "trustBadges", "videoBanner", "aboutPage", "faqPage", "contactPage", "privacyPage", "termsPage", "refundPage", "outlet", "gatewayConfig", "storeSetting"]);
+    expect(Object.keys(TRANSLATABLE_FIELDS)).toEqual(["heroSlide", "blogPost", "product", "lookbook", "faq", "footerConfig", "headerNav", "trustBadges", "videoBanner", "aboutPage", "faqPage", "contactPage", "privacyPage", "termsPage", "refundPage", "outlet", "gatewayConfig", "campaignConfig", "storeSetting"]);
     expect(TRANSLATABLE_FIELDS.blogPost).toEqual(["title", "excerpt", "content"]);
     expect(TRANSLATABLE_FIELDS.product).toEqual([
       "title",
@@ -397,6 +397,32 @@ describe("language gate and field whitelist", () => {
       const override = localizeText(settings, "bn", "bnplEmiBanks", "");
       expect(override.split("\n")).toHaveLength(2);
       expect(override.split("\n")[0]).toBe("মেসন রিজার্ভ প্রাইভেট কার্ড");
+    });
+  });
+
+  describe("campaign translations", () => {
+    const settings = {
+      id: "store-config-default",
+      translations: {
+        bn: {
+          flashTitle: "ফ্ল্যাশ সেল",
+          flashBadge: "সীমিত প্রাইভেট সিলেকশন",
+          dealBadge: "আজকের ডিল",
+        },
+        ar: { flashTitle: "العرض السريع" },
+      },
+    };
+
+    it("localizes the flash sale title and badges per language", () => {
+      expect(localizeText(settings, "bn", "flashTitle", "Flash Sale")).toBe("ফ্ল্যাশ সেল");
+      expect(localizeText(settings, "bn", "flashBadge", "Limited Private Selection")).toBe("সীমিত প্রাইভেট সিলেকশন");
+      expect(localizeText(settings, "bn", "dealBadge", "Deal of the Day")).toBe("আজকের ডিল");
+      expect(localizeText(settings, "ar", "flashTitle", "Flash Sale")).toBe("العرض السريع");
+    });
+
+    it("falls back to the base text for missing or cleared overrides", () => {
+      expect(localizeText(settings, "ar", "dealBadge", "Deal of the Day")).toBe("Deal of the Day");
+      expect(localizeText(settings, "en", "flashTitle", "Flash Sale")).toBe("Flash Sale");
     });
   });
 
