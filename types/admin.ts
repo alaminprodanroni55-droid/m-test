@@ -734,8 +734,11 @@ export interface FaqTabProps {
 }
 
 export interface PressLogosTabProps {
+  editingPress?: AdminPressLogo | null;
   handleCreatePressLogo: (e: FormEvent) => void;
   handleDeletePressLogo: (id: string) => void;
+  handleEditPressLogoClick?: (item: AdminPressLogo) => void;
+  handleMovePressLogo?: (index: number, direction: "up" | "down") => void;
   handlePressImageUpload: (e: ChangeEvent<HTMLInputElement>) => void;
   isLoadingPress: boolean;
   isUploadingPressImg: boolean;
@@ -743,6 +746,7 @@ export interface PressLogosTabProps {
   newPressLogoUrl: string;
   newPressName: string;
   pressLogos: AdminPressLogo[];
+  resetPressForm?: () => void;
   setNewPressLinkUrl: (val: string) => void;
   setNewPressLogoUrl: (val: string) => void;
   setNewPressName: (val: string) => void;

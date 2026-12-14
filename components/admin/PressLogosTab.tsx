@@ -1,44 +1,26 @@
 // components/admin/PressLogosTab.tsx
 // This client component provides an administrative interface for managing
 // press partners and media logos displayed on the homepage press banner.
-// It includes a form to add new press partners with an optional logo image
-// (with direct upload support) and a redirect URL, and a list of all active
-// press partners with delete functionality. The component is fully controlled
-// via props and integrates with the press logos API.
+// It includes a form to add or edit press partners with an optional logo
+// image (with direct upload support) and a redirect URL, and a list of all
+// active press partners with reorder, edit, and delete functionality. The
+// component is fully controlled via props and integrates with the press
+// logos API.
 
 "use client";
 
-import { Award } from "lucide-react";
+import { Award, ArrowDown, ArrowUp, Edit3, Trash2 } from "lucide-react";
 import React from "react";
 
 import AdminEmptyState from "@/components/admin/AdminEmptyState";
-
-interface PressLogo {
-  id: string;
-  name: string;
-  logoUrl?: string | null;
-  linkUrl?: string | null;
-  order?: number;
-}
-
-interface PressLogosTabProps {
-  handleCreatePressLogo: (e: React.FormEvent) => void;
-  handleDeletePressLogo: (id: string) => void;
-  handlePressImageUpload: (e: React.ChangeEvent<HTMLInputElement>) => void;
-  isLoadingPress: boolean;
-  isUploadingPressImg: boolean;
-  newPressLinkUrl: string;
-  newPressLogoUrl: string;
-  newPressName: string;
-  pressLogos: PressLogo[];
-  setNewPressLinkUrl: (value: string) => void;
-  setNewPressLogoUrl: (value: string) => void;
-  setNewPressName: (value: string) => void;
-}
+import type { AdminPressLogo, PressLogosTabProps } from "@/types/admin";
 
 export default function PressLogosTab({
+  editingPress,
   handleCreatePressLogo,
   handleDeletePressLogo,
+  handleEditPressLogoClick,
+  handleMovePressLogo,
   handlePressImageUpload,
   isLoadingPress,
   isUploadingPressImg,
@@ -46,17 +28,29 @@ export default function PressLogosTab({
   newPressLogoUrl,
   newPressName,
   pressLogos,
+  resetPressForm,
   setNewPressLinkUrl,
   setNewPressLogoUrl,
   setNewPressName,
 }: PressLogosTabProps) {
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 animate-fadein text-left font-sans">
-      {/* Left column: form for adding a new press partner */}
+      {/* Left column: form for adding or editing a press partner */}
       <div className="lg:col-span-5 bg-[var(--card-bg)] border border-[var(--border)] rounded-3xl p-6 shadow-sm">
-        <h3 className="font-serif text-lg text-[var(--text)] font-normal border-b border-[var(--border)] pb-3 mb-5">
-          Add Press Partner or Media Logo
-        </h3>
+        <div className="flex justify-between items-center border-b border-[var(--border)] pb-3 mb-5">
+          <h3 className="font-serif text-lg text-[var(--text)] font-normal">
+            {editingPress ? "Edit Press Partner" : "Add Press Partner or Media Logo"}
+          </h3>
+          {editingPress && resetPressForm && (
+            <button
+              type="button"
+              onClick={resetPressForm}
+              className="text-[9px] uppercase tracking-wider text-red-500 hover:underline font-bold cursor-pointer"
+            >
+              Cancel Edit
+            </button>
+          )}
+        </div>
 
         <form onSubmit={handleCreatePressLogo} className="flex flex-col gap-4 text-xs font-sans">
           <div>
@@ -103,7 +97,7 @@ export default function PressLogosTab({
               Article Redirect URL (Optional)
             </label>
             <input
-              type="url"
+              type="text"
               value={newPressLinkUrl}
               onChange={(e) => setNewPressLinkUrl(e.target.value)}
               placeholder="https://example.com/press/feature-review"
@@ -115,7 +109,7 @@ export default function PressLogosTab({
             type="submit"
             className="w-full py-3 bg-[var(--gold)] text-black font-semibold uppercase tracking-widest rounded-lg mt-2 hover:bg-white transition-colors cursor-pointer"
           >
-            + Add Press Partner
+            {editingPress ? "Update Press Partner" : "+ Add Press Partner"}
           </button>
         </form>
       </div>
@@ -133,7 +127,7 @@ export default function PressLogosTab({
           </div>
         ) : pressLogos.length > 0 ? (
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            {pressLogos.map((item: PressLogo) => (
+            {pressLogos.map((item: AdminPressLogo, idx: number) => (
               <div
                 key={item.id}
                 className="p-4 border border-[var(--border)] rounded-2xl bg-[var(--bg)]/30 flex items-center justify-between gap-4"
@@ -152,13 +146,48 @@ export default function PressLogosTab({
                   )}
                 </div>
 
-                <button
-                  type="button"
-                  onClick={() => handleDeletePressLogo(item.id)}
-                  className="px-3 py-1.5 border border-red-500/30 text-red-500 hover:bg-red-500/10 text-[8px] uppercase font-bold tracking-wider rounded-lg shrink-0 cursor-pointer"
-                >
-                  Delete
-                </button>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  {handleMovePressLogo && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => void handleMovePressLogo(idx, "up")}
+                        disabled={idx === 0}
+                        title="Move partner up"
+                        className="p-1.5 border border-[var(--border)] text-[var(--muted)] hover:border-[var(--gold)] hover:text-[var(--gold)] disabled:opacity-30 disabled:cursor-not-allowed rounded-lg transition-colors cursor-pointer active:scale-95"
+                      >
+                        <ArrowUp size={11} />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void handleMovePressLogo(idx, "down")}
+                        disabled={idx === pressLogos.length - 1}
+                        title="Move partner down"
+                        className="p-1.5 border border-[var(--border)] text-[var(--muted)] hover:border-[var(--gold)] hover:text-[var(--gold)] disabled:opacity-30 disabled:cursor-not-allowed rounded-lg transition-colors cursor-pointer active:scale-95"
+                      >
+                        <ArrowDown size={11} />
+                      </button>
+                    </>
+                  )}
+
+                  {handleEditPressLogoClick && (
+                    <button
+                      type="button"
+                      onClick={() => handleEditPressLogoClick(item)}
+                      className="px-3 py-1.5 border border-[var(--gold)]/40 text-[var(--gold)] hover:bg-[var(--gold)] hover:text-black text-[9px] uppercase font-bold tracking-wider rounded-lg transition-colors cursor-pointer flex items-center gap-1 active:scale-95"
+                    >
+                      <Edit3 size={11} /> Edit
+                    </button>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={() => handleDeletePressLogo(item.id)}
+                    className="px-3 py-1.5 border border-red-500/30 text-red-500 hover:bg-red-500/10 text-[9px] uppercase font-bold tracking-wider rounded-lg transition-colors cursor-pointer flex items-center gap-1 active:scale-95"
+                  >
+                    <Trash2 size={11} /> Delete
+                  </button>
+                </div>
               </div>
             ))}
           </div>
