@@ -13,6 +13,16 @@ import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { DEMO_HERO_SLIDES } from "@/lib/demoData";
 import { handleApiError } from "@/lib/error-handler";
+import {
+  MAX_HERO_SLIDES,
+  isValidHeroCtaHref,
+  isValidHeroMediaUrl,
+  heroCtaLinkOrNull,
+  heroCtaTextOrDefault,
+  heroSubtitleOrEmpty,
+  heroTitleOrEmpty,
+  normalizeHeroSlideType,
+} from "@/lib/hero-slides";
 
 export const dynamic = "force-dynamic";
 
@@ -73,8 +83,38 @@ export async function POST(request: Request) {
 
   try {
     const body = HeroSlideSchema.parse(await request.json());
+
+    if (!isValidHeroMediaUrl(body.mediaUrl)) {
+      return NextResponse.json(
+        { error: "Media URL must be a full http(s):// link." },
+        { status: 400 }
+      );
+    }
+    if (!isValidHeroCtaHref(body.ctaLink)) {
+      return NextResponse.json(
+        { error: "Button link must be a relative route (/shop) or a full http(s):// URL." },
+        { status: 400 }
+      );
+    }
+
+    const existingCount = await prisma.heroSlide.count();
+    if (existingCount >= MAX_HERO_SLIDES) {
+      return NextResponse.json(
+        { error: `Hero banner limit reached (${MAX_HERO_SLIDES}). Delete a banner first.` },
+        { status: 400 }
+      );
+    }
+
     const newSlide = await prisma.heroSlide.create({
-      data: body,
+      data: {
+        type: normalizeHeroSlideType(body.type),
+        mediaUrl: body.mediaUrl.trim(),
+        subtitle: heroSubtitleOrEmpty(body.subtitle),
+        title: heroTitleOrEmpty(body.title),
+        ctaText: heroCtaTextOrDefault(body.ctaText),
+        ctaLink: heroCtaLinkOrNull(body.ctaLink) || "/shop",
+        order: body.order,
+      },
     });
     return NextResponse.json(newSlide);
   } catch (error) {
@@ -119,15 +159,28 @@ export async function PATCH(request: Request) {
       return NextResponse.json({ error: "Slide ID is required" }, { status: 400 });
     }
 
+    if (data.mediaUrl !== undefined && !isValidHeroMediaUrl(data.mediaUrl)) {
+      return NextResponse.json(
+        { error: "Media URL must be a full http(s):// link." },
+        { status: 400 }
+      );
+    }
+    if (data.ctaLink !== undefined && data.ctaLink !== null && !isValidHeroCtaHref(data.ctaLink)) {
+      return NextResponse.json(
+        { error: "Button link must be a relative route (/shop) or a full http(s):// URL." },
+        { status: 400 }
+      );
+    }
+
     const updatedSlide = await prisma.heroSlide.update({
       where: { id },
       data: {
-        ...(data.type && { type: data.type }),
-        ...(data.mediaUrl && { mediaUrl: data.mediaUrl }),
-        ...(data.subtitle && { subtitle: data.subtitle }),
-        ...(data.title && { title: data.title }),
-        ...(data.ctaText !== undefined && { ctaText: data.ctaText }),
-        ...(data.ctaLink !== undefined && { ctaLink: data.ctaLink }),
+        ...(data.type !== undefined && { type: normalizeHeroSlideType(data.type) }),
+        ...(data.mediaUrl !== undefined && { mediaUrl: data.mediaUrl.trim() }),
+        ...(data.subtitle !== undefined && { subtitle: heroSubtitleOrEmpty(data.subtitle) }),
+        ...(data.title !== undefined && { title: heroTitleOrEmpty(data.title) }),
+        ...(data.ctaText !== undefined && { ctaText: heroCtaTextOrDefault(data.ctaText) }),
+        ...(data.ctaLink !== undefined && { ctaLink: heroCtaLinkOrNull(data.ctaLink) || "/shop" }),
         ...(data.order !== undefined && { order: Number(data.order) }),
       },
     });

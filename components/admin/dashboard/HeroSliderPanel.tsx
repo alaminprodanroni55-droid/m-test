@@ -33,6 +33,7 @@ export const HeroSliderPanel = ({ active }: { active: boolean }) => {
     handleMediaUpload,
     handleCreateHeroSlide,
     handleDeleteHeroSlide,
+    handleMoveHeroSlide,
   } = useAdminHeroSlider({ active });
 
   if (!active) return null;
@@ -43,6 +44,7 @@ export const HeroSliderPanel = ({ active }: { active: boolean }) => {
       handleCreateHeroSlide={handleCreateHeroSlide}
       handleDeleteHeroSlide={handleDeleteHeroSlide}
       handleEditHeroSlideClick={handleEditHeroSlideClick}
+      handleMoveHeroSlide={handleMoveHeroSlide}
       handleMediaUpload={handleMediaUpload}
       heroSlides={heroSlides}
       isLoadingHero={isLoadingHero}

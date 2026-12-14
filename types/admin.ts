@@ -753,6 +753,7 @@ export interface HeroSliderTabProps {
   handleCreateHeroSlide: (e: FormEvent) => void;
   handleDeleteHeroSlide: (id: string) => void;
   handleEditHeroSlideClick?: (slide: AdminHeroSlide) => void;
+  handleMoveHeroSlide?: (index: number, direction: "up" | "down") => void;
   handleMediaUpload: (e: ChangeEvent<HTMLInputElement>) => void;
   heroSlides: AdminHeroSlide[];
   isLoadingHero: boolean;

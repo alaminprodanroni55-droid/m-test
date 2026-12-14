@@ -4,6 +4,7 @@ import type React from "react";
 import { useEffect, useState } from "react";
 
 import { useFeedback } from "@/context/FeedbackContext";
+import { isValidHeroCtaHref, isValidHeroMediaUrl, MAX_HERO_SLIDES } from "@/lib/hero-slides";
 
 import type {
   AdminHeroSlide
@@ -29,11 +30,15 @@ export function useAdminHeroSlider({ active }: { active: boolean }) {
     setIsLoadingHero(true);
     try {
       const res = await fetch("/api/hero-slides");
-      if (res.ok) {
-        const data: AdminHeroSlide[] = await res.json();
-        setHeroSlides(data);
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !Array.isArray(data)) {
+        showToast(data?.error || "Failed to load the hero banners.", "error");
+        return;
       }
-    } catch {} finally {
+      setHeroSlides(data as AdminHeroSlide[]);
+    } catch {
+      showToast("Network connection error while loading the hero banners.", "error");
+    } finally {
       setIsLoadingHero(false);
     }
   };
@@ -66,26 +71,63 @@ export function useAdminHeroSlider({ active }: { active: boolean }) {
     const file = e.target.files?.[0];
     if (!file) return;
 
+    const maxBytes = newSlideType === "video" ? 50 * 1024 * 1024 : 5 * 1024 * 1024;
+    if (file.size > maxBytes) {
+      showToast(
+        newSlideType === "video"
+          ? "Video file exceeds the 50MB limit."
+          : "Image file exceeds the 5MB limit.",
+        "error"
+      );
+      e.target.value = "";
+      return;
+    }
+
     setIsUploadingMedia(true);
     const formData = new FormData();
     formData.append("file", file);
+    formData.append("folder", "hero-banner");
 
     try {
       const res = await fetch("/api/upload", { method: "POST", body: formData });
-      if (res.ok) {
-        const result = await res.json();
+      const result = await res.json().catch(() => null);
+      if (res.ok && result?.url) {
         setNewSlideMediaUrl(result.url);
         showToast("Banner media uploaded successfully!", "success");
+      } else {
+        showToast(result?.error || "Failed to upload banner media. Please try again.", "error");
       }
-    } catch {} finally {
+    } catch {
+      showToast("Upload connection error.", "error");
+    } finally {
       setIsUploadingMedia(false);
+      e.target.value = "";
     }
+  };
+
+  // Blocks the save when a media URL or CTA link holds a value the storefront
+  // cannot render safely, and enforces the slide cap client-side too.
+  const validateHeroSlideForm = (): string | null => {
+    if (!newSlideMediaUrl.trim() || !newSlideTitle.trim() || !newSlideSubtitle.trim()) {
+      return "Please fill out all required fields.";
+    }
+    if (!isValidHeroMediaUrl(newSlideMediaUrl)) {
+      return "Media URL must be a full http(s):// link.";
+    }
+    if (!isValidHeroCtaHref(newSlideCtaLink)) {
+      return "Button link must be a relative route (/shop) or a full http(s):// URL.";
+    }
+    if (!editingSlide && heroSlides.length >= MAX_HERO_SLIDES) {
+      return `Hero banner limit reached (${MAX_HERO_SLIDES}). Delete a banner first.`;
+    }
+    return null;
   };
 
   const handleCreateHeroSlide = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newSlideMediaUrl || !newSlideTitle || !newSlideSubtitle) {
-      showToast("Please fill out all required fields.", "error");
+    const validationError = validateHeroSlideForm();
+    if (validationError) {
+      showToast(validationError, "error");
       return;
     }
 
@@ -154,10 +196,66 @@ export function useAdminHeroSlider({ active }: { active: boolean }) {
           if (res.ok) {
             setHeroSlides(prev => prev.filter(s => s.id !== id));
             showToast("Hero banner deleted.", "info");
+          } else {
+            const data = await res.json().catch(() => null);
+            showToast(data?.error || "Failed to delete the hero banner. Please try again.", "error");
           }
-        } catch {}
+        } catch {
+          showToast("Connection error while deleting the hero banner.", "error");
+        }
       }
     });
+  };
+
+  // Swaps the display order with the neighbouring banner and persists both
+  // rows; failures roll the local state back and surface a loud error.
+  const handleMoveHeroSlide = async (index: number, direction: "up" | "down") => {
+    const targetIndex = direction === "up" ? index - 1 : index + 1;
+    if (targetIndex < 0 || targetIndex >= heroSlides.length) return;
+
+    const current = heroSlides[index];
+    const target = heroSlides[targetIndex];
+
+    setHeroSlides((prev) => {
+      const next = [...prev];
+      next[index] = target;
+      next[targetIndex] = current;
+      return next;
+    });
+
+    try {
+      const results = await Promise.all([
+        fetch("/api/hero-slides", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ id: current.id, order: targetIndex }),
+        }),
+        fetch("/api/hero-slides", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ id: target.id, order: index }),
+        }),
+      ]);
+      if (results.every((r) => r.ok)) {
+        showToast("Banner order updated.", "success");
+      } else {
+        setHeroSlides((prev) => {
+          const next = [...prev];
+          next[index] = current;
+          next[targetIndex] = target;
+          return next;
+        });
+        showToast("Failed to update the banner order. Please try again.", "error");
+      }
+    } catch {
+      setHeroSlides((prev) => {
+        const next = [...prev];
+        next[index] = current;
+        next[targetIndex] = target;
+        return next;
+      });
+      showToast("Connection error while updating the banner order.", "error");
+    }
   };
 
   return {
@@ -187,6 +285,7 @@ export function useAdminHeroSlider({ active }: { active: boolean }) {
     handleMediaUpload,
     handleCreateHeroSlide,
     handleDeleteHeroSlide,
+    handleMoveHeroSlide,
     showToast,
     showConfirm,
   };

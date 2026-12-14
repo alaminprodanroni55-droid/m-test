@@ -1,17 +1,19 @@
 // components/admin/HeroSliderTab.tsx
 "use client";
 
-import "react";
-import { Edit3, Image, Trash2 } from "lucide-react";
+import React, { useState } from "react";
+import { Edit3, Image, Trash2, ArrowUp, ArrowDown, Languages } from "lucide-react";
 import type { HeroSliderTabProps, AdminHeroSlide } from "@/types/admin";
 
 import AdminEmptyState from "@/components/admin/AdminEmptyState";
+import HeroSlideTranslationsPanel from "./HeroSlideTranslationsPanel";
 
 export default function HeroSliderTab({
   editingSlide,
   handleCreateHeroSlide,
   handleDeleteHeroSlide,
   handleEditHeroSlideClick,
+  handleMoveHeroSlide,
   handleMediaUpload,
   heroSlides = [],
   isLoadingHero,
@@ -30,6 +32,8 @@ export default function HeroSliderTab({
   setNewSlideTitle,
   setNewSlideType,
 }: HeroSliderTabProps) {
+  const [translationsSlide, setTranslationsSlide] = useState<AdminHeroSlide | null>(null);
+
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 animate-fadein text-left font-sans select-none">
       {/* Left column: form for creating or editing a hero slide */}
@@ -203,6 +207,43 @@ export default function HeroSliderTab({
                 </div>
 
                 <div className="flex items-center gap-2 shrink-0 self-end sm:self-auto">
+                  {/* Reorder actions */}
+                  {handleMoveHeroSlide && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => void handleMoveHeroSlide(idx, "up")}
+                        disabled={idx === 0}
+                        title="Move banner up"
+                        className="p-1.5 border border-[var(--border)] text-[var(--muted)] hover:border-[var(--gold)] hover:text-[var(--gold)] disabled:opacity-30 disabled:cursor-not-allowed rounded-lg transition-colors cursor-pointer active:scale-95"
+                      >
+                        <ArrowUp size={11} />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void handleMoveHeroSlide(idx, "down")}
+                        disabled={idx === heroSlides.length - 1}
+                        title="Move banner down"
+                        className="p-1.5 border border-[var(--border)] text-[var(--muted)] hover:border-[var(--gold)] hover:text-[var(--gold)] disabled:opacity-30 disabled:cursor-not-allowed rounded-lg transition-colors cursor-pointer active:scale-95"
+                      >
+                        <ArrowDown size={11} />
+                      </button>
+                    </>
+                  )}
+
+                  {/* Per-banner translations action */}
+                  <button
+                    type="button"
+                    onClick={() => setTranslationsSlide((prev) => (prev?.id === slide.id ? null : slide))}
+                    className={`px-3 py-1.5 border text-[9px] uppercase font-bold tracking-wider rounded-lg transition-colors cursor-pointer flex items-center gap-1 active:scale-95 ${
+                      translationsSlide?.id === slide.id
+                        ? "bg-[var(--gold)] text-black border-[var(--gold)]"
+                        : "border-[var(--gold)]/40 text-[var(--gold)] hover:bg-[var(--gold)] hover:text-black"
+                    }`}
+                  >
+                    <Languages size={11} /> Translate
+                  </button>
+
                   {/* Edit action button */}
                   {handleEditHeroSlideClick && (
                     <button
@@ -233,6 +274,12 @@ export default function HeroSliderTab({
             description="Create your first hero banner with the form above to headline the homepage."
           />
         )}
+
+        <HeroSlideTranslationsPanel
+          open={!!translationsSlide}
+          slide={translationsSlide}
+          onClose={() => setTranslationsSlide(null)}
+        />
       </div>
     </div>
   );
