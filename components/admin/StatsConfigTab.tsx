@@ -7,7 +7,8 @@
 
 import "react";
 import type { StatsConfigTabProps, AdminStatItem, StatLocalizedLabel } from "@/types/admin";
-import { Sparkles, Users } from "lucide-react";
+import { isHybridStat } from "@/lib/stats-config";
+import { Sparkles, Users, Plus, Trash2 } from "lucide-react";
 
 // Reads the flat English text out of a plain-string or localized label.
 function labelAsText(label: AdminStatItem["label"]): string {
@@ -29,8 +30,22 @@ export default function StatsConfigTab({
   adminStats = [],
   handleSaveStats,
   isSavingStats,
+  isStatsDirty,
   setAdminStats,
 }: StatsConfigTabProps) {
+  // Adds a new empty counter card (the API caps the list at 50).
+  const handleAddStat = () => {
+    setAdminStats((prev) => [
+      ...prev,
+      { id: `stat-${Date.now()}`, value: 0, label: "New Counter", hybrid: false },
+    ]);
+  };
+
+  // Removes a counter card entirely.
+  const handleDeleteStat = (index: number) => {
+    setAdminStats((prev) => prev.filter((_, idx) => idx !== index));
+  };
+
   return (
     <div className="bg-[var(--card-bg)] border border-[var(--border)] rounded-3xl p-6 md:p-8 shadow-sm text-left animate-fadein font-sans">
       {/* Header with title and action button */}
@@ -48,20 +63,41 @@ export default function StatsConfigTab({
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={handleSaveStats}
-          disabled={isSavingStats}
-          className="px-6 py-2.5 bg-[var(--gold)] text-black hover:bg-white text-[10px] font-bold uppercase tracking-widest rounded-xl transition-all cursor-pointer disabled:opacity-50 shrink-0 shadow-md active:scale-95 border border-transparent hover:border-[var(--gold)]"
-        >
-          {isSavingStats ? "Saving Metrics..." : "Save Counter Metrics"}
-        </button>
+        <div className="flex items-center gap-2 flex-wrap shrink-0">
+          {isStatsDirty && (
+            <span className="text-[10px] uppercase tracking-widest text-amber-600 font-bold flex items-center gap-1.5">
+              <span className="w-1.5 h-1.5 bg-amber-500 rounded-full animate-pulse" />
+              Unsaved Changes
+            </span>
+          )}
+          <button
+            type="button"
+            onClick={handleAddStat}
+            disabled={adminStats.length >= 50}
+            className="px-4 py-2.5 bg-[var(--bg)] hover:bg-[var(--gold)] text-[var(--gold)] hover:text-black border border-[var(--gold)]/40 text-[9px] font-bold uppercase tracking-wider rounded-xl transition-all cursor-pointer disabled:opacity-40 active:scale-95 shadow-sm flex items-center gap-1.5"
+          >
+            <Plus size={12} /> Add Counter
+          </button>
+          <button
+            type="button"
+            onClick={() => void handleSaveStats()}
+            disabled={isSavingStats}
+            className="px-6 py-2.5 bg-[var(--gold)] text-black hover:bg-white text-[10px] font-bold uppercase tracking-widest rounded-xl transition-all cursor-pointer disabled:opacity-50 shrink-0 shadow-md active:scale-95 border border-transparent hover:border-[var(--gold)]"
+          >
+            {isSavingStats ? "Saving Metrics..." : "Save Counter Metrics"}
+          </button>
+        </div>
       </div>
 
       {/* Counter configuration cards */}
+      {adminStats.length === 0 && (
+        <div className="py-10 text-center text-xs text-[var(--muted)] font-light border border-dashed border-[var(--border)] rounded-2xl">
+          No counters configured. Add a counter to show live provenance metrics on the homepage.
+        </div>
+      )}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {adminStats?.map((stat: AdminStatItem, idx: number) => {
-          const isHybrid = stat.hybrid === true || stat.id === "stat-1";
+          const isHybrid = isHybridStat({ id: stat.id, hybrid: stat.hybrid });
           const baseVal = Number(stat.baseValue !== undefined ? stat.baseValue : stat.value) || 0;
           const realUsers = Number(stat.realCount || 0);
           const liveTotal = baseVal + realUsers;
@@ -79,14 +115,17 @@ export default function StatsConfigTab({
                 <span className="text-[9px] uppercase tracking-wider font-bold text-[var(--gold)]">
                   Counter Card #{idx + 1}
                 </span>
+                <div className="flex items-center gap-1.5">
                 <button
                   type="button"
                   aria-pressed={isHybrid}
                   title="Toggle Smart Hybrid (adds real registered users to the base value)"
                   onClick={() => {
-                    const updated = [...adminStats];
-                    updated[idx] = { ...updated[idx], hybrid: !isHybrid };
-                    setAdminStats(updated);
+                    setAdminStats((prev) => {
+                      const updated = [...prev];
+                      updated[idx] = { ...updated[idx], hybrid: !isHybrid };
+                      return updated;
+                    });
                   }}
                   className={`flex items-center gap-1 text-[7.5px] font-mono px-2 py-0.5 rounded-full font-bold uppercase border cursor-pointer transition-all ${
                     isHybrid
@@ -97,6 +136,16 @@ export default function StatsConfigTab({
                   <Users size={9} />
                   Smart Hybrid
                 </button>
+
+                <button
+                  type="button"
+                  title="Delete this counter"
+                  onClick={() => handleDeleteStat(idx)}
+                  className="w-6 h-6 rounded-lg border border-red-500/20 text-red-500 hover:bg-red-500/10 flex items-center justify-center cursor-pointer active:scale-95"
+                >
+                  <Trash2 size={11} />
+                </button>
+                </div>
               </div>
 
               {/* Title / Label field (English) */}
@@ -108,12 +157,17 @@ export default function StatsConfigTab({
                   type="text"
                   value={labelAsText(stat.label)}
                   onChange={(e) => {
-                    const updated = [...adminStats];
-                    updated[idx].label =
-                      typeof stat.label === "object" && stat.label
-                        ? { ...stat.label, en: e.target.value }
-                        : e.target.value;
-                    setAdminStats(updated);
+                    setAdminStats((prev) => {
+                      const updated = [...prev];
+                      updated[idx] = {
+                        ...updated[idx],
+                        label:
+                          typeof updated[idx].label === "object" && updated[idx].label
+                            ? { ...updated[idx].label, en: e.target.value }
+                            : e.target.value,
+                      };
+                      return updated;
+                    });
                   }}
                   className="w-full bg-[var(--card-bg)] border border-[var(--border)] rounded px-2.5 py-1.5 text-xs text-[var(--text)] font-semibold focus:outline-none focus:border-[var(--gold)]"
                 />
@@ -129,9 +183,11 @@ export default function StatsConfigTab({
                     type="text"
                     value={typeof stat.label === "object" && stat.label ? stat.label.bn || "" : ""}
                     onChange={(e) => {
-                      const updated = [...adminStats];
-                      updated[idx].label = toLocalizedLabel(stat.label, { bn: e.target.value });
-                      setAdminStats(updated);
+                      setAdminStats((prev) => {
+                        const updated = [...prev];
+                        updated[idx] = { ...updated[idx], label: toLocalizedLabel(updated[idx].label, { bn: e.target.value }) };
+                        return updated;
+                      });
                     }}
                     placeholder="ঐচ্ছিক"
                     className="w-full bg-[var(--card-bg)] border border-[var(--border)] rounded px-2 py-1 text-xs text-[var(--text)] focus:outline-none focus:border-[var(--gold)]"
@@ -147,9 +203,11 @@ export default function StatsConfigTab({
                     dir="rtl"
                     value={typeof stat.label === "object" && stat.label ? stat.label.ar || "" : ""}
                     onChange={(e) => {
-                      const updated = [...adminStats];
-                      updated[idx].label = toLocalizedLabel(stat.label, { ar: e.target.value });
-                      setAdminStats(updated);
+                      setAdminStats((prev) => {
+                        const updated = [...prev];
+                        updated[idx] = { ...updated[idx], label: toLocalizedLabel(updated[idx].label, { ar: e.target.value }) };
+                        return updated;
+                      });
                     }}
                     placeholder="اختياري"
                     className="w-full bg-[var(--card-bg)] border border-[var(--border)] rounded px-2 py-1 text-xs text-[var(--text)] focus:outline-none focus:border-[var(--gold)]"
@@ -167,13 +225,16 @@ export default function StatsConfigTab({
                   min={0}
                   value={stat.value}
                   onChange={(e) => {
-                    const updated = [...adminStats];
-                    const numVal = Math.max(0, Number(e.target.value));
-                    updated[idx].value = numVal;
-                    if (isHybrid) {
-                      updated[idx].baseValue = numVal;
-                    }
-                    setAdminStats(updated);
+                    setAdminStats((prev) => {
+                      const updated = [...prev];
+                      const numVal = Math.max(0, Number(e.target.value)) || 0;
+                      updated[idx] = {
+                        ...updated[idx],
+                        value: numVal,
+                        ...(isHybrid ? { baseValue: numVal } : {}),
+                      };
+                      return updated;
+                    });
                   }}
                   className="w-full bg-[var(--card-bg)] border border-[var(--border)] rounded px-2.5 py-1.5 text-xs font-mono font-bold text-[var(--text)] focus:outline-none focus:border-[var(--gold)]"
                 />
@@ -206,9 +267,11 @@ export default function StatsConfigTab({
                     type="text"
                     value={stat.prefix || ""}
                     onChange={(e) => {
-                      const updated = [...adminStats];
-                      updated[idx].prefix = e.target.value;
-                      setAdminStats(updated);
+                      setAdminStats((prev) => {
+                        const updated = [...prev];
+                        updated[idx] = { ...updated[idx], prefix: e.target.value };
+                        return updated;
+                      });
                     }}
                     placeholder="e.g. $"
                     className="w-full bg-[var(--card-bg)] border border-[var(--border)] rounded px-2 py-1 text-xs text-center font-mono focus:outline-none focus:border-[var(--gold)]"
@@ -223,9 +286,11 @@ export default function StatsConfigTab({
                     type="text"
                     value={stat.suffix || ""}
                     onChange={(e) => {
-                      const updated = [...adminStats];
-                      updated[idx].suffix = e.target.value;
-                      setAdminStats(updated);
+                      setAdminStats((prev) => {
+                        const updated = [...prev];
+                        updated[idx] = { ...updated[idx], suffix: e.target.value };
+                        return updated;
+                      });
                     }}
                     placeholder="e.g. +"
                     className="w-full bg-[var(--card-bg)] border border-[var(--border)] rounded px-2 py-1 text-xs text-center font-mono focus:outline-none focus:border-[var(--gold)]"
