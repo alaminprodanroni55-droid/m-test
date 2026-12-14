@@ -309,3 +309,68 @@ describe("PUT /api/admin/translations - gatewayConfig merges per field", () => {
     expect(updateArgs.data.translations).toEqual({ bn: { onlinePaymentTitle: "Pay" } });
   });
 });
+
+describe("PUT /api/admin/translations - trustBadges merges per field", () => {
+  beforeEach(() => {
+    getServerSessionMock.mockReset().mockResolvedValue(adminSession());
+    prismaMock.storeSetting.findUnique.mockReset();
+    prismaMock.storeSetting.update.mockReset();
+    (revalidateTag as jest.Mock).mockClear();
+  });
+
+  it("stores the serialized badge array without wiping other sections", async () => {
+    const badgeConfig = JSON.stringify([{ label: "নিরাপদ চেকআউট", description: "২৫৬-বিট এনক্রিপশন" }]);
+    prismaMock.storeSetting.findUnique.mockResolvedValue({
+      translations: { bn: { footerBrandDesc: "Heritage goods" } },
+    });
+    prismaMock.storeSetting.update.mockResolvedValue({
+      translations: {
+        bn: {
+          footerBrandDesc: "Heritage goods",
+          trustBadgesConfig: badgeConfig,
+        },
+      },
+    });
+
+    const res = await translationsPut(
+      jsonRequest({
+        model: "trustBadges",
+        id: "store-config-default",
+        language: "bn",
+        values: { trustBadgesConfig: badgeConfig },
+      })
+    );
+
+    expect(res.status).toBe(200);
+    const payload = await res.json();
+    expect(payload.translations.bn.trustBadgesConfig).toBe(badgeConfig);
+    expect(payload.translations.bn.footerBrandDesc).toBe("Heritage goods");
+
+    const updateArgs = prismaMock.storeSetting.update.mock.calls[0][0];
+    expect(updateArgs.where).toEqual({ id: "store-config-default" });
+    expect(updateArgs.data.translations.bn).toEqual({
+      footerBrandDesc: "Heritage goods",
+      trustBadgesConfig: badgeConfig,
+    });
+  });
+
+  it("drops fields outside the trustBadges whitelist", async () => {
+    prismaMock.storeSetting.findUnique.mockResolvedValue({ translations: null });
+    prismaMock.storeSetting.update.mockResolvedValue({
+      translations: { ar: { trustBadgesConfig: "[]" } },
+    });
+
+    const res = await translationsPut(
+      jsonRequest({
+        model: "trustBadges",
+        id: "store-config-default",
+        language: "ar",
+        values: { trustBadgesConfig: "[]", flashTitle: "rogue" } as Record<string, string>,
+      })
+    );
+
+    expect(res.status).toBe(200);
+    const updateArgs = prismaMock.storeSetting.update.mock.calls[0][0];
+    expect(updateArgs.data.translations).toEqual({ ar: { trustBadgesConfig: "[]" } });
+  });
+});
