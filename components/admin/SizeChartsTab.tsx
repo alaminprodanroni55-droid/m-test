@@ -34,9 +34,8 @@ export default function SizeChartsTab({
   handleEditChartClick,
   isUploadingChartImg,
   resetChartForm,
-  showToast,
   sizeCharts = [],
-  deleteSizeChart,
+  deleteChart,
 }: SizeChartsTabProps) {
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 animate-fadein text-left font-sans">
@@ -223,13 +222,7 @@ export default function SizeChartsTab({
                   </button>
                   <button
                     type="button"
-                    onClick={() => {
-                      if (confirmAction("Are you sure you want to permanently delete this sizing template?")) {
-                        if (deleteSizeChart) deleteSizeChart(chart.id);
-                        showToast("Sizing template removed.", "info");
-                        if (editingChart?.id === chart.id && resetChartForm) resetChartForm();
-                      }
-                    }}
+                    onClick={() => deleteChart(chart)}
                     className="text-[10px] font-bold text-red-500 hover:underline cursor-pointer uppercase tracking-wider"
                     title="Delete template"
                   >

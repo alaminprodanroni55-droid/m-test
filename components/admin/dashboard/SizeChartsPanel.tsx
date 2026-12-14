@@ -6,14 +6,11 @@
 
 "use client";
 
-import { useFeedback } from "@/context/FeedbackContext";
 import type { useAdminSizeCharts } from "@/hooks/admin/useAdminSizeCharts";
 
 import { SizeChartsTab } from "@/components/admin/dashboard/tabRegistry";
 
 export const SizeChartsPanel = ({ api }: { api: ReturnType<typeof useAdminSizeCharts> }) => {
-  const { showToast } = useFeedback();
-
   return (
     <SizeChartsTab
       chartNameInput={api.chartNameInput}
@@ -33,9 +30,8 @@ export const SizeChartsPanel = ({ api }: { api: ReturnType<typeof useAdminSizeCh
       handleEditChartClick={api.handleEditChartClick}
       isUploadingChartImg={api.isUploadingChartImg}
       resetChartForm={api.resetChartForm}
-      showToast={showToast}
       sizeCharts={api.sizeCharts}
-      deleteSizeChart={api.deleteSizeChart}
+      deleteChart={api.handleDeleteSizeChart}
     />
   );
 };

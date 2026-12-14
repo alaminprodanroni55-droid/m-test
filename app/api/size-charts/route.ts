@@ -83,7 +83,8 @@ export async function POST(request: Request) {
       name: newChart.name,
       headers: typeof newChart.headers === "string" ? JSON.parse(newChart.headers) : newChart.headers,
       rows: typeof newChart.rows === "string" ? JSON.parse(newChart.rows) : newChart.rows,
-      guideImage: newChart.guideImage || undefined
+      guideImage: newChart.guideImage || undefined,
+      instructions: newChart.instructions || undefined
     });
   } catch (error) {
     return handleApiError(error, "Create Size Chart");
@@ -119,7 +120,8 @@ export async function PATCH(request: Request) {
       name: updatedChart.name,
       headers: typeof updatedChart.headers === "string" ? JSON.parse(updatedChart.headers) : updatedChart.headers,
       rows: typeof updatedChart.rows === "string" ? JSON.parse(updatedChart.rows) : updatedChart.rows,
-      guideImage: updatedChart.guideImage || undefined
+      guideImage: updatedChart.guideImage || undefined,
+      instructions: updatedChart.instructions || undefined
     });
   } catch (error) {
     return handleApiError(error, "Update Size Chart");
