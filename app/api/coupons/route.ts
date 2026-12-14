@@ -74,14 +74,23 @@ export async function PATCH(request: Request) {
 
     if (!id) return NextResponse.json({ error: "Coupon ID required" }, { status: 400 });
 
+    // Validate the merged result so a partial patch cannot push a stored
+    // coupon into an invalid state (e.g. a percentage discount over 100%).
+    const existing = await prisma.coupon.findUnique({ where: { id } });
+    if (!existing) {
+      return NextResponse.json({ error: "Coupon not found" }, { status: 404 });
+    }
+
+    const validData = CouponSchema.parse({
+      code: typeof data.code === "string" ? data.code : existing.code,
+      discountType: data.discountType ?? existing.discountType,
+      value: data.value !== undefined ? Number(data.value) : existing.value,
+      minSubtotal: data.minSubtotal !== undefined ? Number(data.minSubtotal) : existing.minSubtotal,
+    });
+
     const updatedCoupon = await prisma.coupon.update({
       where: { id },
-      data: {
-        ...(data.code && { code: data.code.toUpperCase().trim() }),
-        ...(data.discountType && { discountType: data.discountType }),
-        ...(data.value !== undefined && { value: Number(data.value) }),
-        ...(data.minSubtotal !== undefined && { minSubtotal: Number(data.minSubtotal) }),
-      },
+      data: validData,
     });
 
     return NextResponse.json(updatedCoupon);

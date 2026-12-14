@@ -66,13 +66,15 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    // Calculate the discount amount based on the discount type.
+    // Calculate the discount amount based on the discount type, capped at
+    // the cart subtotal so a coupon can never discount more than is owed.
     let discountAmount = 0;
     if (coupon.discountType === "percentage") {
       discountAmount = Math.round(((subtotal || 0) * coupon.value) / 100);
     } else {
       discountAmount = coupon.value;
     }
+    discountAmount = Math.max(0, Math.min(discountAmount, subtotal || 0));
 
     // Return the validation result including the discount details.
     return NextResponse.json({

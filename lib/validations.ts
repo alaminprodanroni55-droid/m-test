@@ -27,12 +27,17 @@ export const ContactSchema = z.object({
 });
 
 // Schema for creating a discount coupon.
-export const CouponSchema = z.object({
-  code: z.string().min(3, "Coupon code is required").toUpperCase(),
-  discountType: z.enum(["percentage", "flat"]),
-  value: z.number().positive("Discount value must be positive"),
-  minSubtotal: z.number().nonnegative("Minimum subtotal must be non-negative"),
-});
+export const CouponSchema = z
+  .object({
+    code: z.string().min(3, "Coupon code is required").toUpperCase(),
+    discountType: z.enum(["percentage", "flat"]),
+    value: z.number().positive("Discount value must be positive"),
+    minSubtotal: z.number().nonnegative("Minimum subtotal must be non-negative"),
+  })
+  .refine((data) => data.discountType !== "percentage" || data.value <= 100, {
+    message: "Percentage discount cannot exceed 100%",
+    path: ["value"],
+  });
 
 // Schema for product creation with safe numeric coercion for string-based inputs.
 // Heritage GPS sourcing map. Stage fields stay optional so historical rows

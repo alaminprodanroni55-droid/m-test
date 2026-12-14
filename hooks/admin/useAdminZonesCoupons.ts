@@ -108,36 +108,73 @@ export function useAdminZonesCoupons() {
 
   const handleCreateCoupon = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newCouponCode || newCouponValue === "" || newMinSubtotal === "") {
-      showToast("Please complete all coupon fields.", "error");
+    const code = newCouponCode.toUpperCase().trim();
+    if (code.length < 3 || newCouponValue === "" || newMinSubtotal === "") {
+      showToast("Please provide a code of at least 3 characters, a discount value, and a minimum subtotal.", "error");
+      return;
+    }
+
+    const value = Number(newCouponValue);
+    const minSubtotal = Number(newMinSubtotal);
+    if (value <= 0 || minSubtotal < 0) {
+      showToast("Discount value must be positive and minimum subtotal cannot be negative.", "error");
+      return;
+    }
+    if (newDiscountType === "percentage" && value > 100) {
+      showToast("Percentage discount cannot exceed 100%.", "error");
+      return;
+    }
+
+    const duplicate = coupons.some(
+      (c) => c.id !== editingCoupon?.id && c.code.toUpperCase().trim() === code
+    );
+    if (duplicate) {
+      showToast(`A coupon with code "${code}" already exists.`, "error");
       return;
     }
 
     const couponPayload = {
-      code: newCouponCode.toUpperCase().trim(),
+      code,
       discountType: newDiscountType,
-      value: Number(newCouponValue),
-      minSubtotal: Number(newMinSubtotal)
+      value,
+      minSubtotal
     };
 
     if (editingCoupon) {
       const success = await updateCoupon(editingCoupon.id, couponPayload);
-      if (success) {
-        showToast("Coupon updated successfully in database.", "success");
-        setEditingCoupon(null);
-        setNewCouponCode("");
-        setNewCouponValue("");
-        setNewMinSubtotal("");
+      if (!success) {
+        showToast("Failed to update the coupon. Please try again.", "error");
+        return;
       }
+      showToast("Coupon updated successfully in database.", "success");
+      setEditingCoupon(null);
     } else {
       const success = await addCoupon(couponPayload);
-      if (success) {
-        showToast("Dynamic promo code published to database.", "success");
-        setNewCouponCode("");
-        setNewCouponValue("");
-        setNewMinSubtotal("");
+      if (!success) {
+        showToast("Failed to publish the coupon. The code may already exist.", "error");
+        return;
       }
+      showToast("Dynamic promo code published to database.", "success");
     }
+    setNewCouponCode("");
+    setNewCouponValue("");
+    setNewMinSubtotal("");
+  };
+
+  // Deletion is permanent, so it always asks for confirmation first and only
+  // reports success when the server actually removed the row.
+  const handleDeleteCoupon = (coupon: AdminCoupon) => {
+    showConfirm({
+      title: "Delete promo code?",
+      message: `"${coupon.code}" will be permanently removed from checkout. This cannot be undone.`,
+      onConfirm: async () => {
+        const ok = await deleteCoupon(coupon.id);
+        showToast(
+          ok ? "Coupon deleted successfully." : "Failed to delete the coupon. Please try again.",
+          ok ? "info" : "error"
+        );
+      },
+    });
   };
 
   const handleEditCouponClick = (coupon: AdminCoupon) => {
@@ -172,6 +209,7 @@ export function useAdminZonesCoupons() {
     handleDeleteZone,
     handleCreateCoupon,
     handleEditCouponClick,
+    handleDeleteCoupon,
     addShippingZone,
     updateShippingZone,
     coupons,
