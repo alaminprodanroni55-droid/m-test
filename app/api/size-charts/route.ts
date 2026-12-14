@@ -49,7 +49,8 @@ export async function GET() {
       headers: typeof c.headers === "string" ? JSON.parse(c.headers) : (c.headers as unknown as string[]),
       rows: typeof c.rows === "string" ? JSON.parse(c.rows) : (c.rows as unknown as Record<string, string>[]),
       guideImage: c.guideImage || undefined,
-      instructions: c.instructions || undefined
+      instructions: c.instructions || undefined,
+      translations: c.translations ?? null
     }));
 
     return NextResponse.json(parsedCharts);

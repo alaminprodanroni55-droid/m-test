@@ -32,6 +32,16 @@ export const SizeChartsPanel = ({ api }: { api: ReturnType<typeof useAdminSizeCh
       resetChartForm={api.resetChartForm}
       sizeCharts={api.sizeCharts}
       deleteChart={api.handleDeleteSizeChart}
+      translationsChart={api.translationsChart}
+      translationsActiveLang={api.translationsActiveLang}
+      sizeChartTranslationDrafts={api.sizeChartTranslationDrafts}
+      sizeChartTranslationsEdited={api.sizeChartTranslationsEdited}
+      isSavingTranslations={api.isSavingTranslations}
+      openTranslationsFor={api.openTranslationsFor}
+      closeTranslations={api.closeTranslations}
+      setTranslationsActiveLang={api.setTranslationsActiveLang}
+      updateSizeChartTranslationField={api.updateSizeChartTranslationField}
+      saveSizeChartTranslations={api.saveSizeChartTranslations}
     />
   );
 };

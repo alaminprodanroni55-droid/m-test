@@ -12,6 +12,7 @@ import React, { useState } from "react";
 import { X, Sparkles, Ruler, CheckCircle2 } from "lucide-react";
 import type { Product, SizeChartTemplate } from "@/types/ecommerce";
 import { SIZING_DIRECTORY, SIZING_HEADER_LABELS, SIZING_GUIDE_IMAGES } from "@/lib/data";
+import { localizeText } from "@/lib/i18n-content";
 import { useTranslation } from "@/context/LanguageContext";
 import SmartImage from "@/components/ui/SmartImage";
 
@@ -56,7 +57,7 @@ export function ProductSizingModal({
   const [aiFit, setAiFit] = useState<"slim" | "regular" | "loose">("regular");
   const [aiRecommendation, setAiRecommendation] = useState<string | null>(null);
   const [aiConfidence, setAiConfidence] = useState<number>(0);
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
 
   if (!isOpen) return null;
 
@@ -77,7 +78,9 @@ export function ProductSizingModal({
 
   const displayName: string = linkedChart ? linkedChart.name : `${product.category} Sizing Guide`;
   const diagramImage: string = linkedChart?.guideImage || SIZING_GUIDE_IMAGES[activeSizingCat] || SIZING_GUIDE_IMAGES.Default;
-  const customInstructions: string | undefined = (linkedChart as unknown as { instructions?: string })?.instructions;
+  const customInstructions: string | undefined = linkedChart
+    ? localizeText(linkedChart, language, "instructions", "") || linkedChart.instructions
+    : undefined;
 
   // BMI-based AI size recommendation calculation.
   const calculateAISize = (e: React.FormEvent) => {

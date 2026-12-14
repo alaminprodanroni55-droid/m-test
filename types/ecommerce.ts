@@ -66,6 +66,7 @@ export interface SizeChartTemplate {
   rows: Record<string, string>[];
   guideImage?: string;
   instructions?: string;
+  translations?: Record<string, unknown> | string | null;
 }
 
 export interface BnplConfig {

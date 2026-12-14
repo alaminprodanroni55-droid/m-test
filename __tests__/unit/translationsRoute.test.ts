@@ -30,6 +30,7 @@ jest.mock("@/lib/prisma", () => ({
     faq: { findUnique: jest.fn(), update: jest.fn() },
     storeOutlet: { findUnique: jest.fn(), update: jest.fn() },
     customPaymentMethod: { findUnique: jest.fn(), update: jest.fn() },
+    sizeChartTemplate: { findUnique: jest.fn(), update: jest.fn() },
   },
 }));
 
@@ -46,6 +47,7 @@ interface PrismaMock {
   faq: { findUnique: jest.Mock; update: jest.Mock };
   storeOutlet: { findUnique: jest.Mock; update: jest.Mock };
   customPaymentMethod: { findUnique: jest.Mock; update: jest.Mock };
+  sizeChartTemplate: { findUnique: jest.Mock; update: jest.Mock };
 }
 const prismaMock = prisma as unknown as PrismaMock;
 
@@ -454,5 +456,77 @@ describe("PUT /api/admin/translations - paymentMethod translations", () => {
 
     expect(res.status).toBe(404);
     expect(prismaMock.customPaymentMethod.update).not.toHaveBeenCalled();
+  });
+});
+
+describe("PUT /api/admin/translations - sizeChart translations", () => {
+  beforeEach(() => {
+    getServerSessionMock.mockReset().mockResolvedValue(adminSession());
+    prismaMock.sizeChartTemplate.findUnique.mockReset();
+    prismaMock.sizeChartTemplate.update.mockReset();
+    (revalidateTag as jest.Mock).mockClear();
+  });
+
+  it("replaces the language entry on the size chart row", async () => {
+    prismaMock.sizeChartTemplate.findUnique.mockResolvedValue({
+      id: "sc-1",
+      translations: { bn: { instructions: "পুরনো নির্দেশনা" } },
+    });
+    prismaMock.sizeChartTemplate.update.mockResolvedValue({
+      translations: { bn: { instructions: "মাপার নিয়ম" } },
+    });
+
+    const res = await translationsPut(
+      jsonRequest({
+        model: "sizeChart",
+        id: "sc-1",
+        language: "bn",
+        values: { instructions: "মাপার নিয়ম" },
+      })
+    );
+
+    expect(res.status).toBe(200);
+    const payload = await res.json();
+    expect(payload.translations.bn.instructions).toBe("মাপার নিয়ম");
+
+    const updateArgs = prismaMock.sizeChartTemplate.update.mock.calls[0][0];
+    expect(updateArgs.where).toEqual({ id: "sc-1" });
+    expect(updateArgs.data.translations.bn.instructions).toBe("মাপার নিয়ম");
+  });
+
+  it("drops fields outside the sizeChart whitelist", async () => {
+    prismaMock.sizeChartTemplate.findUnique.mockResolvedValue({ id: "sc-1", translations: null });
+    prismaMock.sizeChartTemplate.update.mockResolvedValue({
+      translations: { ar: { instructions: "كيفية القياس" } },
+    });
+
+    const res = await translationsPut(
+      jsonRequest({
+        model: "sizeChart",
+        id: "sc-1",
+        language: "ar",
+        values: { instructions: "كيفية القياس", name: "rogue" } as Record<string, string>,
+      })
+    );
+
+    expect(res.status).toBe(200);
+    const updateArgs = prismaMock.sizeChartTemplate.update.mock.calls[0][0];
+    expect(updateArgs.data.translations).toEqual({ ar: { instructions: "كيفية القياس" } });
+  });
+
+  it("returns 404 for an unknown size chart id", async () => {
+    prismaMock.sizeChartTemplate.findUnique.mockResolvedValue(null);
+
+    const res = await translationsPut(
+      jsonRequest({
+        model: "sizeChart",
+        id: "missing",
+        language: "bn",
+        values: { instructions: "x" },
+      })
+    );
+
+    expect(res.status).toBe(404);
+    expect(prismaMock.sizeChartTemplate.update).not.toHaveBeenCalled();
   });
 });

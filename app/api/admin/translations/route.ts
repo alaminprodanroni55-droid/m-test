@@ -150,6 +150,16 @@ export async function PUT(request: Request) {
           data: { translations: merged },
           select: { translations: true },
         });
+      } else if (model === "sizeChart") {
+        const row = await prisma.sizeChartTemplate.findUnique({ where: { id } });
+        if (!row) return NextResponse.json({ error: "Size chart not found." }, { status: 404 });
+        const merged = parseTranslations(row.translations);
+        merged[langKey] = values;
+        updated = await prisma.sizeChartTemplate.update({
+          where: { id },
+          data: { translations: merged },
+          select: { translations: true },
+        });
       } else if (STORE_SETTING_TRANSLATION_MODELS.has(model)) {
         const row = await prisma.storeSetting.findUnique({ where: { id: STORE_SETTINGS_ID } });
         if (!row) return NextResponse.json({ error: "Store settings not found." }, { status: 404 });

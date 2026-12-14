@@ -406,6 +406,7 @@ model SizeChartTemplate {
   rows         Json
   guideImage   String?  @db.Text
   instructions String?  @db.Text
+  translations Json?
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 }

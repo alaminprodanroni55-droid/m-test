@@ -8,12 +8,12 @@
 
 "use client";
 
-import { Ruler } from "lucide-react";
+import { Ruler, Globe } from "lucide-react";
 import "react";
 import type { SizeChartsTabProps } from "@/types/admin";
 import type { SizeChartTemplate } from "@/types/ecommerce";
 
-import { confirmAction } from "@/lib/confirm";
+import SizeChartTranslationsPanel from "@/components/admin/SizeChartTranslationsPanel";
 
 import AdminEmptyState from "@/components/admin/AdminEmptyState";
 export default function SizeChartsTab({
@@ -36,6 +36,16 @@ export default function SizeChartsTab({
   resetChartForm,
   sizeCharts = [],
   deleteChart,
+  translationsChart,
+  translationsActiveLang,
+  sizeChartTranslationDrafts,
+  sizeChartTranslationsEdited,
+  isSavingTranslations,
+  openTranslationsFor,
+  closeTranslations,
+  setTranslationsActiveLang,
+  updateSizeChartTranslationField,
+  saveSizeChartTranslations,
 }: SizeChartsTabProps) {
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 animate-fadein text-left font-sans">
@@ -199,6 +209,31 @@ export default function SizeChartsTab({
         </form>
       </div>
 
+      {translationsChart && (
+        <div className="lg:col-span-12 space-y-3">
+          <SizeChartTranslationsPanel
+            open
+            activeLang={translationsActiveLang}
+            drafts={sizeChartTranslationDrafts}
+            edited={sizeChartTranslationsEdited}
+            isSaving={isSavingTranslations}
+            baseName={translationsChart.name}
+            baseInstructions={translationsChart.instructions || ""}
+            onLangChange={setTranslationsActiveLang}
+            onFieldChange={updateSizeChartTranslationField}
+            onClose={closeTranslations}
+          />
+          <button
+            type="button"
+            onClick={saveSizeChartTranslations}
+            disabled={isSavingTranslations}
+            className="px-6 py-2.5 bg-[var(--gold)] text-black hover:bg-white text-[9.5px] font-bold uppercase tracking-widest rounded-xl transition-all cursor-pointer disabled:opacity-50 shadow-md active:scale-95 border border-transparent hover:border-[var(--gold)]"
+          >
+            {isSavingTranslations ? "Saving Translations..." : "Save Template Translations"}
+          </button>
+        </div>
+      )}
+
       {/* Right column: list of existing size chart templates */}
       <div className="lg:col-span-7 bg-[var(--card-bg)] border border-[var(--border)] rounded-3xl overflow-hidden shadow-sm">
         <div className="p-6 border-b border-[var(--border)]">
@@ -211,6 +246,18 @@ export default function SizeChartsTab({
             sizeCharts.map((chart: SizeChartTemplate) => (
               <div key={chart.id} className="p-4 border border-[var(--border)]/60 rounded-xl bg-[var(--bg)]/35 flex flex-col justify-between relative group">
                 <div className="absolute top-3 right-3 flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => openTranslationsFor(chart)}
+                    title="Edit translations for this template"
+                    className={`px-2 py-0.5 rounded-full text-[8px] font-bold uppercase tracking-widest border cursor-pointer flex items-center gap-1 transition-all ${
+                      translationsChart?.id === chart.id
+                        ? "bg-[var(--gold)] text-black border-[var(--gold)]"
+                        : "bg-[var(--bg)] text-[var(--gold)] border-[var(--gold)]/30 hover:border-[var(--gold)]"
+                    }`}
+                  >
+                    <Globe size={9} /> Translations
+                  </button>
                   {/* Edit and delete buttons */}
                   <button
                     type="button"
