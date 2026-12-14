@@ -2,7 +2,7 @@
 // Unit tests for the shared theme sanitization helpers used by the
 // theme-settings API route and the ThemeContext import flow.
 
-import { isValidThemeColor, sanitizeThemeSettings } from "@/lib/theme-settings";
+import { isValidThemeColor, sanitizeThemeSettings, toHexColor } from "@/lib/theme-settings";
 import { DEFAULT_THEME } from "@/types/theme";
 
 describe("isValidThemeColor", () => {
@@ -40,6 +40,24 @@ describe("isValidThemeColor", () => {
     expect(isValidThemeColor(null)).toBe(false);
     expect(isValidThemeColor(undefined)).toBe(false);
     expect(isValidThemeColor({})).toBe(false);
+  });
+});
+
+describe("toHexColor", () => {
+  it("passes 6-digit hex through", () => {
+    expect(toHexColor("#AABBCC")).toBe("#AABBCC");
+    expect(toHexColor("  #aabbcc ")).toBe("#aabbcc");
+  });
+
+  it("expands 3-digit hex to 6 digits", () => {
+    expect(toHexColor("#ABC")).toBe("#AABBCC");
+  });
+
+  it("falls back to black for non-hex notations and invalid input", () => {
+    expect(toHexColor("rgb(1, 2, 3)")).toBe("#000000");
+    expect(toHexColor("red")).toBe("#000000");
+    expect(toHexColor(123)).toBe("#000000");
+    expect(toHexColor(null)).toBe("#000000");
   });
 });
 
