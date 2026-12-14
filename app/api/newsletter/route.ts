@@ -67,8 +67,23 @@ export async function POST(request: NextRequest) {
       where: { id: DEFAULT_ID }
     });
 
+    // An empty configured code means the admin disabled the voucher grant —
+    // the subscription succeeds without a promo code.
+    const configuredCode =
+      typeof storeSetting?.newsletterCouponCode === "string"
+        ? storeSetting.newsletterCouponCode.trim()
+        : "";
+    if (!configuredCode) {
+      return NextResponse.json({
+        success: true,
+        subscriber: newSubscriber,
+        promoCode: null,
+        discountPercent: null,
+      });
+    }
+
     // Use the configured code or fallback to a default.
-    const activePromoCode = storeSetting?.newsletterCouponCode || "WELCOME10";
+    const activePromoCode = configuredCode || "WELCOME10";
 
     // Ensure the coupon exists in the database; create it if missing.
     let coupon = await prisma.coupon.findUnique({

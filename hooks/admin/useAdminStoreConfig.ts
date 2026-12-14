@@ -340,114 +340,118 @@ export function useAdminStoreConfig({ active }: { active: boolean }) {
   const fetchStoreSettings = async () => {
     try {
       const res = await fetch("/api/admin/settings");
-      if (res.ok) {
-        const data = await res.json();
-        setStoreName(data.storeName);
-        setStoreLogoUrl(data.storeLogoUrl || "");
-        setStoreLogoDarkUrl(data.storeLogoDarkUrl || "");
-        setPwaIconUrl(data.pwaIconUrl || "");
-        setSupportEmail(data.supportEmail);
-        setContactPhone(data.contactPhone);
-        setWhatsappNumber(data.whatsappNumber || "");
-        setStoreAddress(data.storeAddress);
-        setCurrencySymbol(data.currencySymbol);
-        setFacebookUrl(data.facebookUrl);
-        setInstagramUrl(data.instagramUrl);
-        setTwitterUrl(data.twitterUrl);
-        setBankName(data.bankName || "");
-        setBankAccName(data.bankAccName || "");
-        setBankAccNumber(data.bankAccNumber || "");
-        setBankRoutingSwift(data.bankRoutingSwift || "");
-        setBankInstructions(data.bankInstructions || "");
-
-        setCraftsmanshipVideoSrc(data.craftsmanshipVideoSrc || "");
-        setCraftsmanshipPosterSrc(data.craftsmanshipPosterSrc || "");
-        setCraftsmanshipTitle(data.craftsmanshipTitle || "Craftsmanship & Heritage");
-        setCraftsmanshipSubtitle(data.craftsmanshipSubtitle || "Every stitch tells a story...");
-        setCraftsmanshipCtaText(data.craftsmanshipCtaText || "Discover Our Artisanal Roots");
-        setCraftsmanshipCtaLink(data.craftsmanshipCtaLink || "/about");
-        setNewsletterTitle(data.newsletterTitle || "Unlock 10% Off Your First Order");
-        setNewsletterSubtitle(data.newsletterSubtitle || "La Maison VIP Privilege");
-        setNewsletterDesc(data.newsletterDesc || "Join our private circle...");
-        setNewsletterCtaText(data.newsletterCtaText || "Claim Discount");
-        setNewsletterCouponCode(data.newsletterCouponCode || "WELCOME10");
-
-        if (data.cartProgressBarConfig) {
-          try {
-            const pb = typeof data.cartProgressBarConfig === "string"
-              ? JSON.parse(data.cartProgressBarConfig)
-              : data.cartProgressBarConfig;
-
-            if (pb) {
-              setPbTier1(Number(pb.tier1) || 150);
-              setPbTier2(Number(pb.tier2) || 300);
-              setPbTier2Discount(Number(pb.tier2Discount) || 10);
-              setPbTier3(Number(pb.tier3) || 500);
-              setPbGiftProductId(pb.giftProductId ? String(pb.giftProductId) : "");
-            }
-          } catch (e) {
-            console.warn("[AdminDashboard] Error parsing cartProgressBarConfig:", e);
-          }
-        }
-        
-        if (data.footerBrandDesc) setFooterBrandDesc(data.footerBrandDesc);
-        if (data.footerCopyrightText) setFooterCopyrightText(data.footerCopyrightText);
-        if (data.footerNavConfig) {
-          try {
-            const parsed = typeof data.footerNavConfig === "string"
-              ? JSON.parse(data.footerNavConfig)
-              : data.footerNavConfig;
-            if (Array.isArray(parsed)) {
-              setFooterNavColumns(normalizeFooterNavColumns(parsed));
-            }
-          } catch (e) {
-            console.warn("[AdminDashboard] Error parsing footerNavConfig from API:", e);
-          }
-        }
-
-        if (data.trustBadgesConfig) {
-          const normalized = normalizeTrustBadges(data.trustBadgesConfig);
-          if (normalized.length > 0) {
-            setAdminTrustBadges(normalized);
-          }
-        }
-
-        if (data.statsConfig) {
-          try {
-            const parsed: StatsConfigState = typeof data.statsConfig === "string" ? JSON.parse(data.statsConfig) : data.statsConfig;
-            setWalletEnabled(parsed.enabled !== false);
-            setShowWalletBanners(parsed.showBanners !== false);
-            setCashbackPercent(Number(parsed.cashbackPercent ?? 5));
-            setWelcomeBonusAmount(Number(parsed.welcomeBonus ?? 25));
-            if (parsed.title) setFlashTitle(parsed.title);
-            if (parsed.badgeText) setFlashBadge(parsed.badgeText);
-            if (parsed.endDate) {
-              setFlashEndDate(parsed.endDate);
-              setUseCustomTimer(true);
-            } else {
-              setFlashEndDate("");
-              setUseCustomTimer(false);
-            }
-            if (parsed.dealBadge) setDealBadge(parsed.dealBadge);
-            if (parsed.trendingTitle) setTrendingTitle(parsed.trendingTitle);
-            if (parsed.trendingBadge) setTrendingBadge(parsed.trendingBadge);
-            if (parsed.dealEndDate) {
-              setDealEndDate(parsed.dealEndDate);
-              setUseDealCustomTimer(true);
-            } else {
-              setDealEndDate("");
-              setUseDealCustomTimer(false);
-            }
-          } catch {}
-        }
-
-        if (data.categoryCustomConfig) {
-          setCategoryCustomConfig(typeof data.categoryCustomConfig === "string" ? data.categoryCustomConfig : JSON.stringify(data.categoryCustomConfig));
-        }
-        if (data.socialLinksConfig) setSocialLinksConfig(typeof data.socialLinksConfig === "string" ? data.socialLinksConfig : JSON.stringify(data.socialLinksConfig));
-        if (data.paymentBadgesConfig) setPaymentBadgesConfig(typeof data.paymentBadgesConfig === "string" ? data.paymentBadgesConfig : JSON.stringify(data.paymentBadgesConfig));
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data || typeof data !== "object") {
+        showToast(data?.error || "Failed to load the store settings.", "error");
+        return;
       }
-    } catch {}
+      setStoreName(data.storeName);
+      setStoreLogoUrl(data.storeLogoUrl || "");
+      setStoreLogoDarkUrl(data.storeLogoDarkUrl || "");
+      setPwaIconUrl(data.pwaIconUrl || "");
+      setSupportEmail(data.supportEmail);
+      setContactPhone(data.contactPhone);
+      setWhatsappNumber(data.whatsappNumber || "");
+      setStoreAddress(data.storeAddress);
+      setCurrencySymbol(data.currencySymbol);
+      setFacebookUrl(data.facebookUrl);
+      setInstagramUrl(data.instagramUrl);
+      setTwitterUrl(data.twitterUrl);
+      setBankName(data.bankName || "");
+      setBankAccName(data.bankAccName || "");
+      setBankAccNumber(data.bankAccNumber || "");
+      setBankRoutingSwift(data.bankRoutingSwift || "");
+      setBankInstructions(data.bankInstructions || "");
+
+      setCraftsmanshipVideoSrc(data.craftsmanshipVideoSrc || "");
+      setCraftsmanshipPosterSrc(data.craftsmanshipPosterSrc || "");
+      setCraftsmanshipTitle(data.craftsmanshipTitle || "Craftsmanship & Heritage");
+      setCraftsmanshipSubtitle(data.craftsmanshipSubtitle || "Every stitch tells a story...");
+      setCraftsmanshipCtaText(data.craftsmanshipCtaText || "Discover Our Artisanal Roots");
+      setCraftsmanshipCtaLink(data.craftsmanshipCtaLink || "/about");
+      setNewsletterTitle(data.newsletterTitle || "Unlock 10% Off Your First Order");
+      setNewsletterSubtitle(data.newsletterSubtitle || "La Maison VIP Privilege");
+      setNewsletterDesc(data.newsletterDesc || "Join our private circle...");
+      setNewsletterCtaText(data.newsletterCtaText || "Claim Discount");
+      setNewsletterCouponCode(data.newsletterCouponCode || "WELCOME10");
+
+      if (data.cartProgressBarConfig) {
+        try {
+          const pb = typeof data.cartProgressBarConfig === "string"
+            ? JSON.parse(data.cartProgressBarConfig)
+            : data.cartProgressBarConfig;
+
+          if (pb) {
+            setPbTier1(Number(pb.tier1) || 150);
+            setPbTier2(Number(pb.tier2) || 300);
+            setPbTier2Discount(Number(pb.tier2Discount) || 10);
+            setPbTier3(Number(pb.tier3) || 500);
+            setPbGiftProductId(pb.giftProductId ? String(pb.giftProductId) : "");
+          }
+        } catch (e) {
+          console.warn("[AdminDashboard] Error parsing cartProgressBarConfig:", e);
+        }
+      }
+      
+      if (data.footerBrandDesc) setFooterBrandDesc(data.footerBrandDesc);
+      if (data.footerCopyrightText) setFooterCopyrightText(data.footerCopyrightText);
+      if (data.footerNavConfig) {
+        try {
+          const parsed = typeof data.footerNavConfig === "string"
+            ? JSON.parse(data.footerNavConfig)
+            : data.footerNavConfig;
+          if (Array.isArray(parsed)) {
+            setFooterNavColumns(normalizeFooterNavColumns(parsed));
+          }
+        } catch (e) {
+          console.warn("[AdminDashboard] Error parsing footerNavConfig from API:", e);
+        }
+      }
+
+      if (data.trustBadgesConfig) {
+        const normalized = normalizeTrustBadges(data.trustBadgesConfig);
+        if (normalized.length > 0) {
+          setAdminTrustBadges(normalized);
+        }
+      }
+
+      if (data.statsConfig) {
+        try {
+          const parsed: StatsConfigState = typeof data.statsConfig === "string" ? JSON.parse(data.statsConfig) : data.statsConfig;
+          setWalletEnabled(parsed.enabled !== false);
+          setShowWalletBanners(parsed.showBanners !== false);
+          setCashbackPercent(Number(parsed.cashbackPercent ?? 5));
+          setWelcomeBonusAmount(Number(parsed.welcomeBonus ?? 25));
+          if (parsed.title) setFlashTitle(parsed.title);
+          if (parsed.badgeText) setFlashBadge(parsed.badgeText);
+          if (parsed.endDate) {
+            setFlashEndDate(parsed.endDate);
+            setUseCustomTimer(true);
+          } else {
+            setFlashEndDate("");
+            setUseCustomTimer(false);
+          }
+          if (parsed.dealBadge) setDealBadge(parsed.dealBadge);
+          if (parsed.trendingTitle) setTrendingTitle(parsed.trendingTitle);
+          if (parsed.trendingBadge) setTrendingBadge(parsed.trendingBadge);
+          if (parsed.dealEndDate) {
+            setDealEndDate(parsed.dealEndDate);
+            setUseDealCustomTimer(true);
+          } else {
+            setDealEndDate("");
+            setUseDealCustomTimer(false);
+          }
+        } catch {}
+      }
+
+      if (data.categoryCustomConfig) {
+        setCategoryCustomConfig(typeof data.categoryCustomConfig === "string" ? data.categoryCustomConfig : JSON.stringify(data.categoryCustomConfig));
+      }
+      if (data.socialLinksConfig) setSocialLinksConfig(typeof data.socialLinksConfig === "string" ? data.socialLinksConfig : JSON.stringify(data.socialLinksConfig));
+      if (data.paymentBadgesConfig) setPaymentBadgesConfig(typeof data.paymentBadgesConfig === "string" ? data.paymentBadgesConfig : JSON.stringify(data.paymentBadgesConfig));
+    } catch {
+      showToast("Network connection error while loading the store settings.", "error");
+    }
   };
 
   // Settings are only fetched when a tab that actually consumes them is opened.
@@ -584,8 +588,11 @@ export function useAdminStoreConfig({ active }: { active: boolean }) {
         }),
       });
 
+      const data = await res.json().catch(() => null);
       if (res.ok) {
         showToast("Settings updated successfully in database.", "success");
+      } else {
+        showToast(data?.error || data?.message || "Failed to save the store settings. Please try again.", "error");
       }
     } catch {
       showToast("Connection error with settings node.", "error");
