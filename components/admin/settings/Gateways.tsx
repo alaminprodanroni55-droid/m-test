@@ -22,9 +22,10 @@ interface PaymentGatewaysSectionProps {
   setEnableCod: (val: boolean) => void;
   bnplEmiBanksText: string;
   setBnplEmiBanksText: (val: string) => void;
+  translationsSlot?: React.ReactNode;
 }
 
-export default function PaymentGatewaysSection({ open, onToggle, enableOnlinePayment, setEnableOnlinePayment, onlinePaymentTitle, setOnlinePaymentTitle, onlinePaymentMethodsText, setOnlinePaymentMethodsText, enableMfs, setEnableMfs, enableBankWire, setEnableBankWire, enableCod, setEnableCod, bnplEmiBanksText, setBnplEmiBanksText }: PaymentGatewaysSectionProps) {
+export default function PaymentGatewaysSection({ open, onToggle, enableOnlinePayment, setEnableOnlinePayment, onlinePaymentTitle, setOnlinePaymentTitle, onlinePaymentMethodsText, setOnlinePaymentMethodsText, enableMfs, setEnableMfs, enableBankWire, setEnableBankWire, enableCod, setEnableCod, bnplEmiBanksText, setBnplEmiBanksText, translationsSlot }: PaymentGatewaysSectionProps) {
   return (
     <SettingsSection
       n={5}
@@ -34,6 +35,8 @@ export default function PaymentGatewaysSection({ open, onToggle, enableOnlinePay
       open={open}
       onToggle={onToggle}
     >
+              {translationsSlot}
+
               {/* Unified Online / Stripe Payment Configuration */}
               <div className="p-4 bg-[var(--bg)] border border-[var(--border)] rounded-xl space-y-3">
                 <div className="flex justify-between items-center">

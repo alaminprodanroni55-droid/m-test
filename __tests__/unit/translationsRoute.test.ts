@@ -245,3 +245,67 @@ describe("PUT /api/admin/translations - outlet translations", () => {
     expect(prismaMock.storeOutlet.update).not.toHaveBeenCalled();
   });
 });
+
+describe("PUT /api/admin/translations - gatewayConfig merges per field", () => {
+  beforeEach(() => {
+    getServerSessionMock.mockReset().mockResolvedValue(adminSession());
+    prismaMock.storeSetting.findUnique.mockReset();
+    prismaMock.storeSetting.update.mockReset();
+    (revalidateTag as jest.Mock).mockClear();
+  });
+
+  it("merges gateway fields into the language entry without wiping other sections", async () => {
+    prismaMock.storeSetting.findUnique.mockResolvedValue({
+      translations: { bn: { footerBrandDesc: "Heritage goods" } },
+    });
+    prismaMock.storeSetting.update.mockResolvedValue({
+      translations: {
+        bn: {
+          footerBrandDesc: "Heritage goods",
+          onlinePaymentTitle: "কার্ড ও অনলাইন পেমেন্ট",
+        },
+      },
+    });
+
+    const res = await translationsPut(
+      jsonRequest({
+        model: "gatewayConfig",
+        id: "store-config-default",
+        language: "bn",
+        values: { onlinePaymentTitle: "কার্ড ও অনলাইন পেমেন্ট" },
+      })
+    );
+
+    expect(res.status).toBe(200);
+    const payload = await res.json();
+    expect(payload.translations.bn.onlinePaymentTitle).toBe("কার্ড ও অনলাইন পেমেন্ট");
+    expect(payload.translations.bn.footerBrandDesc).toBe("Heritage goods");
+
+    const updateArgs = prismaMock.storeSetting.update.mock.calls[0][0];
+    expect(updateArgs.where).toEqual({ id: "store-config-default" });
+    expect(updateArgs.data.translations.bn).toEqual({
+      footerBrandDesc: "Heritage goods",
+      onlinePaymentTitle: "কার্ড ও অনলাইন পেমেন্ট",
+    });
+  });
+
+  it("drops fields outside the gatewayConfig whitelist", async () => {
+    prismaMock.storeSetting.findUnique.mockResolvedValue({ translations: null });
+    prismaMock.storeSetting.update.mockResolvedValue({
+      translations: { bn: { onlinePaymentTitle: "Pay" } },
+    });
+
+    const res = await translationsPut(
+      jsonRequest({
+        model: "gatewayConfig",
+        id: "store-config-default",
+        language: "bn",
+        values: { onlinePaymentTitle: "Pay", footerBrandDesc: "rogue" } as Record<string, string>,
+      })
+    );
+
+    expect(res.status).toBe(200);
+    const updateArgs = prismaMock.storeSetting.update.mock.calls[0][0];
+    expect(updateArgs.data.translations).toEqual({ bn: { onlinePaymentTitle: "Pay" } });
+  });
+});

@@ -7,9 +7,10 @@ import React from "react";
 import { ShieldCheck } from "lucide-react";
 import { useTranslation } from "@/context/LanguageContext";
 import { useProducts } from "@/context/ProductsContext";
+import { localizeText } from "@/lib/i18n-content";
 
 export default function CardPanel() {
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
   const { storeSettings } = useProducts();
 
   return (
@@ -32,7 +33,12 @@ export default function CardPanel() {
                           {t("checkout.card.supported", "Supported:")}
                         </span>
                         <p className="text-[10px] font-mono text-[var(--text)] font-semibold leading-tight">
-                          {storeSettings?.onlinePaymentMethodsText || "Visa, Mastercard, Amex, PayPal, Apple Pay, Google Pay"}
+                          {localizeText(
+                            storeSettings,
+                            language,
+                            "onlinePaymentMethodsText",
+                            storeSettings?.onlinePaymentMethodsText || "Visa, Mastercard, Amex, PayPal, Apple Pay, Google Pay"
+                          )}
                         </p>
                       </div>
                     </div>

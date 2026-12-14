@@ -38,6 +38,7 @@ import {
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useCart } from "@/context/CartContext";
+import { localizeText } from "@/lib/i18n-content";
 import { useTranslation } from "@/context/LanguageContext";
 import { useFeedback } from "@/context/FeedbackContext";
 import { useProducts } from "@/context/ProductsContext";
@@ -59,7 +60,7 @@ export default function CheckoutClient() {
   const _router = useRouter();
   const searchParams = useSearchParams();
   const { cart, clearCart, setCartOpen: _setCartOpen } = useCart();
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
   const { showToast } = useFeedback();
   const { products, shippingZones = [], storeSettings } = useProducts();
   
@@ -225,7 +226,12 @@ export default function CheckoutClient() {
       options.push({
         value: "card",
         icon: CreditCard,
-        label: storeSettings?.onlinePaymentTitle || t("checkout.methodCard", "Card & Online Pay"),
+        label: localizeText(
+          storeSettings,
+          language,
+          "onlinePaymentTitle",
+          storeSettings?.onlinePaymentTitle || t("checkout.methodCard", "Card & Online Pay")
+        ),
       });
     }
 
@@ -247,7 +253,7 @@ export default function CheckoutClient() {
     }
 
     return options;
-  }, [storeSettings, activeGateways, isBnplEligible, t]);
+  }, [storeSettings, activeGateways, isBnplEligible, t, language]);
 
   // If the currently selected method was hidden (e.g. BNPL no longer
   // eligible), fall back to the first available option.

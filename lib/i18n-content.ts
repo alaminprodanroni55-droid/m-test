@@ -53,6 +53,9 @@ export const FIELD_LENGTH_LIMITS: Record<string, number> = {
   refundKicker: 200,
   refundTitle: 200,
   refundSectionsConfig: 20000,
+  onlinePaymentTitle: 200,
+  onlinePaymentMethodsText: 300,
+  bnplEmiBanks: 2000,
 };
 
 export function fieldLengthLimit(field: string): number {
@@ -70,7 +73,7 @@ export type LocalizedTranslations = Record<string, LocalizedTranslationEntry>;
 // write into the same `translations` JSON column. `storeSetting` is kept as
 // a legacy alias covering every section field.
 export const TRANSLATABLE_FIELDS: Record<
-  "heroSlide" | "blogPost" | "product" | "storeSetting" | "lookbook" | "faq" | "footerConfig" | "headerNav" | "trustBadges" | "videoBanner" | "aboutPage" | "faqPage" | "contactPage" | "privacyPage" | "termsPage" | "refundPage" | "outlet",
+  "heroSlide" | "blogPost" | "product" | "storeSetting" | "lookbook" | "faq" | "footerConfig" | "headerNav" | "trustBadges" | "videoBanner" | "aboutPage" | "faqPage" | "contactPage" | "privacyPage" | "termsPage" | "refundPage" | "outlet" | "gatewayConfig",
   string[]
 > = {
   heroSlide: ["title", "subtitle", "ctaText"],
@@ -89,7 +92,8 @@ export const TRANSLATABLE_FIELDS: Record<
   termsPage: ["termsKicker", "termsTitle", "termsSectionsConfig"],
   refundPage: ["refundKicker", "refundTitle", "refundSectionsConfig"],
   outlet: ["name", "city", "address"],
-  storeSetting: ["footerBrandDesc", "footerCopyrightText", "footerNavConfig", "headerNavConfig", "trustBadgesConfig", "craftsmanshipTitle", "craftsmanshipSubtitle", "craftsmanshipCtaText", "aboutEstablished", "aboutStoryTitle", "aboutHeroImageAlt", "aboutRootsKicker", "aboutRootsTitle", "aboutRootsP1", "aboutRootsP2", "aboutPillarsConfig", "faqKicker", "faqTitle", "contactKicker", "contactTitle", "contactAtelierHeading", "contactHoursValue", "contactFormTitle", "privacyKicker", "privacyTitle", "privacySectionsConfig", "termsKicker", "termsTitle", "termsSectionsConfig", "refundKicker", "refundTitle", "refundSectionsConfig"],
+  gatewayConfig: ["onlinePaymentTitle", "onlinePaymentMethodsText", "bnplEmiBanks"],
+  storeSetting: ["footerBrandDesc", "footerCopyrightText", "footerNavConfig", "headerNavConfig", "trustBadgesConfig", "craftsmanshipTitle", "craftsmanshipSubtitle", "craftsmanshipCtaText", "aboutEstablished", "aboutStoryTitle", "aboutHeroImageAlt", "aboutRootsKicker", "aboutRootsTitle", "aboutRootsP1", "aboutRootsP2", "aboutPillarsConfig", "faqKicker", "faqTitle", "contactKicker", "contactTitle", "contactAtelierHeading", "contactHoursValue", "contactFormTitle", "privacyKicker", "privacyTitle", "privacySectionsConfig", "termsKicker", "termsTitle", "termsSectionsConfig", "refundKicker", "refundTitle", "refundSectionsConfig", "onlinePaymentTitle", "onlinePaymentMethodsText", "bnplEmiBanks"],
 };
 
 export type TranslatableModel = keyof typeof TRANSLATABLE_FIELDS;
@@ -110,6 +114,7 @@ export const STORE_SETTING_TRANSLATION_MODELS: ReadonlySet<TranslatableModel> = 
   "privacyPage",
   "termsPage",
   "refundPage",
+  "gatewayConfig",
 ]);
 
 // Whitelists submitted translation values for a model: unknown fields are

@@ -9,7 +9,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { Layers } from "lucide-react";
+import { Layers, Globe } from "lucide-react";
 import { useProducts } from "@/context/ProductsContext";
 import { useFeedback } from "@/context/FeedbackContext";
 import type { SettingsTabProps } from "@/types/admin";
@@ -21,6 +21,8 @@ import CurrencySection from "./settings/Currency";
 import WalletSection from "./settings/Wallet";
 import BespokeSection from "./settings/Bespoke";
 import PaymentGatewaysSection from "./settings/Gateways";
+import GatewayTranslationsPanel from "./settings/GatewayTranslationsPanel";
+import type { GatewayTranslationDraft, GatewayTranslationField } from "./settings/GatewayTranslationsPanel";
 import PaymentKeysSection from "./settings/PaymentKeys";
 import TelegramSection from "./settings/TelegramSection";
 import GoogleAuthSection from "./settings/GoogleAuthSection";
@@ -308,6 +310,159 @@ export default function SettingsTab({
     setBnplEmiBanksText,
     paymentMethodPayload,
   } = usePaymentMethodSettings(storeSettings);
+
+  // ---- Inline gateway translations (Stripe / Online Payment Gateway block).
+  // State lives here because the accordion unmounts section children when
+  // collapsed; drafts seed once from the shared settings row and never
+  // clobber languages the admin is actively editing.
+  const [gatewayTranslationsOpen, setGatewayTranslationsOpen] = useState(false);
+  const [gatewayTranslationsActiveLang, setGatewayTranslationsActiveLang] = useState("bn");
+  const [gatewayTranslationDrafts, setGatewayTranslationDrafts] = useState<Record<string, GatewayTranslationDraft>>({});
+  const [gatewayTranslationsEdited, setGatewayTranslationsEdited] = useState<Record<string, boolean>>({});
+  const [isSavingGatewayTranslations, setIsSavingGatewayTranslations] = useState(false);
+
+  useEffect(() => {
+    const rawTranslations = (storeSettings as { translations?: unknown } | null)?.translations;
+    if (!rawTranslations) return;
+    try {
+      const stored = typeof rawTranslations === "string" ? JSON.parse(rawTranslations) : rawTranslations;
+      if (!stored || typeof stored !== "object") return;
+      setGatewayTranslationDrafts((prev) => {
+        const next = { ...prev };
+        Object.entries(stored as Record<string, unknown>).forEach(([lang, entry]) => {
+          if (gatewayTranslationsEdited[lang] || next[lang]) return;
+          if (!entry || typeof entry !== "object") return;
+          const e = entry as Record<string, unknown>;
+          const seeded: GatewayTranslationDraft = {};
+          if (typeof e.onlinePaymentTitle === "string") seeded.onlinePaymentTitle = e.onlinePaymentTitle;
+          if (typeof e.onlinePaymentMethodsText === "string") seeded.onlinePaymentMethodsText = e.onlinePaymentMethodsText;
+          if (typeof e.bnplEmiBanks === "string") seeded.bnplEmiBanks = e.bnplEmiBanks;
+          next[lang] = seeded;
+        });
+        return next;
+      });
+    } catch {
+      // Malformed stored translations — the panel just starts empty.
+    }
+  }, [storeSettings, gatewayTranslationsEdited]);
+
+  const updateGatewayTranslationField = (lang: string, field: GatewayTranslationField, value: string) => {
+    setGatewayTranslationDrafts((prev) => ({
+      ...prev,
+      [lang]: { ...(prev[lang] || {}), [field]: value },
+    }));
+    setGatewayTranslationsEdited((prev) => ({ ...prev, [lang]: true }));
+  };
+
+  // Saves the edited languages only; the API merges per field into the
+  // shared settings translations column, so other sections' overrides for
+  // the same language are never wiped.
+  const handleSaveGatewayTranslations = async () => {
+    const editedLangs = Object.keys(gatewayTranslationsEdited).filter((lang) => gatewayTranslationsEdited[lang]);
+    if (editedLangs.length === 0) {
+      showToast("No translation changes to save.", "info");
+      return;
+    }
+
+    setIsSavingGatewayTranslations(true);
+    try {
+      const results = await Promise.all(
+        editedLangs.map(async (language) => {
+          const res = await fetch("/api/admin/translations", {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              model: "gatewayConfig",
+              id: "store-config-default",
+              language,
+              values: gatewayTranslationDrafts[language] || {},
+            }),
+          });
+          const body = await res.json().catch(() => null);
+          return { language, ok: res.ok, translations: body?.translations };
+        })
+      );
+
+      const okResults = results.filter((r) => r.ok);
+      if (okResults.length === 0) {
+        showToast("Failed to save gateway translations.", "error");
+        return;
+      }
+
+      const mergedTranslations = okResults.reduce<Record<string, unknown>>(
+        (acc, r) => ({
+          ...acc,
+          ...((r.translations as Record<string, unknown> | null | undefined) || {}),
+        }),
+        {}
+      );
+      setGatewayTranslationDrafts((prev) => {
+        const next = { ...prev };
+        Object.entries(mergedTranslations as Record<string, Record<string, unknown>>).forEach(([lang, entry]) => {
+          if (!next[lang]) return;
+          const seeded: GatewayTranslationDraft = {};
+          (Object.entries(entry) as [GatewayTranslationField, unknown][]).forEach(([field, val]) => {
+            if (typeof val === "string") seeded[field] = val;
+          });
+          next[lang] = seeded;
+        });
+        return next;
+      });
+      setGatewayTranslationsEdited({});
+
+      showToast(
+        okResults.length === editedLangs.length
+          ? "Gateway translations saved!"
+          : "Some languages failed to save.",
+        okResults.length === editedLangs.length ? "success" : "error"
+      );
+    } catch {
+      showToast("Failed to save gateway translations.", "error");
+    } finally {
+      setIsSavingGatewayTranslations(false);
+    }
+  };
+
+  const gatewayTranslationsSlot = (
+    <div className="space-y-3">
+      <button
+        type="button"
+        onClick={() => setGatewayTranslationsOpen(!gatewayTranslationsOpen)}
+        className={`w-full py-2.5 rounded-xl border text-[9px] font-bold uppercase tracking-widest flex items-center justify-center gap-2 transition-all cursor-pointer ${
+          gatewayTranslationsOpen
+            ? "bg-[var(--gold)]/15 border-[var(--gold)] text-[var(--gold)]"
+            : "bg-[var(--bg)] border-[var(--border)] text-[var(--muted)] hover:border-[var(--gold)] hover:text-[var(--gold)]"
+        }`}
+      >
+        <Globe size={13} /> Content Translations
+      </button>
+
+      <GatewayTranslationsPanel
+        open={gatewayTranslationsOpen}
+        activeLang={gatewayTranslationsActiveLang}
+        drafts={gatewayTranslationDrafts}
+        edited={gatewayTranslationsEdited}
+        isSaving={isSavingGatewayTranslations}
+        onLangChange={setGatewayTranslationsActiveLang}
+        onFieldChange={updateGatewayTranslationField}
+        baseTitle={onlinePaymentTitle}
+        baseChannels={onlinePaymentMethodsText}
+        baseBanks={bnplEmiBanksText}
+        onClose={() => setGatewayTranslationsOpen(false)}
+      />
+
+      {gatewayTranslationsOpen && (
+        <button
+          type="button"
+          onClick={handleSaveGatewayTranslations}
+          disabled={isSavingGatewayTranslations}
+          className="w-full py-2.5 bg-[var(--gold)] text-black text-[9px] font-bold uppercase tracking-widest rounded-xl hover:bg-white transition-colors cursor-pointer disabled:opacity-50"
+        >
+          {isSavingGatewayTranslations ? "Saving Translations..." : "Save Gateway Translations"}
+        </button>
+      )}
+    </div>
+  );
 
   // Synchronize parent-owned state (cart progress and campaign timers) from
   // the database; section-level state is hydrated inside its own hook.
@@ -666,6 +821,7 @@ export default function SettingsTab({
           setEnableCod={setEnableCod}
           bnplEmiBanksText={bnplEmiBanksText}
           setBnplEmiBanksText={setBnplEmiBanksText}
+          translationsSlot={gatewayTranslationsSlot}
         />
 
         <PaymentKeysSection

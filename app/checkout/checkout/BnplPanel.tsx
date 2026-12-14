@@ -7,6 +7,7 @@ import React, { useEffect, useMemo } from "react";
 import { Sparkles, ShieldCheck, AlertCircle, Calendar, Check } from "lucide-react";
 import { useTranslation } from "@/context/LanguageContext";
 import { useProducts } from "@/context/ProductsContext";
+import { localizeText } from "@/lib/i18n-content";
 import { useCheckoutStore } from "@/stores/useCheckoutStore";
 import type { CardlessSplitMath } from "./types";
 
@@ -29,7 +30,7 @@ interface BnplPanelProps {
 }
 
 export default function BnplPanel({ currency, availableEmiTenures, cardlessSplitMath, triggerHaptic, pricingSummary, whatsappNumber }: BnplPanelProps) {
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
   const { storeSettings } = useProducts();
   const {
     emiType, setEmiType,
@@ -40,11 +41,17 @@ export default function BnplPanel({ currency, availableEmiTenures, cardlessSplit
   } = useCheckoutStore();
 
   // Bank-card EMI issuers come from the admin settings; the bundled list is
-  // only a fallback so a fresh store never renders an empty selector.
+  // only a fallback so a fresh store never renders an empty selector. A
+  // per-language override (one bank per line) wins over the base list.
   const emiBankOptions = useMemo(() => {
-    const configured = storeSettings?.bnplEmiBanks;
+    const localized = localizeText(storeSettings, language, "bnplEmiBanks", "");
+    const localizedBanks = localized
+      ? localized.split("\n").map((bank) => bank.trim()).filter(Boolean)
+      : [];
+    const configured =
+      localizedBanks.length > 0 ? localizedBanks : storeSettings?.bnplEmiBanks;
     return Array.isArray(configured) && configured.length > 0 ? configured : DEFAULT_EMI_BANKS;
-  }, [storeSettings]);
+  }, [storeSettings, language]);
 
   // Keep the selection inside the configured list — an admin edit or a stale
   // persisted value must never leave the selector pointing at a missing bank.
