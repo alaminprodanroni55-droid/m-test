@@ -28,10 +28,12 @@ jest.mock("@/lib/prisma", () => ({
   prisma: {
     storeSetting: { findUnique: jest.fn(), update: jest.fn() },
     faq: { findUnique: jest.fn(), update: jest.fn() },
+    storeOutlet: { findUnique: jest.fn(), update: jest.fn() },
   },
 }));
 
 import { getServerSession } from "next-auth";
+import { revalidateTag } from "next/cache";
 import { prisma } from "@/lib/prisma";
 
 import { PUT as translationsPut } from "@/app/api/admin/translations/route";
@@ -41,6 +43,7 @@ const getServerSessionMock = getServerSession as jest.Mock;
 interface PrismaMock {
   storeSetting: { findUnique: jest.Mock; update: jest.Mock };
   faq: { findUnique: jest.Mock; update: jest.Mock };
+  storeOutlet: { findUnique: jest.Mock; update: jest.Mock };
 }
 const prismaMock = prisma as unknown as PrismaMock;
 
@@ -59,6 +62,9 @@ describe("PUT /api/admin/translations - custom languages", () => {
     prismaMock.storeSetting.update.mockReset();
     prismaMock.faq.findUnique.mockReset();
     prismaMock.faq.update.mockReset();
+    prismaMock.storeOutlet.findUnique.mockReset();
+    prismaMock.storeOutlet.update.mockReset();
+    (revalidateTag as jest.Mock).mockClear();
   });
 
   it("accepts a configured custom language and merges into translations", async () => {
@@ -157,5 +163,85 @@ describe("PUT /api/admin/translations - custom languages", () => {
     );
 
     expect(res.status).toBe(400);
+  });
+});
+
+describe("PUT /api/admin/translations - outlet translations", () => {
+  beforeEach(() => {
+    getServerSessionMock.mockReset().mockResolvedValue(adminSession());
+    prismaMock.storeOutlet.findUnique.mockReset();
+    prismaMock.storeOutlet.update.mockReset();
+    (revalidateTag as jest.Mock).mockClear();
+  });
+
+  it("merges the language entry into the outlet row and revalidates the outlets tag", async () => {
+    prismaMock.storeOutlet.findUnique.mockResolvedValue({
+      id: "outlet-1",
+      translations: { ar: { name: "ميزون" } },
+    });
+    prismaMock.storeOutlet.update.mockResolvedValue({
+      translations: {
+        ar: { name: "ميزون" },
+        bn: { name: "মেসন গুলশান", city: "ঢাকা", address: "রোড ১১" },
+      },
+    });
+
+    const res = await translationsPut(
+      jsonRequest({
+        model: "outlet",
+        id: "outlet-1",
+        language: "bn",
+        values: { name: "মেসন গুলশান", city: "ঢাকা", address: "রোড ১১" },
+      })
+    );
+
+    expect(res.status).toBe(200);
+    const payload = await res.json();
+    expect(payload.ok).toBe(true);
+    expect(payload.translations.bn.name).toBe("মেসন গুলশান");
+    expect(payload.translations.ar.name).toBe("ميزون");
+
+    expect(prismaMock.storeOutlet.findUnique).toHaveBeenCalledWith({ where: { id: "outlet-1" } });
+    const updateArgs = prismaMock.storeOutlet.update.mock.calls[0][0];
+    expect(updateArgs.where).toEqual({ id: "outlet-1" });
+    expect(updateArgs.data.translations).toEqual({
+      ar: { name: "ميزون" },
+      bn: { name: "মেসন গুলশান", city: "ঢাকা", address: "রোড ১১" },
+    });
+    expect(revalidateTag).toHaveBeenCalledWith("outlets");
+  });
+
+  it("drops fields outside the outlet whitelist before writing", async () => {
+    prismaMock.storeOutlet.findUnique.mockResolvedValue({ id: "outlet-1", translations: null });
+    prismaMock.storeOutlet.update.mockResolvedValue({ translations: { bn: { name: "মেসন" } } });
+
+    const res = await translationsPut(
+      jsonRequest({
+        model: "outlet",
+        id: "outlet-1",
+        language: "bn",
+        values: { name: "মেসন", lat: "23.79", hacker: "x" } as Record<string, string>,
+      })
+    );
+
+    expect(res.status).toBe(200);
+    const updateArgs = prismaMock.storeOutlet.update.mock.calls[0][0];
+    expect(updateArgs.data.translations).toEqual({ bn: { name: "মেসন" } });
+  });
+
+  it("returns 404 when the outlet row does not exist", async () => {
+    prismaMock.storeOutlet.findUnique.mockResolvedValue(null);
+
+    const res = await translationsPut(
+      jsonRequest({
+        model: "outlet",
+        id: "missing-outlet",
+        language: "bn",
+        values: { name: "মেসন" },
+      })
+    );
+
+    expect(res.status).toBe(404);
+    expect(prismaMock.storeOutlet.update).not.toHaveBeenCalled();
   });
 });
