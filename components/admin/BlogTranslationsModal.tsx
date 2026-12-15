@@ -4,8 +4,13 @@
 // Bengali/Arabic plus the store's configured custom languages) gets overrides
 // for the article's title, excerpt, and content, saved through the shared
 // PUT /api/admin/translations endpoint into the post's `translations` JSON
-// column. Empty fields fall back to the English base on the storefront; a
-// content override renders as plain text in place of the layout blocks.
+// column. Empty fields fall back to the English base on the storefront.
+//
+// When the base article body is structured as editorial layout blocks, the
+// content field is translated through a block editor that keeps block order
+// and media URLs identical to the base article and translates only the text
+// (titles, paragraphs, quotes, bullets). Plain-text article bodies fall back
+// to a regular body textarea.
 
 "use client";
 
@@ -17,6 +22,8 @@ import { useFeedback } from "@/context/FeedbackContext";
 import { adminTranslationLanguages } from "@/lib/custom-languages";
 import type { CustomLanguageConfig } from "@/lib/custom-languages";
 import { TRANSLATABLE_FIELDS } from "@/lib/i18n-content";
+import { parseRichBlocks } from "@/lib/richBlockTranslations";
+import { BlogBlockTranslationEditor } from "@/components/admin/BlogBlockTranslationEditor";
 
 const BLOG_FIELDS = TRANSLATABLE_FIELDS.blogPost;
 
@@ -36,6 +43,7 @@ export interface TranslatableBlogPost {
   id: string;
   title: string;
   excerpt: string;
+  content?: string;
   translations?: unknown;
 }
 
@@ -106,6 +114,14 @@ export default function BlogTranslationsModal({
     setEdited({});
     setActiveLang(languages[0]?.code || "bn");
   }, [open, post, languages]);
+
+  // Rich-block articles translate per block (order and media frozen from the
+  // base); plain-text bodies keep the simple textarea. Computed with the
+  // other hooks so it stays unconditional across renders.
+  const baseBlocks = useMemo(
+    () => (post?.content ? parseRichBlocks(post.content) : null),
+    [post?.content]
+  );
 
   if (!open || !post) return null;
 
@@ -213,7 +229,14 @@ export default function BlogTranslationsModal({
                 {FIELD_LABELS[field] || field}{" "}
                 <span className="normal-case text-[var(--muted)]">({activeLang})</span>
               </label>
-              {field === "content" ? (
+              {field === "content" && baseBlocks ? (
+                <BlogBlockTranslationEditor
+                  baseBlocks={baseBlocks}
+                  value={activeDraft[field] || ""}
+                  dir={languages.find((l) => l.code === activeLang)?.dir === "rtl" ? "rtl" : "ltr"}
+                  onChange={(next) => updateField(activeLang, field, next)}
+                />
+              ) : field === "content" ? (
                 <textarea
                   rows={5}
                   value={activeDraft[field] || ""}
@@ -230,8 +253,14 @@ export default function BlogTranslationsModal({
                   className={inputClass}
                 />
               )}
-              {FIELD_HINTS[field] && (
-                <p className="text-[7.5px] text-[var(--muted)] mt-1">{FIELD_HINTS[field]}</p>
+              {(field === "content" && baseBlocks
+                ? "Translates each block's text — block order and media stay identical to the base article"
+                : FIELD_HINTS[field]) && (
+                <p className="text-[7.5px] text-[var(--muted)] mt-1">
+                  {field === "content" && baseBlocks
+                    ? "Translates each block's text — block order and media stay identical to the base article"
+                    : FIELD_HINTS[field]}
+                </p>
               )}
             </div>
           ))}

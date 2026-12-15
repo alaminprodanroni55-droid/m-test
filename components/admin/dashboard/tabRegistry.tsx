@@ -26,7 +26,6 @@ export const InquiriesTab = dynamic(() => import("@/components/admin/InquiriesTa
 export const BlogTab = dynamic(() => import("@/components/admin/BlogTab"), { ssr: false, loading: () => <TabSkeleton /> });
 export const SettingsTab = dynamic(() => import("@/components/admin/SettingsTab"), { ssr: false, loading: () => <TabSkeleton /> });
 export const HeroSliderTab = dynamic(() => import("@/components/admin/HeroSliderTab"), { ssr: false, loading: () => <TabSkeleton /> });
-export const TranslationsTab = dynamic(() => import("@/components/admin/TranslationsTab"), { ssr: false, loading: () => <TabSkeleton /> });
 export const UgcTab = dynamic(() => import("@/components/admin/UgcTab"), { ssr: false, loading: () => <TabSkeleton /> });
 export const LookbookTab = dynamic(() => import("@/components/admin/LookbookTab"), { ssr: false, loading: () => <TabSkeleton /> });
 export const TestimonialsTab = dynamic(() => import("@/components/admin/TestimonialsTab"), { ssr: false, loading: () => <TabSkeleton /> });
