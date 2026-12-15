@@ -10,7 +10,7 @@
 
 import React, { useState, useEffect, useRef } from "react";
 import { trackViewItem } from "@/lib/analytics";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRouter } from "next/navigation";
 
 import { useProducts } from "@/context/ProductsContext";
 import { useTranslation } from "@/context/LanguageContext";
@@ -74,7 +74,6 @@ export default function ProductDetailClient({
   initialQuestions = [],
 }: ProductDetailClientProps) {
   const router = useRouter();
-  const _searchParams = useSearchParams();
   const { products: allProducts, sizeCharts: contextSizeCharts, storeSettings: contextStoreSettings } = useProducts();
   const { language, t } = useTranslation();
 
@@ -85,8 +84,6 @@ export default function ProductDetailClient({
   const storeName = storeSettings?.storeName || "Maison";
   const currency = storeSettings?.currencySymbol || "$";
   const product = (staticProduct || allProducts.find((p) => String(p.id) === productId)) ?? null;
-
-  const [_isClient, setIsClient] = useState(false);
 
   // Modal open/close flags.
   const [sizeChartOpen, setSizeChartOpen] = useState(false);
@@ -117,10 +114,6 @@ export default function ProductDetailClient({
   const { outlets, selectedSize, setSelectedSize, showStickyBar, toggleTabIndex } = sel;
   const { activeVariant, relatedProducts, finalPriceWithAddons } = pricing;
   const { arModalOpen, setArModalOpen } = gallery;
-
-  useEffect(() => {
-    setIsClient(true);
-  }, []);
 
   useEffect(() => {
     if (product) {
@@ -271,7 +264,7 @@ export default function ProductDetailClient({
 
       <PdpMonogramPreview product={product} sel={sel} pricing={pricing} isMonogramFocused={isMonogramFocused} setIsMonogramFocused={setIsMonogramFocused} />
 
-      <PdpStickyBar product={product} currency={currency} showStickyBar={showStickyBar} sel={sel} pricing={pricing} cart={cart} />
+      <PdpStickyBar product={product} currency={currency} showStickyBar={showStickyBar} onWaitlistClick={() => setWaitlistOpen(true)} sel={sel} pricing={pricing} cart={cart} />
     </div>
   );
 }

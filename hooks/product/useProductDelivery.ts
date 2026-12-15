@@ -49,13 +49,14 @@ export function useProductDelivery({ storeSettings, language }: { storeSettings:
       const isTomorrow =
         dispatchDate.toDateString() === tomorrow.toDateString();
 
-      if (isToday) setDispatchText("today");
-      else if (isTomorrow) setDispatchText("tomorrow");
+      if (isToday) setDispatchText((prev) => (prev === "today" ? prev : "today"));
+      else if (isTomorrow) setDispatchText((prev) => (prev === "tomorrow" ? prev : "tomorrow"));
       else {
         const dayNames = Array.from({ length: 7 }, (_, d) =>
           new Date(2024, 0, 7 + d).toLocaleDateString(dateLocale, { weekday: "long" })
         );
-        setDispatchText(dayNames[dispatchDate.getDay()]);
+        const nextDayName = dayNames[dispatchDate.getDay()];
+        setDispatchText((prev) => (prev === nextDayName ? prev : nextDayName));
       }
 
       const targetCutoff = new Date(dispatchDate);
@@ -68,7 +69,13 @@ export function useProductDelivery({ storeSettings, language }: { storeSettings:
       const minutes = Math.floor((msRemaining / (1000 * 60)) % 60);
       const seconds = Math.floor((msRemaining / 1000) % 60);
 
-      setDeliveryCountdown({ hours: totalHours, minutes, seconds });
+      // Functional updates keep the per-second tick from re-rendering the
+      // PDP when nothing visible actually changed.
+      setDeliveryCountdown((prev) =>
+        prev.hours === totalHours && prev.minutes === minutes && prev.seconds === seconds
+          ? prev
+          : { hours: totalHours, minutes, seconds }
+      );
 
       const addBusinessDays = (startDate: Date, daysToAdd: number) => {
         const tempDate = new Date(startDate);
@@ -92,7 +99,8 @@ export function useProductDelivery({ storeSettings, language }: { storeSettings:
           day: "numeric",
         });
 
-      setEstimatedDeliveryDates(`${formatDate(deliveryStart)} - ${formatDate(deliveryEnd)}`);
+      const estimatedDates = `${formatDate(deliveryStart)} - ${formatDate(deliveryEnd)}`;
+      setEstimatedDeliveryDates((prev) => (prev === estimatedDates ? prev : estimatedDates));
     };
 
     calculateDelivery();

@@ -24,6 +24,16 @@ export function useProductGallery({ product, activeVariant, safeVariants, select
   // doesn't accidentally open the lightbox.
   const touchMovedRef = useRef(false);
 
+  // Pending zoom-reset so a new gesture (or unmount) can cancel it.
+  const zoomResetTimerRef = useRef<number | null>(null);
+  useEffect(() => {
+    return () => {
+      if (zoomResetTimerRef.current !== null) {
+        window.clearTimeout(zoomResetTimerRef.current);
+      }
+    };
+  }, []);
+
   const [osType, setOsType] = useState<"ios" | "android" | "desktop">("desktop");
 
   useEffect(() => {
@@ -229,10 +239,14 @@ export function useProductGallery({ product, activeVariant, safeVariants, select
     // Last finger lifted — schedule a zoom reset and, if it wasn't a pan or
     // pinch, treat the gesture as a horizontal swipe to change image.
     if (e.touches.length === 0) {
-      setTimeout(() => {
+      if (zoomResetTimerRef.current !== null) {
+        window.clearTimeout(zoomResetTimerRef.current);
+      }
+      zoomResetTimerRef.current = window.setTimeout(() => {
         setIsZoomed(false);
         setZoomFactor(2.5);
         setDynamicZoomBadge("2.5x");
+        zoomResetTimerRef.current = null;
       }, 1200);
 
       const diffX = touchStartXGallery - touchEndXGallery;

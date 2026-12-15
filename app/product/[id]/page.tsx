@@ -129,7 +129,7 @@ export default async function ProductPage(props: { params: Promise<{ id: string 
       getCachedStoreOutlets(),
       getCachedSizeCharts(),
       prisma.review.findMany({
-        where: { productId },
+        where: { productId, status: "Approved" },
         take: 5,
         orderBy: { date: "desc" },
       }).catch(() => []),
@@ -184,16 +184,35 @@ export default async function ProductPage(props: { params: Promise<{ id: string 
   // Missing from both DB and static catalog → render the 404 page.
   if (!product) notFound();
 
-  const relatedProducts = allProducts
-    .filter((p) => p.id !== productId && p.category?.toLowerCase() === product?.category?.toLowerCase())
-    .slice(0, 6);
+  // Only same-category items count as related; when the product itself has
+  // no category the client hook pads the band with closest-in-price picks.
+  const relatedProducts = product?.category
+    ? allProducts
+        .filter(
+          (p) =>
+            p.id !== productId &&
+            p.category?.toLowerCase().trim() === product?.category?.toLowerCase().trim()
+        )
+        .slice(0, 6)
+    : [];
 
   const baseUrl = getBaseUrl();
   const brandName = dbStoreSettings?.storeName || "Maison";
 
+  // Availability mirrors the real variant/SKU stock; no stock data at all
+  // means the store doesn't track it per-variant, so the item stays listed.
+  const trackedStocks: number[] = [];
+  (product.variants || []).forEach((v) => {
+    if (typeof v.stock === "number") trackedStocks.push(v.stock);
+  });
+  (product.skus || []).forEach((s) => {
+    if (typeof s.stock === "number") trackedStocks.push(s.stock);
+  });
+  const isInStock = trackedStocks.length === 0 || trackedStocks.some((s) => s > 0);
+
   // Rich snippet for Google Search — helps product pages show price/stock
   // in SERP cards.
-  const productJsonLd = {
+  const productJsonLd: Record<string, unknown> = {
     "@context": "https://schema.org",
     "@type": "Product",
     name: product.title,
@@ -204,11 +223,21 @@ export default async function ProductPage(props: { params: Promise<{ id: string 
     offers: {
       "@type": "Offer",
       url: `${baseUrl}/product/${product.id}`,
-      priceCurrency: "USD",
+      priceCurrency: dbStoreSettings?.currencyCode || "USD",
       price: product.price,
-      availability: "https://schema.org/InStock",
+      availability: isInStock
+        ? "https://schema.org/InStock"
+        : "https://schema.org/OutOfStock",
     },
   };
+
+  if (product.reviewsCount > 0 && product.rating > 0) {
+    productJsonLd.aggregateRating = {
+      "@type": "AggregateRating",
+      ratingValue: product.rating,
+      reviewCount: product.reviewsCount,
+    };
+  }
 
   return (
     <>

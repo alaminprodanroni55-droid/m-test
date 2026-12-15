@@ -11,12 +11,13 @@ interface PdpStickyBarProps {
   product: Product;
   currency: string;
   showStickyBar: boolean;
+  onWaitlistClick: () => void;
   sel: SelectionModel;
   pricing: PricingModel;
   cart: CartModel;
 }
 
-export function PdpStickyBar({ product, currency, showStickyBar, sel, pricing, cart }: PdpStickyBarProps) {
+export function PdpStickyBar({ product, currency, showStickyBar, onWaitlistClick, sel, pricing, cart }: PdpStickyBarProps) {
   const { t } = useTranslation();
   const { added, selectedSize, setSelectedSize, selectedVariantIndex, setSelectedVariantIndex } = sel;
   const { safeVariants, activeVariant, currentStock, finalPriceWithAddons } = pricing;
@@ -91,35 +92,40 @@ export function PdpStickyBar({ product, currency, showStickyBar, sel, pricing, c
           </div>
         </div>
 
-        {/* Action buttons: Stacked vertically on mobile, side-by-side on desktop */}
+        {/* Action buttons: Stacked vertically on mobile, side-by-side on desktop.
+            Out of stock swaps both CTAs for the waitlist button. */}
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-1 sm:gap-2 shrink-0 w-28 sm:w-auto">
-          <button
-            type="button"
-            onClick={handleAddToCart}
-            disabled={currentStock === 0}
-            className="w-full sm:w-auto px-2 sm:px-4 py-1.5 sm:py-2.5 bg-transparent border border-[var(--gold)] text-[var(--gold)] hover:bg-[var(--gold)] hover:text-black font-sans text-[8px] sm:text-[9.5px] font-bold tracking-wider uppercase transition-all duration-300 rounded-lg sm:rounded-xl cursor-pointer shadow-xs active:scale-95 disabled:opacity-50 whitespace-nowrap text-center"
-          >
-            {added ? `✓ ${t("product.added", "Added")}` : t("product.add_to_bag", "Add to Bag")}
-          </button>
+          {currentStock === 0 ? (
+            <button
+              type="button"
+              onClick={onWaitlistClick}
+              className="w-full sm:w-auto px-2.5 sm:px-5 py-1.5 sm:py-2.5 bg-[var(--gold)] hover:bg-black text-black hover:text-[var(--gold)] font-sans text-[8px] sm:text-[10px] font-black tracking-wider uppercase transition-all duration-300 rounded-lg sm:rounded-xl cursor-pointer shadow-md active:scale-95 border border-transparent hover:border-[var(--gold)] whitespace-nowrap"
+            >
+              {t("pdp.waitlistCta", "Notify Me When Available")}
+            </button>
+          ) : (
+            <>
+              <button
+                type="button"
+                onClick={handleAddToCart}
+                className="w-full sm:w-auto px-2 sm:px-4 py-1.5 sm:py-2.5 bg-transparent border border-[var(--gold)] text-[var(--gold)] hover:bg-[var(--gold)] hover:text-black font-sans text-[8px] sm:text-[9.5px] font-bold tracking-wider uppercase transition-all duration-300 rounded-lg sm:rounded-xl cursor-pointer shadow-xs active:scale-95 whitespace-nowrap text-center"
+              >
+                {added ? `✓ ${t("product.added", "Added")}` : t("product.add_to_bag", "Add to Bag")}
+              </button>
 
-          <button
-            type="button"
-            onClick={handleBuyNow}
-            disabled={currentStock === 0}
-            className="w-full sm:w-auto px-2.5 sm:px-5 py-1.5 sm:py-2.5 bg-[var(--gold)] hover:bg-black text-black hover:text-[var(--gold)] font-sans text-[8px] sm:text-[10px] font-black tracking-wider uppercase transition-all duration-300 rounded-lg sm:rounded-xl cursor-pointer shadow-md active:scale-95 disabled:opacity-50 border border-transparent hover:border-[var(--gold)] whitespace-nowrap flex items-center justify-center gap-1"
-          >
-            {currentStock === 0 ? (
-              t("pdp.soldOutCta", "Sold Out")
-            ) : (
-              <>
+              <button
+                type="button"
+                onClick={handleBuyNow}
+                className="w-full sm:w-auto px-2.5 sm:px-5 py-1.5 sm:py-2.5 bg-[var(--gold)] hover:bg-black text-black hover:text-[var(--gold)] font-sans text-[8px] sm:text-[10px] font-black tracking-wider uppercase transition-all duration-300 rounded-lg sm:rounded-xl cursor-pointer shadow-md active:scale-95 border border-transparent hover:border-[var(--gold)] whitespace-nowrap flex items-center justify-center gap-1"
+              >
                 <span>{t("product.buy_now", "Buy Now")}</span>
                 <span className="hidden lg:inline font-mono font-black opacity-90">
                   &bull; {currency}{finalPriceWithAddons.toLocaleString()}
                 </span>
                 <span>➔</span>
-              </>
-            )}
-          </button>
+              </button>
+            </>
+          )}
         </div>
       </div>
     </>
