@@ -45,6 +45,7 @@ import { useProductUrgency } from "@/hooks/product/useProductUrgency";
 import { useProductDelivery } from "@/hooks/product/useProductDelivery";
 import { useProductZipCheck } from "@/hooks/product/useProductZipCheck";
 import { useProductReviewsSummary } from "@/hooks/product/useProductReviewsSummary";
+import { isMixAndMatchEnabled, isPassportEnabled, isSourcingMapEnabled, isCoShoppingEnabled } from "@/lib/pdpFeatures";
 
 // Feature sections rendered further down the page.
 const MixAndMatch = dynamic(() => import("@/components/MixAndMatch").then((m) => m.MixAndMatch), { ssr: false });
@@ -129,6 +130,15 @@ export default function ProductDetailClient({
 
   if (!product) return null;
 
+  // Feature-band gates are resolved here, not inside the modules, so a
+  // disabled section renders no PdpBand at all — no empty ~112-160px stripe,
+  // no wasted dynamic-chunk download. Each helper mirrors its module's own
+  // early-return logic (lib/pdpFeatures.ts is the shared source of truth).
+  const showMixAndMatch = isMixAndMatchEnabled(product);
+  const showPassport = isPassportEnabled(product);
+  const showSourcingMap = isSourcingMapEnabled(product);
+  const showCoShopping = isCoShoppingEnabled(storeSettings);
+
   return (
     <div className="min-h-screen bg-[var(--bg)] pt-20 sm:pt-24 md:pt-28 pb-20 md:pb-16 font-sans text-left">
       {/* Constrained luxury container: wide gutters on every screen, stepping
@@ -203,21 +213,29 @@ export default function ProductDetailClient({
       {/* Full-bleed editorial bands below the fold: each module owns the entire
           viewport width while its content stays aligned with the grid above.
           Alternating tones give the page a deliberate contract — expand rhythm. */}
-      <PdpBand tone="default">
-        <MixAndMatch currentProduct={product} allProducts={allProducts} />
-      </PdpBand>
+      {showMixAndMatch && (
+        <PdpBand tone="default">
+          <MixAndMatch currentProduct={product} allProducts={allProducts} />
+        </PdpBand>
+      )}
 
-      <PdpBand tone="muted">
-        <AtelierProductPassport product={product} />
-      </PdpBand>
+      {showPassport && (
+        <PdpBand tone="muted">
+          <AtelierProductPassport product={product} />
+        </PdpBand>
+      )}
 
-      <PdpBand tone="default">
-        <AtelierSourcingMap product={product} />
-      </PdpBand>
+      {showSourcingMap && (
+        <PdpBand tone="default">
+          <AtelierSourcingMap product={product} />
+        </PdpBand>
+      )}
 
-      <PdpBand tone="muted">
-        <AtelierCoShopping product={product} allProducts={allProducts} />
-      </PdpBand>
+      {showCoShopping && (
+        <PdpBand tone="muted">
+          <AtelierCoShopping product={product} allProducts={allProducts} />
+        </PdpBand>
+      )}
 
       <PdpBand tone="default">
         <PdpRelatedCarousel relatedProducts={relatedProducts} scrollRef={scrollRef} />

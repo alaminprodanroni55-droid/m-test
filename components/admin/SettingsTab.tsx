@@ -19,6 +19,7 @@ import EmailSection from "./settings/EmailSection";
 import LanguageSection from "./settings/LanguageSection";
 import CurrencySection from "./settings/Currency";
 import WalletSection from "./settings/Wallet";
+import CoShoppingSection from "./settings/CoShopping";
 import BespokeSection from "./settings/Bespoke";
 import PaymentGatewaysSection from "./settings/Gateways";
 import GatewayTranslationsPanel from "./settings/GatewayTranslationsPanel";
@@ -48,6 +49,7 @@ import { useDeliverySettings } from "@/hooks/admin/settings/useDeliverySettings"
 import { useBespokeSettings } from "@/hooks/admin/settings/useBespokeSettings";
 import { useBankWireSettings } from "@/hooks/admin/settings/useBankWireSettings";
 import { useWalletSettings } from "@/hooks/admin/settings/useWalletSettings";
+import { useCoShoppingSettings } from "@/hooks/admin/settings/useCoShoppingSettings";
 import { useLanguageSettings } from "@/hooks/admin/settings/useLanguageSettings";
 import { useCurrencySettings } from "@/hooks/admin/settings/useCurrencySettings";
 import { usePaymentMethodSettings } from "@/hooks/admin/settings/usePaymentMethodSettings";
@@ -163,7 +165,7 @@ export default function SettingsTab({
 
   const handleExpandAll = () => {
     const allKeys = [
-      "brand", "email", "language", "currency", "loyalty", "bespoke", "gateways", "gateway_keys", "telegram", "google_auth",
+      "brand", "email", "language", "currency", "loyalty", "pdp_features", "bespoke", "gateways", "gateway_keys", "telegram", "google_auth",
       "bank_wire", "cart_gamification", "delivery", "social_toast", 
       "campaigns", "social_links", "payment_badges", "category_overrides", "contact_info"
     ];
@@ -274,6 +276,12 @@ export default function SettingsTab({
     setWelcomeBonusAmount,
     walletPayload,
   } = useWalletSettings(storeSettings);
+
+  const {
+    coShoppingEnabled,
+    setCoShoppingEnabled,
+    coShoppingPayload,
+  } = useCoShoppingSettings(storeSettings);
 
   const {
     enabledLanguages,
@@ -894,6 +902,7 @@ export default function SettingsTab({
           statsConfig: JSON.stringify({
             ...safeParseSettingsObject(storeSettings?.statsConfig),
             ...walletPayload,
+            ...coShoppingPayload,
             title: flashTitle || "Flash Sale",
             badgeText: flashBadge || "Limited Private Selection",
             endDate: useCustomTimer && flashEndDate ? flashEndDate : null,
@@ -1150,6 +1159,13 @@ export default function SettingsTab({
           welcomeBonusAmount={welcomeBonusAmount}
           setWelcomeBonusAmount={setWelcomeBonusAmount}
           currencySymbol={currencySymbol}
+        />
+
+        <CoShoppingSection
+          open={Boolean(openSections["pdp_features"])}
+          onToggle={() => toggleSection("pdp_features")}
+          coShoppingEnabled={coShoppingEnabled}
+          setCoShoppingEnabled={setCoShoppingEnabled}
         />
 
         <BespokeSection

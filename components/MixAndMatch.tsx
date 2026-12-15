@@ -23,6 +23,7 @@ import type { Product, Variant, MixAndMatchConfig } from "@/types/ecommerce";
 import { ShoppingBag, AlertCircle, CheckCircle2 } from "lucide-react";
 import { getDynamicPrice } from "@/lib/data";
 import { localizeText } from "@/lib/i18n-content";
+import { parseMixAndMatchConfig } from "@/lib/pdpFeatures";
 import { KineticTitle } from "@/components/KineticTitle";
 import { useTranslation } from "@/context/LanguageContext";
 
@@ -39,20 +40,10 @@ export function MixAndMatch({ currentProduct, allProducts }: MixAndMatchProps) {
   const { t, language } = useTranslation();
 
   // Parse the Mix and Match configuration from the current product.
-  const config: MixAndMatchConfig | null = useMemo(() => {
-    const raw = currentProduct.mixAndMatchConfig;
-    if (!raw) return null;
-    if (typeof raw === "object") return raw as MixAndMatchConfig;
-    if (typeof raw === "string") {
-      try {
-        return JSON.parse(raw) as MixAndMatchConfig;
-      } catch (error) {
-        console.warn("[MixAndMatch] Failed to parse mixAndMatchConfig JSON:", error);
-        return null;
-      }
-    }
-    return null;
-  }, [currentProduct.mixAndMatchConfig]);
+  const config: MixAndMatchConfig | null = useMemo(
+    () => parseMixAndMatchConfig(currentProduct.mixAndMatchConfig),
+    [currentProduct.mixAndMatchConfig]
+  );
 
   const lookTitle = localizeText(currentProduct, language, "mamTitle", config?.lookTitle ?? "") || t("pdpMod.mix.lookTitleDefault", "Complete the Look");
   const lookQuote = localizeText(currentProduct, language, "mamQuote", config?.lookQuote ?? "") || t("pdpMod.mix.lookQuoteDefault", "A curated editorial styling selected by our master ateliers.");
