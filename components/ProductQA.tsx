@@ -219,6 +219,10 @@ export function ProductQA({ productId, initialQuestions = [] }: ProductQAProps) 
           return next; 
         });
         showToast(t("pdpComm.qa.toastFeedbackThanks", "Feedback registered. Thank you."), "success");
+      } else if (response.status === 409) {
+        showToast(t("pdpComm.qa.toastAlreadyVotedQ", "You have already voted on this inquiry."), "info");
+      } else {
+        showToast(t("pdpComm.qa.toastError", "Something went wrong."), "error");
       }
     } catch (_err) {
       showToast(t("pdpComm.qa.toastError", "Something went wrong."), "error");
@@ -251,6 +255,10 @@ export function ProductQA({ productId, initialQuestions = [] }: ProductQAProps) 
           return next; 
         });
         showToast(t("pdpComm.qa.toastFeedbackThanks", "Feedback registered. Thank you."), "success");
+      } else if (response.status === 409) {
+        showToast(t("pdpComm.qa.toastAlreadyVotedA", "You have already voted on this response."), "info");
+      } else {
+        showToast(t("pdpComm.qa.toastError", "Something went wrong."), "error");
       }
     } catch (_err) {
       showToast(t("pdpComm.qa.toastError", "Something went wrong."), "error");
@@ -278,11 +286,13 @@ export function ProductQA({ productId, initialQuestions = [] }: ProductQAProps) 
       });
 
       if (response.ok) {
-        const newlyCreated = await response.json();
-        setQuestions(prev => [newlyCreated, ...prev]);
-        showToast(t("pdpComm.qa.toastSubmitted", "Inquiry submitted successfully to the concierge desk!"), "success");
+        // Public inquiries enter the "Pending" moderation state; they only
+        // appear in the public directory once an administrator approves them.
+        showToast(t("pdpComm.qa.toastSubmittedPending", "Inquiry submitted! It will appear in the directory once approved by our team."), "success");
         setNewContent(""); 
         setFormOpen(false);
+      } else {
+        showToast(t("pdpComm.qa.toastError", "Something went wrong."), "error");
       }
     } catch (_err) {
       showToast(t("pdpComm.qa.toastError", "Something went wrong."), "error");
@@ -312,10 +322,14 @@ export function ProductQA({ productId, initialQuestions = [] }: ProductQAProps) 
       });
 
       if (response.ok) {
-        showToast(t("pdpComm.qa.toastAnswerPosted", "Community answer posted successfully!"), "success");
+        // Community answers are moderated; the patron sees a confirmation and
+        // the answer becomes public after approval.
+        showToast(t("pdpComm.qa.toastAnswerPending", "Thank you! Your answer was submitted and will appear once approved by our team."), "success");
         setReplyContent("");
         setReplyingQuestionId(null);
         await fetchQuestions();
+      } else {
+        showToast(t("pdpComm.qa.toastAnswerFailed", "Failed to post answer."), "error");
       }
     } catch (_err) {
       showToast(t("pdpComm.qa.toastAnswerFailed", "Failed to post answer."), "error");

@@ -31,6 +31,65 @@ export default function QATab({
   showToast,
   products = [],
 }: QATabProps) {
+  // Approves or hides a question through the moderation status field. Only
+  // "Approved" questions are served to the storefront.
+  const setQuestionStatus = async (q: AdminQuestion, status: "Approved" | "Hidden") => {
+    try {
+      const res = await fetch(`/api/questions?questionId=${q.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status }),
+      });
+      if (res.ok) {
+        const updated: AdminQuestion = await res.json();
+        setAdminQuestions((prev: AdminQuestion[]) =>
+          prev.map((item: AdminQuestion) => (item.id === q.id ? updated : item))
+        );
+        showToast(
+          status === "Approved"
+            ? "Question approved and visible on the storefront."
+            : "Question hidden from the storefront.",
+          "info"
+        );
+      } else {
+        showToast("Failed to update question status.", "error");
+      }
+    } catch {
+      showToast("Connection error while updating question status.", "error");
+    }
+  };
+
+  // Approves a pending community answer so it becomes publicly visible.
+  const setAnswerStatus = async (ans: AdminQuestionAnswer, status: "Approved") => {
+    try {
+      const res = await fetch(`/api/questions?answerId=${ans.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status }),
+      });
+      if (res.ok) {
+        const updated: AdminQuestionAnswer = await res.json();
+        setAdminQuestions((prev: AdminQuestion[]) =>
+          prev.map((item: AdminQuestion) =>
+            item.id === ans.questionId
+              ? {
+                  ...item,
+                  answers: item.answers.map((a: AdminQuestionAnswer) =>
+                    a.id === ans.id ? updated : a
+                  ),
+                }
+              : item
+          )
+        );
+        showToast("Answer approved and visible on the storefront.", "info");
+      } else {
+        showToast("Failed to update answer status.", "error");
+      }
+    } catch {
+      showToast("Connection error while updating answer status.", "error");
+    }
+  };
+
   return (
     <div className="bg-[var(--card-bg)] border border-[var(--border)] rounded-3xl overflow-hidden shadow-sm animate-fadein text-left font-sans">
       {/* Header section */}
@@ -94,6 +153,15 @@ export default function QATab({
                         <h5 className="font-serif text-xs font-bold text-[var(--text)]">
                           {q.author}
                         </h5>
+                        {q.status && q.status !== "Approved" && (
+                          <span
+                            className={`text-[8px] uppercase font-bold ${
+                              q.status === "Pending" ? "text-amber-600" : "text-red-500"
+                            }`}
+                          >
+                            {q.status === "Pending" ? "Pending review" : "Hidden"}
+                          </span>
+                        )}
                       </div>
                     </div>
 
@@ -119,25 +187,47 @@ export default function QATab({
                               <span className="font-bold text-[var(--gold)] block">
                                 {ans.author} ({ans.role}):
                               </span>
+                              {ans.status && ans.status !== "Approved" && (
+                                <span className="text-[8px] uppercase font-bold text-amber-600 block">
+                                  {ans.status === "Pending" ? "Pending review" : ans.status}
+                                </span>
+                              )}
                               <p className="text-[var(--text)] font-light italic">{ans.content}</p>
                             </div>
-                            <button
-                              type="button"
-                              onClick={async () => {
-                                if (confirmAction("Delete this answer?")) {
-                                  const res = await fetch(`/api/questions?answerId=${ans.id}`, {
-                                    method: "DELETE",
-                                  });
-                                  if (res.ok) {
-                                    fetchAdminQuestions();
-                                    showToast("Answer deleted.", "info");
+                            <div className="flex flex-col items-end gap-1 shrink-0">
+                              {ans.status && ans.status !== "Approved" && (
+                                <button
+                                  type="button"
+                                  onClick={() => setAnswerStatus(ans, "Approved")}
+                                  className="text-green-600 font-bold hover:underline text-[8px] uppercase cursor-pointer"
+                                >
+                                  Approve
+                                </button>
+                              )}
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  if (confirmAction("Delete this answer?")) {
+                                    try {
+                                      const res = await fetch(`/api/questions?answerId=${ans.id}`, {
+                                        method: "DELETE",
+                                      });
+                                      if (res.ok) {
+                                        fetchAdminQuestions();
+                                        showToast("Answer deleted.", "info");
+                                      } else {
+                                        showToast("Failed to delete answer.", "error");
+                                      }
+                                    } catch {
+                                      showToast("Failed to delete answer.", "error");
+                                    }
                                   }
-                                }
-                              }}
-                              className="text-red-500 font-bold hover:underline shrink-0 text-[8px] cursor-pointer"
-                            >
-                              ×
-                            </button>
+                                }}
+                                className="text-red-500 font-bold hover:underline shrink-0 text-[8px] cursor-pointer"
+                              >
+                                ×
+                              </button>
+                            </div>
                           </div>
                         ))}
                       </div>
@@ -161,33 +251,55 @@ export default function QATab({
                       💬 Post Official Atelier Answer
                     </button>
 
-                    <button
-                      type="button"
-                      onClick={() => {
-                        showConfirm({
-                          title: "Delete Question",
-                          message: `Delete question by ${q.author}?`,
-                          onConfirm: async () => {
-                            try {
-                              const res = await fetch(`/api/questions?questionId=${q.id}`, {
-                                method: "DELETE",
-                              });
-                              if (res.ok) {
-                                setAdminQuestions((prev: AdminQuestion[]) =>
-                                  prev.filter((item: AdminQuestion) => item.id !== q.id)
-                                );
-                                showToast("Question removed from database.", "info");
+                    <div className="flex items-center gap-2">
+                      {q.status !== "Approved" && (
+                        <button
+                          type="button"
+                          onClick={() => setQuestionStatus(q, "Approved")}
+                          className="text-green-600 hover:underline cursor-pointer"
+                        >
+                          Approve
+                        </button>
+                      )}
+                      {q.status !== "Hidden" && (
+                        <button
+                          type="button"
+                          onClick={() => setQuestionStatus(q, "Hidden")}
+                          className="text-[var(--muted)] hover:underline cursor-pointer"
+                        >
+                          Hide
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          showConfirm({
+                            title: "Delete Question",
+                            message: `Delete question by ${q.author}?`,
+                            onConfirm: async () => {
+                              try {
+                                const res = await fetch(`/api/questions?questionId=${q.id}`, {
+                                  method: "DELETE",
+                                });
+                                if (res.ok) {
+                                  setAdminQuestions((prev: AdminQuestion[]) =>
+                                    prev.filter((item: AdminQuestion) => item.id !== q.id)
+                                  );
+                                  showToast("Question removed from database.", "info");
+                                } else {
+                                  showToast("Failed to delete question.", "error");
+                                }
+                              } catch {
+                                showToast("Failed to delete question.", "error");
                               }
-                            } catch {
-                              showToast("Failed to delete question.", "error");
-                            }
-                          },
-                        });
-                      }}
-                      className="text-red-500 hover:underline cursor-pointer"
-                    >
-                      Delete
-                    </button>
+                            },
+                          });
+                        }}
+                        className="text-red-500 hover:underline cursor-pointer"
+                      >
+                        Delete
+                      </button>
+                    </div>
                   </div>
                 </div>
               );

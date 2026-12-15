@@ -230,6 +230,7 @@ export interface AdminQuestionAnswer {
   avatar?: string;
   role: "atelier" | "community" | string;
   content: string;
+  status?: string;
   helpfulCount: number;
   date?: string;
 }
@@ -240,6 +241,7 @@ export interface AdminQuestion {
   author: string;
   avatar?: string;
   content: string;
+  status?: string;
   helpfulCount: number;
   date?: string;
   answers: AdminQuestionAnswer[];
