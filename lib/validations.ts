@@ -148,6 +148,8 @@ export const BlogPostSchema = z.object({
   category: z.string().min(1, "Category is required"),
   excerpt: z.string().min(1, "Excerpt is required"),
   image: z.string().min(1, "Cover image is required"),
+  // Editorial workflow: drafts stay hidden from the storefront until published.
+  status: z.enum(["Draft", "Published"]).optional(),
   // Same length cap the translations path enforces for `content`
   // (100,000 characters) so both write paths stay consistent.
   content: z.string().max(fieldLengthLimit("content")).optional().nullable(),

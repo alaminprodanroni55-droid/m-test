@@ -25,6 +25,7 @@ type BlogEditorModalProps = {
   blogContent: string;
   blogExcerpt: string;
   blogImage: string;
+  blogStatus: "Draft" | "Published";
   blogTitle: string;
   handleBlogImageUpload: (e: React.ChangeEvent<HTMLInputElement>) => void;
   handleCreateBlogPost: (e: React.FormEvent) => void;
@@ -34,6 +35,7 @@ type BlogEditorModalProps = {
   setBlogContent: React.Dispatch<React.SetStateAction<string>>;
   setBlogExcerpt: React.Dispatch<React.SetStateAction<string>>;
   setBlogImage: React.Dispatch<React.SetStateAction<string>>;
+  setBlogStatus: React.Dispatch<React.SetStateAction<"Draft" | "Published">>;
   setBlogTitle: React.Dispatch<React.SetStateAction<string>>;
   setIsBlogModalOpen: React.Dispatch<React.SetStateAction<boolean>>;
 };
@@ -44,6 +46,7 @@ export default function BlogEditorModal({
   blogContent,
   blogExcerpt,
   blogImage,
+  blogStatus,
   blogTitle,
   handleBlogImageUpload,
   handleCreateBlogPost,
@@ -53,6 +56,7 @@ export default function BlogEditorModal({
   setBlogContent,
   setBlogExcerpt,
   setBlogImage,
+  setBlogStatus,
   setBlogTitle,
   setIsBlogModalOpen,
 }: BlogEditorModalProps) {
@@ -140,7 +144,7 @@ export default function BlogEditorModal({
             />
           </div>
 
-          {/* Category & Main Cover Image */}
+          {/* Category & Publication Status */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block text-[8px] uppercase tracking-wider text-[var(--muted)] font-bold mb-1.5">
@@ -155,6 +159,30 @@ export default function BlogEditorModal({
                 className="w-full bg-[var(--bg)] border border-[var(--border)] rounded-xl px-3.5 py-2.5 text-xs text-[var(--text)] focus:outline-none focus:border-[var(--gold)]"
               />
             </div>
+            <div>
+              <label className="block text-[8px] uppercase tracking-wider text-[var(--muted)] font-bold mb-1.5">
+                Publication Status
+              </label>
+              <div className="flex gap-1.5">
+                {(["Draft", "Published"] as const).map((status) => (
+                  <button
+                    key={status}
+                    type="button"
+                    onClick={() => setBlogStatus(status)}
+                    className={`flex-1 px-3 py-2.5 rounded-xl text-[9px] font-bold uppercase tracking-wider transition-all cursor-pointer border ${
+                      blogStatus === status
+                        ? status === "Published"
+                          ? "bg-green-600/10 border-green-600/50 text-green-600"
+                          : "bg-amber-500/10 border-amber-500/50 text-amber-600"
+                        : "bg-[var(--bg)] border-[var(--border)] text-[var(--muted)] hover:text-[var(--text)]"
+                    }`}
+                  >
+                    {status === "Draft" ? "Draft (Hidden)" : "Published (Live)"}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
             <div>
               <label className="block text-[8px] uppercase tracking-wider text-[var(--muted)] font-bold mb-1.5">
                 Main Cover Photo (URL or Upload)
@@ -181,7 +209,6 @@ export default function BlogEditorModal({
                 </label>
               </div>
             </div>
-          </div>
 
           {/* Cover Image Preview */}
           {blogImage && (

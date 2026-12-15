@@ -4,6 +4,7 @@ import type React from "react";
 import { useEffect, useState } from "react";
 
 import { useFeedback } from "@/context/FeedbackContext";
+import { useStableCallback } from "@/hooks/useStableCallback";
 
 import type {
   AdminBlogPost
@@ -22,28 +23,33 @@ export function useAdminBlog({ active }: { active: boolean }) {
   const [blogExcerpt, setBlogExcerpt] = useState("");
   const [blogContent, setBlogContent] = useState("");
   const [blogImage, setBlogImage] = useState("");
+  const [blogStatus, setBlogStatus] = useState<"Draft" | "Published">("Published");
   const [isUploadingBlogImg, setIsUploadingBlogImg] = useState(false);
   const [editingBlog, setEditingBlog] = useState<AdminBlogPost | null>(null);
   const [blogBlocks, setBlogBlocks] = useState<{ type: "title" | "paragraph" | "bullet" | "quote" | "image"; content: string; bullets?: string[] }[]>([
     { type: "paragraph", content: "" }
   ]);
 
-  const fetchBlogPosts = async () => {
+  const fetchBlogPosts = useStableCallback(async () => {
     setIsLoadingBlog(true);
     try {
       const res = await fetch("/api/blog");
       if (res.ok) {
         const data: AdminBlogPost[] = await res.json();
         setBlogPosts(data);
+      } else {
+        showToast("Failed to load journal articles.", "error");
       }
-    } catch {} finally {
+    } catch {
+      showToast("Connection error while loading journal articles.", "error");
+    } finally {
       setIsLoadingBlog(false);
     }
-  };
+  });
 
   useEffect(() => {
     if (active) void fetchBlogPosts();
-  }, [active]);
+  }, [active, fetchBlogPosts]);
 
   // Same dual-format detection as gateways: JSON blocks or legacy plain text.
   const handleEditBlogPost = (post: AdminBlogPost) => {
@@ -52,6 +58,7 @@ export function useAdminBlog({ active }: { active: boolean }) {
     setBlogCategory(post.category);
     setBlogExcerpt(post.excerpt);
     setBlogImage(post.image);
+    setBlogStatus(post.status === "Draft" ? "Draft" : "Published");
 
     if (post.content && post.content.trim().startsWith("[")) {
       try {
@@ -74,6 +81,7 @@ export function useAdminBlog({ active }: { active: boolean }) {
     setBlogExcerpt("");
     setBlogContent("");
     setBlogImage("");
+    setBlogStatus("Published");
     setBlogBlocks([{ type: "paragraph", content: "" }]);
   };
 
@@ -101,15 +109,18 @@ export function useAdminBlog({ active }: { active: boolean }) {
             excerpt: blogExcerpt,
             content: finalContent,
             image: blogImage,
+            status: blogStatus,
           }),
         });
 
         if (res.ok) {
           const updatedPost: AdminBlogPost = await res.json();
           setBlogPosts(prev => prev.map(p => p.id === editingBlog.id ? updatedPost : p));
-          showToast("Blog article updated successfully.", "success");
+          showToast(blogStatus === "Draft" ? "Article saved as draft." : "Blog article updated successfully.", "success");
           resetBlogForm();
           setIsBlogModalOpen(false);
+        } else {
+          showToast("Failed to update the article. Please check the fields and try again.", "error");
         }
       } else {
         const res = await fetch("/api/blog", {
@@ -121,15 +132,18 @@ export function useAdminBlog({ active }: { active: boolean }) {
             excerpt: blogExcerpt,
             content: finalContent,
             image: blogImage,
+            status: blogStatus,
           }),
         });
 
         if (res.ok) {
           const newPost: AdminBlogPost = await res.json();
           setBlogPosts(prev => [newPost, ...prev]);
-          showToast("Blog article published to Maison Journal.", "success");
+          showToast(blogStatus === "Draft" ? "Article saved as draft." : "Blog article published to Maison Journal.", "success");
           resetBlogForm();
           setIsBlogModalOpen(false);
+        } else {
+          showToast("Failed to publish the article. Please check the fields and try again.", "error");
         }
       }
     } catch {
@@ -151,8 +165,12 @@ export function useAdminBlog({ active }: { active: boolean }) {
         const result = await res.json();
         setBlogImage(result.url);
         showToast("Blog banner uploaded successfully!", "success");
+      } else {
+        showToast("Failed to upload the cover image.", "error");
       }
-    } catch {} finally {
+    } catch {
+      showToast("Connection error while uploading the cover image.", "error");
+    } finally {
       setIsUploadingBlogImg(false);
     }
   };
@@ -167,8 +185,12 @@ export function useAdminBlog({ active }: { active: boolean }) {
           if (res.ok) {
             setBlogPosts(prev => prev.filter(post => post.id !== id));
             showToast("Article deleted successfully.", "success");
+          } else {
+            showToast("Failed to delete the article.", "error");
           }
-        } catch {}
+        } catch {
+          showToast("Connection error while deleting the article.", "error");
+        }
       }
     });
   };
@@ -190,6 +212,8 @@ export function useAdminBlog({ active }: { active: boolean }) {
     setBlogContent,
     blogImage,
     setBlogImage,
+    blogStatus,
+    setBlogStatus,
     isUploadingBlogImg,
     setIsUploadingBlogImg,
     editingBlog,

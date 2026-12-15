@@ -26,6 +26,8 @@ export const BlogPanel = ({ active }: { active: boolean }) => {
     setBlogContent,
     blogImage,
     setBlogImage,
+    blogStatus,
+    setBlogStatus,
     isUploadingBlogImg,
     blogBlocks,
     setBlogBlocks,
@@ -56,6 +58,7 @@ export const BlogPanel = ({ active }: { active: boolean }) => {
           blogContent={blogContent}
           blogExcerpt={blogExcerpt}
           blogImage={blogImage}
+          blogStatus={blogStatus}
           blogTitle={blogTitle}
           handleBlogImageUpload={handleBlogImageUpload}
           handleCreateBlogPost={handleCreateBlogPost}
@@ -65,6 +68,7 @@ export const BlogPanel = ({ active }: { active: boolean }) => {
           setBlogContent={setBlogContent}
           setBlogExcerpt={setBlogExcerpt}
           setBlogImage={setBlogImage}
+          setBlogStatus={setBlogStatus}
           setBlogTitle={setBlogTitle}
           setIsBlogModalOpen={setIsBlogModalOpen}
         />

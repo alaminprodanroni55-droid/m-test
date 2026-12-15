@@ -97,7 +97,7 @@ export const JournalSection: FC<JournalSectionProps> = ({
   useEffect(() => {
     const fetchLiveBlogs = async () => {
       try {
-        const res = await fetch("/api/blog");
+        const res = await fetch("/api/blog?status=Published");
         if (res.ok) {
           const data = await res.json();
           if (Array.isArray(data) && data.length > 0) {

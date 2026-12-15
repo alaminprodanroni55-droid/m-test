@@ -1,7 +1,9 @@
 // app/api/blog/route.ts
 // This API endpoint manages blog posts for the Maison Journal. It provides
-// CRUD operations (GET, POST, PATCH, DELETE) with proper authentication,
-// validation, and instant on-demand cache revalidation across the storefront.
+// GET (public, paginated, optionally filtered to published posts) with admin
+// CRUD operations (POST, PATCH, DELETE) behind authentication, Zod
+// validation, duplicate-ID retry, and instant on-demand cache revalidation
+// across the storefront.
 
 import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
@@ -13,21 +15,71 @@ import { handleApiError } from "@/lib/error-handler";
 
 export const dynamic = "force-dynamic";
 
-// GET handler: retrieves all blog posts ordered by date descending.
-// This endpoint is publicly accessible for the blog page.
-export async function GET() {
+// Parses a bounded pagination request: `limit` defaults per caller and is
+// hard-capped so an unbounded findMany can never ship the whole table.
+function parsePagination(searchParams: URLSearchParams, defaultLimit: number, maxLimit: number) {
+  const rawLimit = Number(searchParams.get("limit"));
+  const limit = Number.isFinite(rawLimit) && rawLimit > 0 ? Math.min(Math.floor(rawLimit), maxLimit) : defaultLimit;
+  const rawPage = Number(searchParams.get("page"));
+  const page = Number.isFinite(rawPage) && rawPage > 0 ? Math.floor(rawPage) : 1;
+  return { limit, skip: (page - 1) * limit };
+}
+
+// Generates a URL-friendly id from the title with a random suffix; the
+// fallback covers non-Latin titles that slugify to an empty string.
+function generateBlogId(title: string) {
+  const englishSlug = title
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/(^-|-$)+/g, "");
+
+  return englishSlug && englishSlug.length >= 2
+    ? `${englishSlug}-${Math.random().toString(36).substring(2, 8)}`
+    : `article-${Date.now().toString(36)}-${Math.random().toString(36).substring(2, 8)}`;
+}
+
+function purgeBlogCaches(id: string) {
   try {
+    revalidatePath("/blog");
+    revalidatePath(`/blog/${id}`);
+    revalidatePath("/");
+    revalidateTag("blogs");
+  } catch (cacheErr) {
+    console.warn("[Blog API] Cache revalidation notice:", cacheErr);
+  }
+}
+
+// GET handler: retrieves blog posts ordered by date descending, paginated
+// with a hard cap so the whole table can never ship in one response. A
+// `status=Published` filter lets public surfaces (homepage journal section)
+// exclude drafts; the admin dashboard omits the filter to manage all posts.
+export async function GET(request: Request) {
+  const { searchParams } = new URL(request.url);
+
+  try {
+    const { limit, skip } = parsePagination(searchParams, 100, 500);
+    const statusFilter = searchParams.get("status");
+    const where = statusFilter ? { status: statusFilter } : {};
+
+    const total = await prisma.blogPost.count({ where });
     const posts = await prisma.blogPost.findMany({
+      where,
       orderBy: { date: "desc" },
+      take: limit,
+      skip,
     });
-    return NextResponse.json(posts);
+
+    const response = NextResponse.json(posts);
+    response.headers.set("X-Total-Count", String(total));
+    return response;
   } catch (error) {
     return handleApiError(error, "Fetch Blog Posts");
   }
 }
 
 // POST handler: creates a new blog post. Requires admin authentication.
-// Generates an SEO-friendly slug and triggers on-demand cache revalidation.
+// Generates a unique SEO-friendly id (with retry on rare collisions) and
+// triggers on-demand cache revalidation.
 export async function POST(request: Request) {
   const session = await getServerSession(authOptions);
   if (!session || session.user.role !== "admin") {
@@ -40,39 +92,42 @@ export async function POST(request: Request) {
     // Validate the incoming request payload against the Zod schema.
     const validData = BlogPostSchema.parse(body);
 
-    // Generate a URL-friendly slug from the title, with a fallback identifier.
-    const englishSlug = validData.title
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/(^-|-$)+/g, "");
-
-    const generatedId =
-      validData.id ||
-      (englishSlug && englishSlug.length >= 2
-        ? `${englishSlug}-${Math.random().toString(36).substring(2, 6)}`
-        : `article-${Date.now().toString(36)}-${Math.random().toString(36).substring(2, 6)}`);
-
-    // Create the new blog post in the database.
-    const newPost = await prisma.blogPost.create({
-      data: {
-        id: generatedId,
-        image: validData.image,
-        category: validData.category,
-        title: validData.title,
-        excerpt: validData.excerpt,
-        content: validData.content || null,
-      },
-    });
-
-    // On-demand cache invalidation যাতে লাইভ সাইটে সাথে সাথে নতুন পোস্ট দেখা যায়
-    try {
-      revalidatePath("/blog");
-      revalidatePath(`/blog/${newPost.id}`);
-      revalidatePath("/");
-      revalidateTag("blogs");
-    } catch (cacheErr) {
-      console.warn("[Blog API] Cache revalidation notice on POST:", cacheErr);
+    // Retry on the rare duplicate-id collision so the admin sees a created
+    // post instead of a raw unique-constraint 500.
+    let newPost;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      try {
+        newPost = await prisma.blogPost.create({
+          data: {
+            id: validData.id || generateBlogId(validData.title),
+            image: validData.image,
+            category: validData.category,
+            title: validData.title,
+            excerpt: validData.excerpt,
+            content: validData.content || null,
+            status: validData.status || "Published",
+          },
+        });
+        break;
+      } catch (err) {
+        if ((err as { code?: string })?.code !== "P2002") {
+          throw err;
+        }
+        if (attempt >= 2) {
+          break;
+        }
+      }
     }
+
+    if (!newPost) {
+      return NextResponse.json(
+        { error: "Could not generate a unique article ID. Please try again." },
+        { status: 409 }
+      );
+    }
+
+    // On-demand cache invalidation so the live site shows the new post instantly
+    purgeBlogCaches(newPost.id);
 
     return NextResponse.json(newPost);
   } catch (error) {
@@ -104,6 +159,7 @@ export async function PATCH(request: Request) {
         ...(data.excerpt && { excerpt: data.excerpt }),
         ...(data.content !== undefined && { content: data.content }),
         ...(data.image && { image: data.image }),
+        ...(data.status && { status: data.status }),
       },
       create: {
         id: id || `article-${Date.now().toString(36)}`,
@@ -112,17 +168,11 @@ export async function PATCH(request: Request) {
         excerpt: data.excerpt || "Editorial article summary.",
         content: data.content || null,
         image: data.image || "https://images.unsplash.com/photo-1490481651871-ab68de25d43d?w=600",
+        status: data.status || "Published",
       },
     });
 
-    try {
-      revalidatePath("/blog");
-      revalidatePath(`/blog/${updatedPost.id}`);
-      revalidatePath("/");
-      revalidateTag("blogs");
-    } catch (cacheErr) {
-      console.warn("[Blog API] Cache revalidation notice on PATCH:", cacheErr);
-    }
+    purgeBlogCaches(updatedPost.id);
 
     return NextResponse.json(updatedPost);
   } catch (error) {
@@ -148,14 +198,7 @@ export async function DELETE(request: Request) {
 
     await prisma.blogPost.delete({ where: { id } });
 
-    try {
-      revalidatePath("/blog");
-      revalidatePath(`/blog/${id}`);
-      revalidatePath("/");
-      revalidateTag("blogs");
-    } catch (cacheErr) {
-      console.warn("[Blog API] Cache revalidation notice on DELETE:", cacheErr);
-    }
+    purgeBlogCaches(id);
 
     return NextResponse.json({ success: true });
   } catch (error) {

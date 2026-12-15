@@ -119,6 +119,7 @@ export interface AdminBlogPost {
   category: string;
   title: string;
   excerpt: string;
+  status?: string;
   date?: string;
   content?: string;
 }

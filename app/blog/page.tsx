@@ -65,11 +65,13 @@ export default async function BlogPage(props: BlogPageProps) {
     // is only used when the database is unreachable — an intentionally
     // emptied journal must render an empty state, not resurrect demo posts.
     const cookieLang = (await cookies()).get("maison_language")?.value;
-    const total = await prisma.blogPost.count();
+    // Drafts stay hidden from the public journal until published.
+    const total = await prisma.blogPost.count({ where: { status: "Published" } });
     const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
     const safePage = Math.min(page, totalPages);
 
     const dbPosts = await prisma.blogPost.findMany({
+      where: { status: "Published" },
       orderBy: { date: "desc" },
       take: PAGE_SIZE + 1,
       skip: (safePage - 1) * PAGE_SIZE,
