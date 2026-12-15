@@ -20,10 +20,10 @@ export const OrderSchema = z.object({
 
 // Schema for customer contact form submissions.
 export const ContactSchema = z.object({
-  name: z.string().min(2, "Name is required"),
-  email: z.string().email("Invalid email address"),
-  subject: z.string().min(3, "Subject is required"),
-  message: z.string().min(10, "Message must be at least 10 characters"),
+  name: z.string().min(2, "Name is required").max(120),
+  email: z.string().email("Invalid email address").max(200),
+  subject: z.string().min(3, "Subject is required").max(200),
+  message: z.string().min(10, "Message must be at least 10 characters").max(4000),
 });
 
 // Schema for creating a discount coupon.

@@ -18,6 +18,7 @@ export const InquiriesPanel = ({ active, patrons }: { active: boolean; patrons: 
     selectedInquiry,
     setSelectedInquiry,
     handleDeleteInquiry,
+    markInquiryStatus,
   } = useAdminInquiries({ active });
 
   return (
@@ -29,6 +30,7 @@ export const InquiriesPanel = ({ active, patrons }: { active: boolean; patrons: 
           isLoadingInquiries={isLoadingInquiries}
           patrons={patrons}
           setSelectedInquiry={setSelectedInquiry}
+          markInquiryStatus={markInquiryStatus}
         />
       )}
 
@@ -36,6 +38,7 @@ export const InquiriesPanel = ({ active, patrons }: { active: boolean; patrons: 
         <InquiryDetailModal
           selectedInquiry={selectedInquiry}
           setSelectedInquiry={setSelectedInquiry}
+          markInquiryStatus={markInquiryStatus}
         />
       )}
     </>

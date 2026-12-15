@@ -408,10 +408,12 @@ model ContactMessage {
   email     String
   subject   String
   message   String   @db.Text
+  status    String   @default("New")
   date      DateTime @default(now())
   createdAt DateTime @default(now())
 
   @@index([date(sort: Desc)])
+  @@index([status, date(sort: Desc)])
 }
 
 model SizeChartTemplate {

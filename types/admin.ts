@@ -110,6 +110,7 @@ export interface AdminContactMessage {
   email: string;
   subject: string;
   message: string;
+  status?: string;
   date: string;
 }
 
@@ -443,11 +444,13 @@ export interface InquiriesTabProps {
   isLoadingInquiries: boolean;
   patrons: PatronWallet[];
   setSelectedInquiry: (inquiry: AdminContactMessage | null) => void;
+  markInquiryStatus?: (id: string, status: string) => void;
 }
 
 export interface InquiryDetailModalProps {
   selectedInquiry: AdminContactMessage | null;
   setSelectedInquiry: (inquiry: AdminContactMessage | null) => void;
+  markInquiryStatus?: (id: string, status: string) => void;
 }
 
 export interface QATabProps {
