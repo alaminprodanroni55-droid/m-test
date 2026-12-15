@@ -99,22 +99,12 @@ export const FooterTrustStrip: FC<FooterTrustStripProps> = ({
     return desc;
   };
 
-  // State for trust badges, initialized from props, localStorage cache, or default.
-  const [badges, setBadges] = useState<TrustBadgeItem[]>(() => {
-    if (initialBadges && initialBadges.length > 0) return initialBadges;
-    if (typeof window !== "undefined") {
-      const cached = localStorage.getItem("maison_cached_trust_badges");
-      if (cached) {
-        try {
-          const parsed = JSON.parse(cached);
-          if (Array.isArray(parsed) && parsed.length > 0) return parsed;
-        } catch (e) {
-          console.warn("[FooterTrustStrip] Error parsing cached trust badges:", e);
-        }
-      }
-    }
-    return UNIVERSAL_3_BADGES;
-  });
+  // State for trust badges, initialized from props or the default. The
+  // localStorage cache is only read after mount — reading it during the first
+  // render would diverge from the server HTML and break hydration.
+  const [badges, setBadges] = useState<TrustBadgeItem[]>(() =>
+    initialBadges && initialBadges.length > 0 ? initialBadges : UNIVERSAL_3_BADGES
+  );
 
   // Provides haptic feedback on supported mobile devices.
   const triggerHaptic = useCallback(() => {
@@ -125,7 +115,9 @@ export const FooterTrustStrip: FC<FooterTrustStripProps> = ({
     }
   }, []);
 
-  // Sync badges with store settings and update localStorage cache.
+  // Sync badges with store settings and update the localStorage cache; when no
+  // config exists, fall back to the cached badges after mount so repeat visits
+  // show the admin's badges instantly without breaking hydration.
   useEffect(() => {
     if (storeSettings?.trustBadgesConfig) {
       try {
@@ -142,6 +134,17 @@ export const FooterTrustStrip: FC<FooterTrustStripProps> = ({
       } catch (e) {
         console.error("Failed to parse trust badges config:", e);
       }
+      return;
+    }
+
+    if (typeof window !== "undefined") {
+      try {
+        const cached = localStorage.getItem("maison_cached_trust_badges");
+        if (cached) {
+          const parsed = JSON.parse(cached);
+          if (Array.isArray(parsed) && parsed.length > 0) setBadges(parsed);
+        }
+      } catch (_e) {}
     }
   }, [storeSettings?.trustBadgesConfig]);
 

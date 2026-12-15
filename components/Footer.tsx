@@ -20,6 +20,7 @@ import { useTranslation } from "@/context/LanguageContext";
 import { Facebook, Instagram, Twitter, Youtube, Linkedin, Lock } from "lucide-react";
 import type { StoreSettings } from "@/types/ecommerce";
 import { localizeText, localizeFooterNav } from "@/lib/i18n-content";
+import { isSafeFooterHref, normalizeFooterNavColumns } from "@/lib/footer-nav";
 import SmartImage from "@/components/ui/SmartImage";
 
 interface SocialLinkItem {
@@ -271,7 +272,9 @@ export const Footer: FC<FooterProps> = ({ storeSettings: propStoreSettings }) =>
             : storeSettings.footerNavConfig;
 
         if (Array.isArray(parsed)) {
-          return localizeFooterNav(storeSettings, language, parsed as FooterNavColumn[]);
+          // Re-sanitized at render so legacy or hand-edited DB values can
+          // never inject unsafe menu entries (same guard as the header).
+          return localizeFooterNav(storeSettings, language, normalizeFooterNavColumns(parsed));
         }
       } catch (e) {
         console.warn("[Footer] Failed to parse footerNavConfig:", e);
@@ -285,10 +288,17 @@ export const Footer: FC<FooterProps> = ({ storeSettings: propStoreSettings }) =>
   }, [storeSettings, brandName, t, language]);
 
   // Resolve social links from store settings; fallback to individual URL fields.
-  // Entries without a URL are dropped — a dead "#" icon helps no one.
+  // Entries without a URL — or with an unsafe href scheme — are dropped, so a
+  // hand-edited "javascript:" payload can never reach a rendered link.
   const socialList = useMemo<SocialLinkItem[]>(() => {
     const withUrl = (list: SocialLinkItem[]) =>
-      list.filter((item) => item && typeof item.url === "string" && item.url.trim());
+      list.filter(
+        (item) =>
+          item &&
+          typeof item.url === "string" &&
+          item.url.trim() &&
+          isSafeFooterHref(item.url)
+      );
 
     const rawSocialConfig = storeSettings?.socialLinksConfig;
     if (rawSocialConfig) {
@@ -328,7 +338,7 @@ export const Footer: FC<FooterProps> = ({ storeSettings: propStoreSettings }) =>
     e.preventDefault();
     const cleanEmail = email.trim().toLowerCase();
 
-    if (!cleanEmail || !cleanEmail.includes("@") || !cleanEmail.includes(".")) {
+    if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
       showToast(t("footer.invalidEmail", "Please enter a valid email address."), "error");
       return;
     }
@@ -404,7 +414,7 @@ export const Footer: FC<FooterProps> = ({ storeSettings: propStoreSettings }) =>
             href="/"
             onClick={triggerHaptic}
             className="select-none inline-block focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--gold)] rounded-xl"
-            aria-label={`${brandName} Home`}
+            aria-label={t("header.home_page_aria", "{brand} Home Page").replace("{brand}", brandName)}
           >
             {(storeSettings?.storeLogoUrl || storeSettings?.storeLogoDarkUrl) && !logoError ? (
               <div className="relative h-10 w-36 sm:h-12 sm:w-44">
