@@ -134,9 +134,9 @@ export default async function ProductPage(props: { params: Promise<{ id: string 
         orderBy: { date: "desc" },
       }).catch(() => []),
       prisma.question.findMany({
-        where: { productId },
+        where: { productId, status: "Approved" },
         take: 5,
-        include: { answers: { orderBy: { date: "asc" } } },
+        include: { answers: { where: { status: "Approved" }, orderBy: { date: "asc" } } },
         orderBy: { date: "desc" },
       }).catch(() => []),
     ]);

@@ -210,6 +210,7 @@ model Question {
   author       String
   avatar       String?  @db.Text
   content      String   @db.Text
+  status       String   @default("Approved")
   helpfulCount Int      @default(0)
   date         DateTime @default(now())
   answers      Answer[]
@@ -219,6 +220,7 @@ model Question {
 
   @@index([productId])
   @@index([productId, date(sort: Desc)])
+  @@index([productId, status])
 }
 
 model Answer {
@@ -228,12 +230,14 @@ model Answer {
   avatar       String?  @db.Text
   role         String   @default("community")
   content      String   @db.Text
+  status       String   @default("Approved")
   helpfulCount Int      @default(0)
   date         DateTime @default(now())
   question     Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
   createdAt    DateTime @default(now())
 
   @@index([questionId])
+  @@index([questionId, status])
 }
 
 // ─────────────────────────────────────────────────────────────

@@ -2,11 +2,16 @@
 
 import { useEffect, useState } from "react";
 
+import { useFeedback } from "@/context/FeedbackContext";
+import { useStableCallback } from "@/hooks/useStableCallback";
+
 import type {
   AdminQuestion
 } from "@/types/admin";
 
 export function useAdminQuestions({ active }: { active: boolean }) {
+
+  const { showToast } = useFeedback();
 
   // ----- Product Q&A -----
   const [adminQuestions, setAdminQuestions] = useState<AdminQuestion[]>([]);
@@ -15,22 +20,26 @@ export function useAdminQuestions({ active }: { active: boolean }) {
   const [answeringQuestion, setAnsweringQuestion] = useState<AdminQuestion | null>(null);
   const [atelierAnswerText, setAtelierAnswerText] = useState("");
 
-  const fetchAdminQuestions = async () => {
+  const fetchAdminQuestions = useStableCallback(async () => {
     setIsLoadingQA(true);
     try {
       const res = await fetch("/api/questions?all=true");
       if (res.ok) {
         const data: AdminQuestion[] = await res.json();
         setAdminQuestions(data);
+      } else {
+        showToast("Failed to load Q&A directory.", "error");
       }
-    } catch {} finally {
+    } catch {
+      showToast("Connection error while loading Q&A directory.", "error");
+    } finally {
       setIsLoadingQA(false);
     }
-  };
+  });
 
   useEffect(() => {
     if (active) void fetchAdminQuestions();
-  }, [active]);
+  }, [active, fetchAdminQuestions]);
 
   return {
     adminQuestions,
