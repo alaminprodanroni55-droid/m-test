@@ -275,6 +275,7 @@ model BlogPost {
   title     String
   excerpt   String   @db.Text
   content   String?  @db.Text
+  status    String   @default("Published")
   // Per-language overrides: { bn: { title, excerpt }, ar: { ... } }
   translations Json?
   date      DateTime @default(now())
@@ -283,6 +284,7 @@ model BlogPost {
 
   @@index([category])
   @@index([date(sort: Desc)])
+  @@index([status, date(sort: Desc)])
 }
 
 // ─────────────────────────────────────────────────────────────

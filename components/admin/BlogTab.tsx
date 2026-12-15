@@ -20,6 +20,7 @@ type BlogPost = {
   category: string;
   title: string;
   excerpt: string;
+  status?: string;
   date?: string;
   content?: string;
 };
@@ -157,6 +158,11 @@ export default function BlogTab({
                   <span className="absolute top-2 left-2 bg-black/75 backdrop-blur-md text-[var(--gold)] text-[7.5px] uppercase font-bold tracking-widest px-2 py-0.5 rounded border border-[var(--gold)]/30">
                     {post.category}
                   </span>
+                  {post.status === "Draft" && (
+                    <span className="absolute top-2 right-2 bg-amber-500/90 text-black text-[7.5px] uppercase font-bold tracking-widest px-2 py-0.5 rounded">
+                      Draft
+                    </span>
+                  )}
                 </div>
 
                 <div className="space-y-1">

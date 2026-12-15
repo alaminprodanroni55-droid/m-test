@@ -20,6 +20,7 @@ import { stringifyJsonLd } from "@/lib/json-ld";
 import { getSiteBaseUrl } from "@/lib/siteUrl";
 import BlogShareButton from "./BlogShareButton";
 import { getServerTranslation } from "@/lib/server-i18n";
+import { canUseNextImage } from "@/lib/remote-image";
 import type { RichDetailBlock } from "@/types/ecommerce";
 
 interface BlogPostEntity {
@@ -51,7 +52,8 @@ export async function generateMetadata(
     const dbPost = await prisma.blogPost.findUnique({
       where: { id: params.id },
     });
-    if (dbPost) {
+    // Draft articles are hidden from public metadata until published.
+    if (dbPost && dbPost.status !== "Draft") {
       post = {
         ...dbPost,
         title: localizeText(dbPost, cookieLang, "title", dbPost.title),
@@ -122,7 +124,8 @@ export default async function BlogPostPage(props: { params: Promise<{ id: string
       where: { id: params.id },
     });
 
-    if (dbPost) {
+    // Draft articles are hidden from the public site until published.
+    if (dbPost && dbPost.status !== "Draft") {
       post = {
         ...dbPost,
         title: localizeText(dbPost, cookieLang, "title", dbPost.title),
@@ -229,9 +232,21 @@ export default async function BlogPostPage(props: { params: Promise<{ id: string
           </div>
         </header>
 
-        {/* Featured cover image */}
+        {/* Featured cover image — falls back to a plain <img> for hosts
+            outside the next/image allowlist so a pasted URL cannot crash
+            the page at render time. */}
         <div className="relative aspect-[21/9] w-full border border-[var(--border)] rounded-2xl overflow-hidden bg-[var(--card-bg)] mb-10 select-none shadow-sm">
-          <Image src={post.image} alt={post.title} fill className="object-cover" priority />
+          {canUseNextImage(post.image) ? (
+            <Image src={post.image} alt={post.title} fill className="object-cover" priority />
+          ) : (
+            <img
+              src={post.image}
+              alt={post.title}
+              className="absolute inset-0 h-full w-full object-cover"
+              loading="eager"
+              decoding="async"
+            />
+          )}
         </div>
 
         {/* Dynamic block article rendering */}
