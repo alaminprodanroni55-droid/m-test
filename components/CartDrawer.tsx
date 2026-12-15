@@ -19,12 +19,13 @@ import { useFeedback } from "@/context/FeedbackContext";
 import { useTranslation } from "@/context/LanguageContext";
 import type { Product } from "@/types/ecommerce";
 import type { PricingSummaryResult } from "@/lib/cartCalculations";
-import { calculateCartPricing } from "@/lib/cartCalculations";
+import { calculateCartPricing, isProductOrderable } from "@/lib/cartCalculations";
 import { CartProgressBar } from "@/components/cart/ProgressBar";
 import { EmptyCartPlaceholder } from "@/components/cart/EmptyCartPlaceholder";
 import { CartItemsList } from "@/components/cart/CartItemsList";
 import { CartFooter } from "@/components/cart/CartFooter";
 import { CrossSellSection } from "@/components/cart/CrossSellSection";
+import { useCrossSellItems } from "@/hooks/useCrossSellItems";
 
 export const CartDrawer: FC = () => {
   const { cart, cartOpen, setCartOpen, totalItems, updateQuantity, removeItem, clearCart, addToCart } = useCart();
@@ -32,6 +33,7 @@ export const CartDrawer: FC = () => {
   const { showConfirm, showToast } = useFeedback();
   const currency = storeSettings?.currencySymbol || "$";
   const { t } = useTranslation();
+  const crossSellItems = useCrossSellItems();
 
   // Accessibility focus trap reference for drawer
   const drawerRef = useRef<HTMLDivElement | null>(null);
@@ -95,41 +97,6 @@ export const CartDrawer: FC = () => {
   }, [cartOpen, setCartOpen]);
 
   // Resolve cross-sell recommendations based on Frequently Bought Together (FBT) configs.
-  const crossSellItems = useMemo(() => {
-    if (!products || products.length === 0) return [];
-    const cartProductIds = new Set(cart.map((item) => item.id));
-
-    let adminRecommendedIds: number[] = [];
-    cart.forEach((cartItem) => {
-      const matchedProd = products.find((p) => p.id === cartItem.id);
-      if (matchedProd && matchedProd.fbtConfig) {
-        try {
-          const config = typeof matchedProd.fbtConfig === "string"
-            ? JSON.parse(matchedProd.fbtConfig)
-            : matchedProd.fbtConfig;
-          if (config && Array.isArray(config.productIds)) {
-            adminRecommendedIds.push(...config.productIds);
-          }
-        } catch (error) {
-          console.warn("[CartDrawer] Failed to parse product fbtConfig:", error);
-        }
-      }
-    });
-
-    adminRecommendedIds = Array.from(new Set(adminRecommendedIds)).filter((id) => !cartProductIds.has(id));
-    const adminRecommendedProducts = adminRecommendedIds
-      .map((id) => products.find((p) => p.id === id))
-      .filter((p): p is Product => p !== undefined);
-
-    if (adminRecommendedProducts.length > 0) {
-      return adminRecommendedProducts.slice(0, 3);
-    }
-
-    // Fallback: suggest the three lowest-priced products not already in the cart.
-    const candidates = products.filter((p) => !cartProductIds.has(p.id));
-    candidates.sort((a, b) => a.price - b.price);
-    return candidates.slice(0, 3);
-  }, [products, cart]);
 
   // If the drawer is closed, render nothing.
   if (!cartOpen) return null;
