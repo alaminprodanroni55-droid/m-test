@@ -11,9 +11,11 @@
 
 import React, { useState, useMemo } from "react";
 import type { Product } from "@/types/ecommerce";
-import { Search, Upload, Trash2, Sparkles, Tag, Pencil, X } from "lucide-react";
+import { Search, Upload, Trash2, Sparkles, Tag, Pencil, X, Globe } from "lucide-react";
 
 import AdminEmptyState from "@/components/admin/AdminEmptyState";
+import LookbookTranslationsModal from "@/components/admin/LookbookTranslationsModal";
+import type { TranslatableLookbookItem } from "@/components/admin/LookbookTranslationsModal";
 
 interface LookbookItem {
   id: string;
@@ -23,6 +25,7 @@ interface LookbookItem {
   category: string;
   designerNote?: string;
   productIds: number[];
+  translations?: unknown;
 }
 
 interface LookbookTabProps {
@@ -48,6 +51,7 @@ interface LookbookTabProps {
   products: Product[];
   editingLook: LookbookItem | null;
   resetLookForm: () => void;
+  refetchLookbooks?: () => void;
 }
 
 export default function LookbookTab({
@@ -73,12 +77,14 @@ export default function LookbookTab({
   products = [],
   editingLook,
   resetLookForm,
+  refetchLookbooks,
 }: LookbookTabProps) {
   // State for product search and filtering within the tagger.
   const [prodSearchQuery, setProdSearchQuery] = useState("");
   const [showOnlySelected, setShowOnlySelected] = useState(false);
   // State for searching the published looks list.
   const [lookSearchQuery, setLookSearchQuery] = useState("");
+  const [translationsLook, setTranslationsLook] = useState<TranslatableLookbookItem | null>(null);
 
   const filteredLooks = useMemo(() => {
     const query = lookSearchQuery.toLowerCase().trim();
@@ -436,6 +442,14 @@ export default function LookbookTab({
                 <div className="flex items-center gap-1.5 shrink-0">
                   <button
                     type="button"
+                    onClick={() => setTranslationsLook(look)}
+                    className="p-2 border border-[var(--border)] text-[var(--muted)] hover:border-[var(--gold)] hover:text-[var(--gold)] text-[8px] uppercase font-bold rounded-xl transition-colors cursor-pointer active:scale-95"
+                    title="Manage per-language translations"
+                  >
+                    <Globe size={13} />
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => handleEditLookbook(look)}
                     className="p-2 border border-[var(--gold)]/30 text-[var(--gold)] hover:bg-[var(--gold)]/10 text-[8px] uppercase font-bold rounded-xl transition-colors cursor-pointer active:scale-95"
                     title="Edit Editorial"
@@ -461,6 +475,14 @@ export default function LookbookTab({
             description="Curate product collections into shoppable lookbook spreads using the form above."
           />
         )}
+
+      {/* Per-look translations modal */}
+      <LookbookTranslationsModal
+        open={translationsLook !== null}
+        onClose={() => setTranslationsLook(null)}
+        look={translationsLook}
+        onSaved={refetchLookbooks}
+      />
       </div>
 
     </div>
