@@ -36,6 +36,7 @@ export default function AddressesTab({ addresses, setAddresses }: AddressesTabPr
   // State for the add/edit address modal
   const [isAddressModalOpen, setIsAddressModalOpen] = useState(false);
   const [editingAddressId, setEditingAddressId] = useState<string | null>(null);
+  const [newAddrType, setNewAddrType] = useState<"Shipping" | "Billing">("Shipping");
   const [newAddrName, setNewAddrName] = useState("");
   const [newAddrStreet, setNewAddrStreet] = useState("");
   const [newAddrCity, setNewAddrCity] = useState("");
@@ -47,6 +48,7 @@ export default function AddressesTab({ addresses, setAddresses }: AddressesTabPr
   // the form fields with the address's current values.
   const openEditAddress = (addr: Address) => {
     setEditingAddressId(addr.id);
+    setNewAddrType(addr.type);
     setNewAddrName(addr.name);
     setNewAddrStreet(addr.street);
     setNewAddrCity(addr.city);
@@ -59,6 +61,7 @@ export default function AddressesTab({ addresses, setAddresses }: AddressesTabPr
   const closeAddressModal = () => {
     setIsAddressModalOpen(false);
     setEditingAddressId(null);
+    setNewAddrType("Shipping");
     setNewAddrName("");
     setNewAddrStreet("");
     setNewAddrCity("");
@@ -83,7 +86,7 @@ export default function AddressesTab({ addresses, setAddresses }: AddressesTabPr
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           id: editingAddressId || undefined,
-          type: "Shipping",
+          type: newAddrType,
           name: newAddrName,
           street: newAddrStreet,
           city: newAddrCity,
@@ -163,8 +166,10 @@ export default function AddressesTab({ addresses, setAddresses }: AddressesTabPr
               className="p-5 border border-[var(--border)] rounded-2xl flex flex-col gap-3 hover:border-[var(--gold)]/30 transition-colors"
             >
               <div className="flex justify-between items-center">
-                <span className="text-[9px] uppercase tracking-wider font-bold px-2.5 py-1 rounded-full bg-blue-500/10 text-blue-500">
-                  {t("account.addresses.shippingOption", "Shipping Address")}
+                <span className={`text-[9px] uppercase tracking-wider font-bold px-2.5 py-1 rounded-full ${addr.type === "Billing" ? "bg-amber-500/10 text-amber-500" : "bg-blue-500/10 text-blue-500"}`}>
+                  {addr.type === "Billing"
+                    ? t("account.addresses.billingOption", "Billing Address")
+                    : t("account.addresses.shippingOption", "Shipping Address")}
                 </span>
                 <div className="flex items-center gap-2">
                   <button
@@ -229,6 +234,30 @@ export default function AddressesTab({ addresses, setAddresses }: AddressesTabPr
             </h3>
 
             <form onSubmit={handleSaveNewAddress} className="space-y-3.5 text-xs font-sans">
+              <div>
+                <label className="block text-[8px] uppercase tracking-wider text-[var(--muted)] font-bold mb-1.5">
+                  {t("account.addresses.addressType", "Address Type")}
+                </label>
+                <div className="grid grid-cols-2 gap-2">
+                  {(["Shipping", "Billing"] as const).map((typeOption) => (
+                    <button
+                      key={typeOption}
+                      type="button"
+                      onClick={() => setNewAddrType(typeOption)}
+                      className={`px-3 py-2 rounded-xl text-[9px] font-bold uppercase tracking-wider border transition-all cursor-pointer ${
+                        newAddrType === typeOption
+                          ? "border-[var(--gold)] bg-[var(--gold)]/10 text-[var(--gold)]"
+                          : "border-[var(--border)] text-[var(--muted)] hover:border-[var(--gold)]/40"
+                      }`}
+                    >
+                      {typeOption === "Billing"
+                        ? t("account.addresses.billingOption", "Billing Address")
+                        : t("account.addresses.shippingOption", "Shipping Address")}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
               <div>
                 <label className="block text-[8px] uppercase tracking-wider text-[var(--muted)] font-bold mb-1">
                   {t("account.addresses.recipient", "Recipient Name")}

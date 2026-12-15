@@ -130,6 +130,15 @@ export async function POST(request: NextRequest) {
             where: { id: user.id },
             data: { balance: { decrement: validationResult.walletDeduction } },
           });
+          await tx.walletTransaction.create({
+            data: {
+              userId: user.id,
+              amount: validationResult.walletDeduction,
+              type: "DEBIT",
+              reason: `Store credits used on order #${createdOrder.id}`,
+              orderId: createdOrder.id,
+            },
+          });
         }
       }
 

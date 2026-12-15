@@ -307,11 +307,28 @@ model User {
   sessionVersion Int      @default(0)
   joinedDate    DateTime  @default(now())
   addresses     Address[]
+  transactions  WalletTransaction[]
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
 
   @@index([role])
   @@index([status])
+}
+
+// Append-only wallet ledger. Every balance mutation (welcome bonus, cashback,
+// refund, checkout debit) writes one row so the patron can audit their credits.
+model WalletTransaction {
+  id        String   @id @default(cuid())
+  userId    String
+  amount    Float
+  type      String   @default("CREDIT") // "CREDIT" | "DEBIT"
+  reason    String
+  orderId   String?
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
 }
 
 model Account {

@@ -61,6 +61,19 @@ export async function POST(req: NextRequest) {
       },
     });
 
+    // Ledger entry for the welcome bonus so the patron's wallet activity
+    // list shows where the starting credits came from.
+    if (policy.walletEnabled && policy.welcomeBonusAmount > 0) {
+      await prisma.walletTransaction.create({
+        data: {
+          userId: newUser.id,
+          amount: policy.welcomeBonusAmount,
+          type: "CREDIT",
+          reason: "Welcome registration bonus",
+        },
+      });
+    }
+
     // Return success response with the new user's ID.
     return NextResponse.json({
       success: true,

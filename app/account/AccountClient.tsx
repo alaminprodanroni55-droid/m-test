@@ -12,7 +12,7 @@ import { ApiError, postJson } from "@/lib/api/client";
 import { RegisterResponseSchema, PasswordResetResponseSchema } from "@/lib/api/schemas";
 import type { RegisterRequest } from "@/lib/api/schemas";
 import type { FormEvent} from "react";
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -30,6 +30,7 @@ import { formatLocalizedDate } from "@/lib/i18n-content";
 import type { ProfileData } from "./tabs/ProfileTab";
 import type { Order } from "./tabs/OrdersTab";
 import type { Address } from "./tabs/AddressesTab";
+import type { WalletTx } from "./tabs/WalletTab";
 
 // Shared placeholder shown while a lazy-loaded tab chunk is being fetched.
 const TabSkeleton = () => (
@@ -64,17 +65,6 @@ interface RawPatronOrder {
   postcode?: string;
 }
 
-interface _PatronApiResponse {
-  name?: string;
-  email?: string;
-  phone?: string;
-  joinedDate?: string | Date;
-  image?: string;
-  balance?: number;
-  addresses?: Address[];
-  orders?: RawPatronOrder[];
-}
-
 interface WalletConfigParsed {
   enabled?: boolean;
   showBanners?: boolean;
@@ -87,6 +77,7 @@ interface AccountClientProps {
   initialBalance?: number;
   initialAddresses?: Address[];
   initialOrders?: Order[];
+  initialWalletTransactions?: WalletTx[];
 }
 
 export default function AccountClient({
@@ -94,6 +85,7 @@ export default function AccountClient({
   initialBalance = 0,
   initialAddresses = [],
   initialOrders = [],
+  initialWalletTransactions = [],
 }: AccountClientProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -145,6 +137,7 @@ export default function AccountClient({
   const [balance, setBalance] = useState<number>(initialBalance);
   const [addresses, setAddresses] = useState<Address[]>(initialAddresses);
   const [orders, setOrders] = useState<Order[]>(initialOrders);
+  const [walletTransactions, setWalletTransactions] = useState<WalletTx[]>(initialWalletTransactions);
 
   // Wallet settings are persisted inside the generic `statsConfig` JSON blob
   // on store settings, so they need parsing here. Falls back to safe defaults
@@ -171,6 +164,14 @@ export default function AccountClient({
     return { enabled: true, showBanners: true, cashbackPercent: 5, welcomeBonusAmount: 25 };
   }, [storeSettings]);
 
+  // Kept in a ref so the hydration fetch formats dates with the current
+  // language without re-running (a language switch must never wipe
+  // in-progress profile or address edits by refetching over local state).
+  const languageRef = useRef(language);
+  useEffect(() => {
+    languageRef.current = language;
+  }, [language]);
+
   // Client-side hydration + data fallback.
   useEffect(() => {
     setMounted(true);
@@ -189,10 +190,12 @@ export default function AccountClient({
       window.history.replaceState(null, "", "/account");
     }
 
-    // If the server already shipped both profile and orders, skip the
-    // client-side fetch entirely — otherwise we'd trigger a redundant
-    // network waterfall on every page load.
-    if (initialProfile && initialOrders.length > 0) return;
+    // If the server already shipped the hydrated profile (which carries the
+    // full address/order/balance payload), skip the client-side fetch —
+    // otherwise users with zero orders would trigger a redundant request on
+    // every page load. A null profile means server hydration fell back, so
+    // the client retry here is the safety net.
+    if (initialProfile) return;
 
     if (status === "authenticated") {
       fetch("/api/patron")
@@ -203,17 +206,18 @@ export default function AccountClient({
               name: data.name || "Patron",
               email: data.email || "",
               phone: data.phone || "",
-              joined: formatLocalizedDate(data.joinedDate || Date.now(), language),
+              joined: formatLocalizedDate(data.joinedDate || Date.now(), languageRef.current),
               image: data.image || "",
               demoProtected: data.demoProtected === true,
             });
             if (typeof data.balance === "number") setBalance(data.balance);
+            if (Array.isArray(data.walletTransactions)) setWalletTransactions(data.walletTransactions);
             if (Array.isArray(data.addresses)) setAddresses(data.addresses);
             if (Array.isArray(data.orders)) {
               setOrders(
                 data.orders.map((o: RawPatronOrder) => ({
                   id: o.id,
-                  date: formatLocalizedDate(o.date, language),
+                  date: formatLocalizedDate(o.date, languageRef.current),
                   status: o.status || "Ordered",
                   total: o.total,
                   items: o.items,
@@ -229,7 +233,7 @@ export default function AccountClient({
         })
         .catch(() => {});
     }
-  }, [status, initialProfile, initialOrders.length, language, searchParams]);
+  }, [status, initialProfile, searchParams]);
 
   // A revoked session (password changed elsewhere) surfaces as an
   // authenticated status with an empty user — clean up with a real sign-out.
@@ -844,6 +848,7 @@ export default function AccountClient({
                 storeName={storeName}
                 walletConfig={walletConfig}
                 userEmail={profile.email}
+                transactions={walletTransactions}
               />
             )}
           </main>

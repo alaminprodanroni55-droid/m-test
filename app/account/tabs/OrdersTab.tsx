@@ -9,10 +9,12 @@
 
 import { useState, useMemo } from "react";
 import Link from "next/link";
-import { CheckCircle2, Truck, Eye, MessageSquare, Search, ExternalLink } from "lucide-react";
+import { CheckCircle2, Truck, Eye, MessageSquare, Search, ExternalLink, RotateCcw } from "lucide-react";
 import { parseOrderDetails } from "@/lib/orderParser";
 import type { Product } from "@/types/ecommerce";
 import { useTranslation } from "@/context/LanguageContext";
+import { useCart } from "@/context/CartContext";
+import { useFeedback } from "@/context/FeedbackContext";
 import SmartImage from "@/components/ui/SmartImage";
 
 export interface Order {
@@ -42,6 +44,8 @@ export default function OrdersTab({
   defaultRecipientName,
 }: OrdersTabProps) {
   const { t } = useTranslation();
+  const { addToCart, setCartOpen } = useCart();
+  const { showToast } = useFeedback();
   // Search input value used to filter the order list.
   const [orderSearchQuery, setOrderSearchQuery] = useState("");
   // Order currently expanded in the tracker. Defaults to the most recent one.
@@ -65,6 +69,49 @@ export default function OrdersTab({
     if (status === "Shipped") return "text-blue-500 bg-blue-500/10 border-blue-500/20";
     if (status === "Processing") return "text-amber-500 bg-amber-500/10 border-amber-500/20";
     return "text-[var(--gold)] bg-[var(--gold)]/10 border-[var(--gold)]/20";
+  };
+
+  // Reorder: re-add every purchasable line of a past order to the cart.
+  // Free gifts are skipped; lines whose product/variant no longer exists are
+  // counted as unavailable and reported honestly in the summary toast.
+  const handleReorder = (order: Order) => {
+    const { parsedList } = parseOrderDetails(order.items, products);
+    let addedCount = 0;
+    let unavailableCount = 0;
+
+    parsedList.forEach((item) => {
+      if (item.isFreeGift) return;
+      const product = item.product;
+      const variant =
+        product?.variants?.find(
+          (v) => (v.color || "").trim().toLowerCase() === item.variant.trim().toLowerCase()
+        ) || product?.variants?.[0];
+
+      if (!product || !variant) {
+        unavailableCount += item.quantity;
+        return;
+      }
+
+      for (let i = 0; i < item.quantity; i++) {
+        if (addToCart(product, variant, item.size, false)) addedCount += 1;
+        else unavailableCount += 1;
+      }
+    });
+
+    if (addedCount > 0) {
+      setCartOpen(true);
+      showToast(
+        t("account.orders.reorderSuccess", "{count} item(s) from order #{id} were added to your cart.")
+          .replace("{count}", String(addedCount))
+          .replace("{id}", order.id),
+        "success"
+      );
+    } else {
+      showToast(
+        t("account.orders.reorderUnavailable", "These items are no longer available and could not be added to your cart."),
+        "error"
+      );
+    }
   };
 
   return (
@@ -113,6 +160,7 @@ export default function OrdersTab({
         const isProcessing = currentStatus === "Processing" || currentStatus === "Shipped" || currentStatus === "Delivered";
         const isShipped = currentStatus === "Shipped" || currentStatus === "Delivered";
         const isDelivered = currentStatus === "Delivered";
+        const progressPct = isDelivered ? "100%" : isShipped ? "66%" : isProcessing ? "33%" : "0%";
 
         // Clamp to zero in case advance exceeds total (overpayment/refund case).
         const netDueAmount = Math.max(0, matchedOrder.total - advancePaid);
@@ -147,10 +195,17 @@ export default function OrdersTab({
             {/* Fulfillment stepper; the inner bar width reflects the current step */}
             <div className="p-4 bg-[var(--card-bg)] border border-[var(--border)] rounded-2xl overflow-hidden">
               <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-6 relative select-none">
+                {/* Connector: vertical on mobile, horizontal from sm up. Each
+                    orientation gets its own fill (height vs width) so the
+                    progress stays visible in both layouts. */}
                 <div className="absolute left-[13px] sm:left-0 top-[26px] sm:top-1/2 -translate-y-1/2 h-full sm:h-0.5 w-0.5 sm:w-full bg-[var(--border)] -z-10">
                   <div
-                    style={{ width: isDelivered ? "100%" : isShipped ? "66%" : isProcessing ? "33%" : "0%" }}
-                    className="bg-green-500 h-full transition-all duration-700"
+                    style={{ height: progressPct }}
+                    className="sm:hidden w-full bg-green-500 transition-all duration-700"
+                  />
+                  <div
+                    style={{ width: progressPct }}
+                    className="hidden sm:block h-full bg-green-500 transition-all duration-700"
                   />
                 </div>
 
@@ -338,6 +393,13 @@ export default function OrdersTab({
                   <span className="font-serif text-base font-bold text-[var(--text)]">
                     {currency}{order.total.toLocaleString()}
                   </span>
+                  <button
+                    type="button"
+                    onClick={() => handleReorder(order)}
+                    className="flex items-center gap-1.5 text-[10px] uppercase tracking-wider text-[var(--text)] border border-[var(--border)] px-3.5 py-1.5 rounded-xl hover:border-[var(--gold)] hover:text-[var(--gold)] transition-colors cursor-pointer font-bold active:scale-95"
+                  >
+                    <RotateCcw size={11} /> {t("account.orders.reorder", "Reorder")}
+                  </button>
                   <button
                     type="button"
                     onClick={() => {

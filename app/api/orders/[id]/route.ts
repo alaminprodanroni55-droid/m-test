@@ -105,6 +105,15 @@ export async function PATCH(request: Request, props: { params: Promise<{ id: str
                 where: { id: user.id },
                 data: { balance: { increment: cashbackAmount } },
               });
+              await prisma.walletTransaction.create({
+                data: {
+                  userId: user.id,
+                  amount: cashbackAmount,
+                  type: "CREDIT",
+                  reason: `Cashback for order #${updatedOrder.id}`,
+                  orderId: updatedOrder.id,
+                },
+              });
             }
           } catch (e) {
             console.error("[Order Update] Failed to increment user cashback balance:", e);
@@ -133,6 +142,15 @@ export async function PATCH(request: Request, props: { params: Promise<{ id: str
             await prisma.user.update({
               where: { id: user.id },
               data: { balance: { increment: refundAmount } },
+            });
+            await prisma.walletTransaction.create({
+              data: {
+                userId: user.id,
+                amount: refundAmount,
+                type: "CREDIT",
+                reason: `Refund for order #${updatedOrder.id}`,
+                orderId: updatedOrder.id,
+              },
             });
           }
         } catch (e) {

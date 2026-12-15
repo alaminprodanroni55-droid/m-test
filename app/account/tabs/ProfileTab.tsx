@@ -11,7 +11,7 @@ import type { FormEvent, ChangeEvent } from "react";
 import React, { useState } from "react";
 import Image from "next/image";
 import { Camera, Key } from "lucide-react";
-import { useSession } from "next-auth/react";
+import { signOut, useSession } from "next-auth/react";
 import { useFeedback } from "@/context/FeedbackContext";
 import { useTranslation } from "@/context/LanguageContext";
 
@@ -78,12 +78,19 @@ export default function ProfileTab({ profile, setProfile }: ProfileTabProps) {
         const result = await res.json();
         setProfile((prev) => ({ ...prev, image: result.url }));
 
-        // Persist the new image URL to the database.
-        await fetch("/api/patron", {
+        // Persist the new image URL to the database; a failed save must
+        // revert the preview instead of showing a success the DB never got.
+        const persistRes = await fetch("/api/patron", {
           method: "PUT",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ name: profile.name, phone: profile.phone, image: result.url }),
         });
+
+        if (!persistRes.ok) {
+          setProfile((prev) => ({ ...prev, image: previousImage }));
+          showToast(t("account.profile.avatarPersistFailed", "Photo uploaded but could not be saved to your profile. Please try again."), "error");
+          return;
+        }
 
         // Update the NextAuth session so the new image appears everywhere.
         if (updateSession) {
@@ -181,11 +188,17 @@ export default function ProfileTab({ profile, setProfile }: ProfileTabProps) {
       });
 
       if (res.ok) {
-        showToast(t("account.profile.passwordSuccess", "Your password has been updated securely."), "success");
+        showToast(t("account.profile.passwordSuccessSignOut", "Your password has been updated securely. You will now be signed out — please log in with your new password."), "success");
         setIsChangingPassword(false);
         setCurrentPassword("");
         setNewPassword("");
         setConfirmNewPassword("");
+        // The server bumps sessionVersion on a password change, which
+        // invalidates this session on its next check. Sign out proactively
+        // with a clear message instead of letting the user fall off later.
+        setTimeout(() => {
+          signOut({ callbackUrl: "/account" });
+        }, 1600);
       } else {
         showToast(t("account.profile.passwordFailed", "Failed to update password."), "error");
       }
