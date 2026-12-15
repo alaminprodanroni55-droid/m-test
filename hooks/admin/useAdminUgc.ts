@@ -4,6 +4,7 @@ import type React from "react";
 import { useEffect, useState } from "react";
 
 import { useFeedback } from "@/context/FeedbackContext";
+import { useStableCallback } from "@/hooks/useStableCallback";
 
 import type {
   AdminUgcPost
@@ -22,23 +23,28 @@ export function useAdminUgc({ active }: { active: boolean }) {
   const [newUgcLikes, setNewUgcLikes] = useState<number | "">(250);
   const [newUgcProductId, setNewUgcProductId] = useState<number | "">("");
   const [isUploadingUgcImg, setIsUploadingUgcImg] = useState(false);
+  const [editingUgcPost, setEditingUgcPost] = useState<AdminUgcPost | null>(null);
 
-  const fetchUgcPosts = async () => {
+  const fetchUgcPosts = useStableCallback(async () => {
     setIsLoadingUgc(true);
     try {
       const res = await fetch("/api/ugc");
       if (res.ok) {
         const data: AdminUgcPost[] = await res.json();
         setUgcPosts(data);
+      } else {
+        showToast("Failed to load Instagram posts.", "error");
       }
-    } catch {} finally {
+    } catch {
+      showToast("Connection error while loading Instagram posts.", "error");
+    } finally {
       setIsLoadingUgc(false);
     }
-  };
+  });
 
   useEffect(() => {
     if (active) void fetchUgcPosts();
-  }, [active]);
+  }, [active, fetchUgcPosts]);
 
   const handleUgcImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -54,10 +60,35 @@ export function useAdminUgc({ active }: { active: boolean }) {
         const result = await res.json();
         setNewUgcImage(result.url);
         showToast("Instagram photo uploaded successfully!", "success");
+      } else {
+        showToast("Failed to upload the Instagram photo.", "error");
       }
-    } catch {} finally {
+    } catch {
+      showToast("Connection error while uploading the Instagram photo.", "error");
+    } finally {
       setIsUploadingUgcImg(false);
     }
+  };
+
+  const resetUgcForm = () => {
+    setEditingUgcPost(null);
+    setNewUgcImage("");
+    setNewUgcUsername("@maison.patron");
+    setNewUgcLikes(250);
+    setNewUgcProductId("");
+    setNewUgcInstagramUrl("");
+  };
+
+  // Populates the form for editing an existing post instead of
+  // delete-and-recreate.
+  const handleEditUgcPost = (post: AdminUgcPost) => {
+    setEditingUgcPost(post);
+    setNewUgcImage(post.image);
+    setNewUgcUsername(post.username);
+    setNewUgcLikes(post.likes);
+    setNewUgcProductId(post.productId);
+    setNewUgcInstagramUrl(post.instagramUrl || "");
+    window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
   const handleCreateUgcPost = async (e: React.FormEvent) => {
@@ -67,30 +98,46 @@ export function useAdminUgc({ active }: { active: boolean }) {
       return;
     }
 
+    const payload = {
+      image: newUgcImage,
+      username: newUgcUsername,
+      likes: Number(newUgcLikes || 150),
+      productId: Number(newUgcProductId),
+      instagramUrl: newUgcInstagramUrl,
+    };
+
     try {
-      const res = await fetch("/api/ugc", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          image: newUgcImage,
-          username: newUgcUsername,
-          likes: Number(newUgcLikes || 150),
-          productId: Number(newUgcProductId),
-          instagramUrl: newUgcInstagramUrl,
-        }),
-      });
+      const res = editingUgcPost
+        ? await fetch("/api/ugc", {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ id: editingUgcPost.id, ...payload }),
+          })
+        : await fetch("/api/ugc", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload),
+          });
 
       if (res.ok) {
-        const newPost: AdminUgcPost = await res.json();
-        setUgcPosts(prev => [newPost, ...prev]);
-        showToast("Instagram look published live!", "success");
-        setNewUgcImage("");
-        setNewUgcUsername("@maison.patron");
-        setNewUgcLikes(250);
-        setNewUgcProductId("");
-        setNewUgcInstagramUrl("");
+        const savedPost: AdminUgcPost = await res.json();
+        setUgcPosts(prev =>
+          editingUgcPost
+            ? prev.map(p => (p.id === savedPost.id ? savedPost : p))
+            : [savedPost, ...prev]
+        );
+        showToast(
+          editingUgcPost ? "Instagram look updated." : "Instagram look published live!",
+          "success"
+        );
+        resetUgcForm();
+      } else {
+        const errorData = await res.json().catch(() => null);
+        showToast(errorData?.error || "Failed to save the Instagram look.", "error");
       }
-    } catch {}
+    } catch {
+      showToast("Connection error while saving the Instagram look.", "error");
+    }
   };
 
   const handleDeleteUgcPost = (id: string) => {
@@ -103,8 +150,12 @@ export function useAdminUgc({ active }: { active: boolean }) {
           if (res.ok) {
             setUgcPosts(prev => prev.filter(p => p.id !== id));
             showToast("Instagram photo removed.", "info");
+          } else {
+            showToast("Failed to delete the Instagram photo.", "error");
           }
-        } catch {}
+        } catch {
+          showToast("Connection error while deleting the Instagram photo.", "error");
+        }
       }
     });
   };
@@ -126,7 +177,10 @@ export function useAdminUgc({ active }: { active: boolean }) {
     setNewUgcProductId,
     isUploadingUgcImg,
     setIsUploadingUgcImg,
+    editingUgcPost,
     fetchUgcPosts,
+    handleEditUgcPost,
+    resetUgcForm,
     handleUgcImageUpload,
     handleCreateUgcPost,
     handleDeleteUgcPost,

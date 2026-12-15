@@ -15,6 +15,7 @@ import type { FC } from "react";
 import React, { useState, useEffect, useCallback, useRef } from "react";
 import { createPortal } from "react-dom";
 import Image from "next/image";
+import { canUseNextImage } from "@/lib/remote-image";
 import { useCart } from "@/context/CartContext";
 import { useProducts } from "@/context/ProductsContext";
 import { useFeedback } from "@/context/FeedbackContext";
@@ -39,6 +40,11 @@ interface InstagramUGCGalleryProps {
   subtitle?: string;
   initialUgcPosts?: UGCItem[];
 }
+
+// Legacy rows may hold non-http(s) URLs; links are only rendered for safe
+// http(s) targets so a javascript: or junk URL can never be injected.
+const safeInstagramUrl = (url?: string | null): string | undefined =>
+  url && /^https?:\/\//i.test(url) ? url : undefined;
 
 // Catalog-resolved pricing for the tagged product: SKU (matched by variant
 // color) > variant > base product price. Catalog data is the single source
@@ -251,13 +257,23 @@ export const InstagramUGCGallery: FC<InstagramUGCGalleryProps> = ({
                 }
               }}
             >
-              <Image
-                src={item.image}
-                alt={t("home.ugc.styleAlt", "{username}'s style").replace("{username}", item.username)}
-                fill
-                sizes="(max-width: 768px) 50vw, 16.67vw"
-                className="object-cover group-hover:scale-105 transition-transform duration-700"
-              />
+              {canUseNextImage(item.image) ? (
+                <Image
+                  src={item.image}
+                  alt={t("home.ugc.styleAlt", "{username}'s style").replace("{username}", item.username)}
+                  fill
+                  sizes="(max-width: 768px) 50vw, 16.67vw"
+                  className="object-cover group-hover:scale-105 transition-transform duration-700"
+                />
+              ) : (
+                <img
+                  src={item.image}
+                  alt={t("home.ugc.styleAlt", "{username}'s style").replace("{username}", item.username)}
+                  className="absolute inset-0 h-full w-full object-cover group-hover:scale-105 transition-transform duration-700"
+                  loading="lazy"
+                  decoding="async"
+                />
+              )}
 
               {/* Desktop hover quick-add overlay */}
               {isHovered && product && (
@@ -282,9 +298,9 @@ export const InstagramUGCGallery: FC<InstagramUGCGalleryProps> = ({
                     <span>{isAdded ? t("home.ugc.added", "Added") : t("home.ugc.quickAdd", "Quick Add")}</span>
                   </button>
 
-                  {item.instagramUrl && (
+                  {safeInstagramUrl(item.instagramUrl) && (
                     <a
-                      href={item.instagramUrl}
+                      href={safeInstagramUrl(item.instagramUrl)}
                       target="_blank"
                       rel="noopener noreferrer"
                       onClick={(e) => e.stopPropagation()}
@@ -335,13 +351,23 @@ export const InstagramUGCGallery: FC<InstagramUGCGalleryProps> = ({
               <div className="grid grid-cols-1 md:grid-cols-5 gap-5 sm:gap-6 p-5 sm:p-6 md:p-8">
                 {/* Left column: Instagram photo with likes */}
                 <div className="md:col-span-3 relative aspect-[4/3] sm:aspect-square w-full rounded-2xl overflow-hidden bg-[var(--bg)] border border-[var(--border)] shadow-md">
-                  <Image
-                    src={activeItem.image}
-                    alt={t("home.ugc.styleAlt", "{username}'s style").replace("{username}", activeItem.username)}
-                    fill
-                    sizes="(max-width: 768px) 100vw, 400px"
-                    className="object-cover"
-                  />
+                  {canUseNextImage(activeItem.image) ? (
+                    <Image
+                      src={activeItem.image}
+                      alt={t("home.ugc.styleAlt", "{username}'s style").replace("{username}", activeItem.username)}
+                      fill
+                      sizes="(max-width: 768px) 100vw, 400px"
+                      className="object-cover"
+                    />
+                  ) : (
+                    <img
+                      src={activeItem.image}
+                      alt={t("home.ugc.styleAlt", "{username}'s style").replace("{username}", activeItem.username)}
+                      className="absolute inset-0 h-full w-full object-cover"
+                      loading="lazy"
+                      decoding="async"
+                    />
+                  )}
                   <div className="absolute bottom-3 left-3 bg-black/80 backdrop-blur-md px-3 py-1 rounded-full text-[8.5px] text-white/90 font-medium font-mono border border-white/15 flex items-center gap-1.5 shadow-md">
                     <Heart size={11} className="text-red-500 fill-red-500" />
                     <span>
@@ -414,13 +440,23 @@ export const InstagramUGCGallery: FC<InstagramUGCGalleryProps> = ({
                                     }`}
                                     title={v.color}
                                   >
-                                    <Image
-                                      src={v.image || product.image}
-                                      alt={v.color}
-                                      fill
-                                      sizes="32px"
-                                      className="object-cover rounded-md"
-                                    />
+                                    {canUseNextImage(v.image || product.image) ? (
+                                      <Image
+                                        src={v.image || product.image}
+                                        alt={v.color}
+                                        fill
+                                        sizes="32px"
+                                        className="object-cover rounded-md"
+                                      />
+                                    ) : (
+                                      <img
+                                        src={v.image || product.image}
+                                        alt={v.color}
+                                        className="absolute inset-0 h-full w-full object-cover rounded-md"
+                                        loading="lazy"
+                                        decoding="async"
+                                      />
+                                    )}
                                   </button>
                                 ))}
                               </div>
@@ -472,9 +508,9 @@ export const InstagramUGCGallery: FC<InstagramUGCGalleryProps> = ({
                             )}
                           </button>
 
-                          {activeItem.instagramUrl && (
+                          {safeInstagramUrl(activeItem.instagramUrl) && (
                             <a
-                              href={activeItem.instagramUrl}
+                              href={safeInstagramUrl(activeItem.instagramUrl)}
                               target="_blank"
                               rel="noopener noreferrer"
                               onClick={triggerHaptic}
