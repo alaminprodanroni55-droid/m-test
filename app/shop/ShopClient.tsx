@@ -115,7 +115,7 @@ const DualRangeSlider: React.FC<DualRangeSliderProps> = ({ min, max, value, onCh
 // as defaults so Quick Add works without opening the PDP.
 const ListViewProductRow: React.FC<{
   product: Product;
-  addToCart: (p: Product, v: Variant, s: string) => void;
+  addToCart: (p: Product, v: Variant, s: string) => boolean;
   toggleWishlist: (p: Product) => void;
   isWishlisted: boolean;
   currency: string;
@@ -126,9 +126,13 @@ const ListViewProductRow: React.FC<{
   const defaultSize = product.sizes && product.sizes.length > 0 ? product.sizes[0] : "Standard";
 
   const handleQuickAdd = () => {
-    addToCart(product, currentVariant, defaultSize);
-    setAdded(true);
-    setTimeout(() => setAdded(false), 2000);
+    // The "✓ Added" state is only honest when the cart actually accepted the
+    // line; a refused (out-of-stock) add leaves the button untouched so the
+    // cart context's error toast stays the single source of feedback.
+    if (addToCart(product, currentVariant, defaultSize)) {
+      setAdded(true);
+      setTimeout(() => setAdded(false), 2000);
+    }
   };
 
   return (
@@ -182,9 +186,10 @@ const ListViewProductRow: React.FC<{
           </div>
 
           <div className="flex items-center gap-2">
-            <button 
+            <button
               type="button"
-              onClick={() => toggleWishlist(product)} 
+              onClick={() => toggleWishlist(product)}
+              aria-pressed={isWishlisted}
               className={`w-9 h-9 border rounded-xl flex items-center justify-center cursor-pointer transition-colors active:scale-95 ${
                 isWishlisted ? "bg-[var(--gold)] border-[var(--gold)] text-black" : "border-[var(--border)] text-[var(--text)]/60 hover:border-[var(--gold)] hover:text-[var(--gold)]"
               }`}
@@ -251,12 +256,13 @@ const SidebarContent: React.FC<{
     <div>
       <h3 className="text-xs uppercase tracking-wider text-[var(--gold)] font-bold mb-3">{t("shop.liveSearchTitle", "Live Search")}</h3>
       <div className="relative">
-        <input 
-          type="text" 
-          placeholder={t("shop.searchPlaceholder", "Search products, SKUs...")} 
-          value={searchQuery} 
+        <input
+          type="text"
+          placeholder={t("shop.searchPlaceholder", "Search products, SKUs...")}
+          value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
-          className="w-full bg-[var(--bg)] border border-[var(--border)] px-3.5 py-2.5 pl-9 rounded-xl text-xs text-[var(--text)] focus:outline-none focus:border-[var(--gold)] font-light" 
+          aria-label={t("shop.searchPlaceholder", "Search products, SKUs...")}
+          className="w-full bg-[var(--bg)] border border-[var(--border)] px-3.5 py-2.5 pl-9 rounded-xl text-xs text-[var(--text)] focus:outline-none focus:border-[var(--gold)] font-light"
         />
         <Search size={13} className="absolute left-3.5 top-3.5 text-[var(--muted)]" />
       </div>
@@ -631,6 +637,19 @@ export default function ShopClient({
         ? parsedRating
         : null
     );
+
+    // Page and limit are part of the URL contract too: without this, the
+    // browser back/forward buttons would restore the filters but silently
+    // keep the paging state of the page the user navigated away from.
+    const rawPage = searchParams.get("page");
+    const parsedPage = rawPage !== null ? Number(rawPage) : NaN;
+    const nextPage = Number.isFinite(parsedPage) && parsedPage >= 1 ? Math.floor(parsedPage) : 1;
+    setCurrentPage((prev) => (prev === nextPage ? prev : nextPage));
+
+    const rawLimit = searchParams.get("limit");
+    const parsedLimit = rawLimit !== null ? Number(rawLimit) : NaN;
+    const nextLimit = [12, 24, 36, 48].includes(parsedLimit) ? parsedLimit : 12;
+    setItemsPerPage((prev) => (prev === nextLimit ? prev : nextLimit));
   }, [searchParams, absoluteMin, absoluteMax]);
 
   // Refetch results whenever any filter changes. Skipped on the very first
@@ -877,26 +896,30 @@ export default function ShopClient({
           <main className="flex-1 min-w-0">
             {isLoading && productsList.length === 0 ? (
               <ProductGridSkeleton count={itemsPerPage} />
-            ) : productsList.length === 0 ? (
-              <EmptyState handleReset={handleResetFilters} />
-            ) : viewMode === "grid" ? (
-              <div className="grid grid-cols-2 md:grid-cols-3 gap-4 md:gap-6 w-full">
-                {productsList.map((product, index) => (
-                  <ProductCard key={product.id} product={product} priority={index < 4} />
-                ))}
-              </div>
             ) : (
-              <div className="flex flex-col gap-5">
-                {productsList.map((product) => (
-                  <ListViewProductRow 
-                    key={product.id} 
-                    product={product} 
-                    addToCart={addToCart} 
-                    toggleWishlist={toggleWishlist} 
-                    isWishlisted={isInWishlist(product.id)} 
-                    currency={currency} 
-                  />
-                ))}
+              <div className={`transition-opacity duration-200 ${isLoading ? "opacity-40 pointer-events-none" : ""}`}>
+                {productsList.length === 0 ? (
+                  <EmptyState handleReset={handleResetFilters} />
+                ) : viewMode === "grid" ? (
+                  <div className="grid grid-cols-2 md:grid-cols-3 gap-4 md:gap-6 w-full">
+                    {productsList.map((product, index) => (
+                      <ProductCard key={product.id} product={product} priority={index < 4} />
+                    ))}
+                  </div>
+                ) : (
+                  <div className="flex flex-col gap-5">
+                    {productsList.map((product) => (
+                      <ListViewProductRow
+                        key={product.id}
+                        product={product}
+                        addToCart={addToCart}
+                        toggleWishlist={toggleWishlist}
+                        isWishlisted={isInWishlist(product.id)}
+                        currency={currency}
+                      />
+                    ))}
+                  </div>
+                )}
               </div>
             )}
 
