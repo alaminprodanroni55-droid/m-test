@@ -71,9 +71,12 @@ export function useProductReviewsSummary({ product, setExpandedTabIndices }: { p
       .then((data) => {
         if (Array.isArray(data)) {
           setReviewsCount(data.length);
-          if (data.length > 0) {
-            const sum = data.reduce((acc: number, r: ProductReview) => acc + (Number(r.rating) || 5), 0);
-            setAvgRating(Math.round((sum / data.length) * 10) / 10);
+          // Average only real ratings — a missing/zero rating is skipped,
+          // never silently counted as a 5.
+          const rated = data.filter((r: ProductReview) => Number(r.rating) > 0);
+          if (rated.length > 0) {
+            const sum = rated.reduce((acc: number, r: ProductReview) => acc + Number(r.rating), 0);
+            setAvgRating(Math.round((sum / rated.length) * 10) / 10);
           } else {
             setAvgRating(null);
           }

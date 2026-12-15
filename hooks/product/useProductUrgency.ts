@@ -1,12 +1,11 @@
 "use client";
 
-import { useState, useEffect, useCallback, useRef, useMemo } from "react";
+import { useState, useEffect, useCallback, useMemo } from "react";
 import { supabase } from "@/lib/supabase";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 
 import type {
   Product,
-  Variant,
 } from "@/types/ecommerce";
 
 export function useProductUrgency({ product }: { product: Product | null }) {
@@ -17,23 +16,21 @@ export function useProductUrgency({ product }: { product: Product | null }) {
     return 12 + ((id * 13 + 7) % 12);
   }, []);
 
+  // Sold-in-24h is only ever shown when the store records a real number;
+  // without one the panel stays hidden instead of fabricating demand.
   const baseSoldCount = useMemo(() => {
-    if (!product) return 12;
+    if (!product) return 0;
     if (typeof product.soldLast24h === "number" && product.soldLast24h > 0) {
       return product.soldLast24h;
     }
-    return 10 + ((product.id * 19 + 3) % 14);
+    return 0;
   }, [product]);
 
   const [viewers, setViewers] = useState<number>(() =>
     product ? 12 + ((product.id * 13 + 7) % 12) : 14
   );
   const [viewerDelta, setViewerDelta] = useState<number>(0);
-  const [displaySoldCount, setDisplaySoldCount] = useState<number>(() =>
-    product?.soldLast24h && product.soldLast24h > 0 ? product.soldLast24h : 12
-  );
-  const [soldIncremented, setSoldIncremented] = useState(false);
-  const sessionSoldIncrementsRef = useRef(0);
+  const [displaySoldCount, setDisplaySoldCount] = useState<number>(0);
 
   useEffect(() => {
     if (!product) return;
@@ -41,8 +38,13 @@ export function useProductUrgency({ product }: { product: Product | null }) {
     const initialSeed = getProductUniqueViewerSeed(product.id);
     setViewers(initialSeed);
 
-    // Cached sold count is valid for 24h. If it's stale or lower than the
-    // configured baseline, fall back to the baseline.
+    // A cached sold count is valid for 24h, but only real baselines are
+    // ever cached or restored — never a synthetic number.
+    if (baseSoldCount === 0) {
+      setDisplaySoldCount(0);
+      return;
+    }
+
     const storageKey = `maison_sold_count_v2_${product.id}`;
     if (typeof window !== "undefined") {
       try {
@@ -61,7 +63,6 @@ export function useProductUrgency({ product }: { product: Product | null }) {
     }
 
     setDisplaySoldCount(baseSoldCount);
-    sessionSoldIncrementsRef.current = 0;
   }, [product, baseSoldCount, getProductUniqueViewerSeed]);
 
   // Live viewer presence over Supabase plus a periodic nudge to the sold
@@ -114,38 +115,8 @@ export function useProductUrgency({ product }: { product: Product | null }) {
       });
     }, 4500);
 
-    const soldInterval = setInterval(() => {
-      const isProductAvailable =
-        Array.isArray(product.variants) && product.variants.length > 0
-          ? product.variants.some((v: Variant) =>
-              typeof v.stock === "number" ? v.stock > 0 : String(v.stock ?? "") !== "0"
-            )
-          : true;
-
-      // Cap at 2 increments per session so refresh spam doesn't inflate.
-      if (sessionSoldIncrementsRef.current < 2 && isProductAvailable) {
-        sessionSoldIncrementsRef.current += 1;
-
-        setDisplaySoldCount((prev) => {
-          const next = prev + 1;
-          if (typeof window !== "undefined") {
-            try {
-              localStorage.setItem(
-                `maison_sold_count_v2_${product.id}`,
-                JSON.stringify({ count: next, timestamp: Date.now() })
-              );
-            } catch {}
-          }
-          setSoldIncremented(true);
-          setTimeout(() => setSoldIncremented(false), 2000);
-          return next;
-        });
-      }
-    }, 45000);
-
     return () => {
       clearInterval(viewerInterval);
-      clearInterval(soldInterval);
       if (channel) {
         try {
           void supabase.removeChannel(channel);
@@ -161,11 +132,8 @@ export function useProductUrgency({ product }: { product: Product | null }) {
     setViewerDelta,
     displaySoldCount,
     setDisplaySoldCount,
-    soldIncremented,
-    setSoldIncremented,
     getProductUniqueViewerSeed,
     baseSoldCount,
-    sessionSoldIncrementsRef,
   };
 }
 

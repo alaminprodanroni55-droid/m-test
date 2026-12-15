@@ -61,12 +61,14 @@ export function useProductPricing({ product, currency, selectedVariantIndex, sel
     : (baseVariantOldPrice ? baseVariantOldPrice + priceSurcharge : null);
 
   const rawStock = activeSKU ? activeSKU.stock : (activeVariant?.stock ?? 0);
+  // Stock that is missing or untracked ("") stays null — the UI then says
+  // stock is confirmed with the concierge instead of inventing a number.
   const currentStock: number | null =
     typeof rawStock === "number" && Number.isFinite(rawStock)
       ? rawStock
       : rawStock
         ? (Number(rawStock) || null)
-        : (product?.soldLast24h ? 12 : null);
+        : null;
   
   const dynamicMonogramFee = Number(storeSettings?.monogramFee ?? 15);
   const finalPriceWithAddons = currentPrice + (monogramEnabled ? dynamicMonogramFee : 0) + (mtmActive ? mtmPremium : 0);

@@ -61,7 +61,7 @@ export function BuyPanel({ product, currency, storeName, storeSettings, skuCopie
   const { safeVariants, activeVariant, currentOldPrice, currentStock, discountPct, dynamicMonogramFee, finalPriceWithAddons, hasDiscount, hasKlarna, hasAfterpay, hasEmi, isAnyBnplActive, isWishlisted, bnplButtonInfo } = pricing;
   const { avgRating, handleScrollToReviews, reviewsCount } = reviews;
   const { handleAddToCart, handleBuyNow } = cart;
-  const { viewers, viewerDelta, displaySoldCount, soldIncremented } = urgency;
+  const { viewers, viewerDelta, displaySoldCount } = urgency;
   const { deliveryCountdown, estimatedDeliveryDates, dispatchText } = delivery;
   const { zipCodeInput, setZipCodeInput, zipCheckResult, handleZipCheck } = zip;
 
@@ -244,9 +244,7 @@ export function BuyPanel({ product, currency, storeName, storeSettings, skuCopie
                 <Flame size={15} className="text-amber-500 animate-pulse shrink-0" />
                 
                 <div className="flex items-center gap-1.5 font-serif text-[10.5px] sm:text-[11px] font-bold text-[var(--text)] whitespace-nowrap min-w-0">
-                  <span key={displaySoldCount} className={`inline-block font-mono font-bold transition-transform ${
-                    soldIncremented ? "scale-125 text-amber-600 animate-bounce" : "scale-100"
-                  }`}>
+                  <span className="inline-block font-mono font-bold transition-transform scale-100">
                     {displaySoldCount}
                   </span>
                   <span className="truncate">{t("pdp.piecesReserved", "pieces reserved in last 24h")}</span>
@@ -254,15 +252,9 @@ export function BuyPanel({ product, currency, storeName, storeSettings, skuCopie
               </div>
 
               <div className="flex items-center gap-1.5 shrink-0">
-                {soldIncremented ? (
-                  <span className="text-[7.5px] font-extrabold font-mono text-green-600 bg-green-500/10 px-2 py-0.5 rounded-full uppercase tracking-wider animate-pulse border border-green-500/20 whitespace-nowrap">
-                    {t("pdp.reservedDelta", "+1 Reserved!")}
-                  </span>
-                ) : (
-                  <span className="text-[8px] uppercase tracking-wider font-extrabold text-green-600 bg-green-500/10 px-2.5 py-0.5 rounded-full border border-green-500/20 whitespace-nowrap">
-                    {t("pdp.verifiedPopular", "Verified Popular")}
-                  </span>
-                )}
+                <span className="text-[8px] uppercase tracking-wider font-extrabold text-green-600 bg-green-500/10 px-2.5 py-0.5 rounded-full border border-green-500/20 whitespace-nowrap">
+                  {t("pdp.verifiedPopular", "Verified Popular")}
+                </span>
               </div>
             </div>
 
