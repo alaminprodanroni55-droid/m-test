@@ -23,6 +23,7 @@ import { useFeedback } from "@/context/FeedbackContext";
 import { useProducts } from "@/context/ProductsContext";
 import { useCart } from "@/context/CartContext";
 import { useTranslation } from "@/context/LanguageContext";
+import { isCoShoppingEnabled } from "@/lib/pdpFeatures";
 import { supabase } from "@/lib/supabase";
 import { useStableCallback } from "@/hooks/useStableCallback";
 import type { RealtimeChannel } from "@supabase/supabase-js";
@@ -517,6 +518,13 @@ export function AtelierCoShopping({ product, allProducts }: AtelierCoShoppingPro
     setManualRoomCodeInput("");
     showToast(t("pdpComm.coshop.sysTerminated", "Co-Shopping session terminated."), "info");
   };
+
+  // Store-level kill switch (Settings > Co-Shopping Lounge). Defense in
+  // depth: the PDP parent already skips the whole band; this keeps the
+  // module honest if it is ever rendered elsewhere.
+  if (!isCoShoppingEnabled(storeSettings)) {
+    return null;
+  }
 
   return (
     <div className="p-6 bg-[var(--card-bg)] border border-[var(--border)] rounded-2xl text-left font-sans select-none animate-fadein shadow-sm">

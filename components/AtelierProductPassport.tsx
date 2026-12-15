@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import type { Product, PassportConfig } from "@/types/ecommerce";
 import { generateSHA256Hash } from "@/lib/crypto";
+import { parsePassportConfig } from "@/lib/pdpFeatures";
 import { useFeedback } from "@/context/FeedbackContext";
 import { useProducts } from "@/context/ProductsContext";
 import { KineticTitle } from "@/components/KineticTitle";
@@ -48,16 +49,10 @@ export function AtelierProductPassport({ product }: AtelierProductPassportProps)
   const [showCertificate, setShowCertificate] = useState(false);
 
   // Safely parse the product's passport configuration from JSON.
-  const customConfig: PassportConfig | null = useMemo(() => {
-    if (!product.passportConfig) return null;
-    if (typeof product.passportConfig === "object") return product.passportConfig;
-    try {
-      return JSON.parse(product.passportConfig as unknown as string);
-    } catch (error) {
-      console.warn("[Passport] Failed to parse passportConfig JSON for product:", product.id, error);
-      return null;
-    }
-  }, [product.passportConfig, product.id]);
+  const customConfig: PassportConfig | null = useMemo(
+    () => parsePassportConfig(product.passportConfig),
+    [product.passportConfig]
+  );
 
   // Derive passport details from product category or custom config.
   // Only admin-entered values are ever shown — no fabricated provenance.
