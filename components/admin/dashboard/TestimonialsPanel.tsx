@@ -13,6 +13,7 @@ import { TestimonialsTab } from "@/components/admin/dashboard/tabRegistry";
 export const TestimonialsPanel = ({ active }: { active: boolean }) => {
   const {
     adminTestimonials,
+    setAdminTestimonials,
     isLoadingTestimonials,
     newTestName,
     setNewTestName,
@@ -37,6 +38,7 @@ export const TestimonialsPanel = ({ active }: { active: boolean }) => {
   return (
     <TestimonialsTab
       adminTestimonials={adminTestimonials}
+      setAdminTestimonials={setAdminTestimonials}
       handleCreateTestimonial={handleCreateTestimonial}
       handleDeleteTestimonial={handleDeleteTestimonial}
       isLoadingTestimonials={isLoadingTestimonials}

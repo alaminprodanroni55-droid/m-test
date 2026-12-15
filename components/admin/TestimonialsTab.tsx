@@ -8,7 +8,7 @@
 
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
 import { Upload, Camera, Trash2, Star, Edit3 } from "lucide-react";
 import { useFeedback } from "@/context/FeedbackContext";
 import type { TestimonialsTabProps, AdminTestimonial } from "@/types/admin";
@@ -17,6 +17,7 @@ import AdminEmptyState from "@/components/admin/AdminEmptyState";
 
 export default function TestimonialsTab({
   adminTestimonials = [],
+  setAdminTestimonials,
   handleCreateTestimonial,
   handleDeleteTestimonial,
   isLoadingTestimonials,
@@ -40,14 +41,10 @@ export default function TestimonialsTab({
   const [isUploadingAvatar, setIsUploadingAvatar] = useState(false);
   const [isUploadingReviewImg, setIsUploadingReviewImg] = useState(false);
 
-  // Active editing state and local list synchronization
+  // Active editing state; edits write straight through to the shared hook
+  // state so the rendered list never diverges from it.
   const [editingItem, setEditingItem] = useState<AdminTestimonial | null>(null);
-  const [_testimonialsList, setTestimonialsList] = useState<AdminTestimonial[]>(adminTestimonials);
   const [isSavingEdit, setIsSavingEdit] = useState(false);
-
-  useEffect(() => {
-    setTestimonialsList(adminTestimonials);
-  }, [adminTestimonials]);
 
   // Populates form fields with existing story data for editing
   const handleStartEdit = (item: AdminTestimonial) => {
@@ -106,8 +103,8 @@ export default function TestimonialsTab({
 
         if (res.ok) {
           const updated: AdminTestimonial = await res.json();
-          setTestimonialsList((prev) =>
-            prev.map((t) => (t.id === editingItem.id ? updated : t))
+          setAdminTestimonials?.((prev) =>
+            prev.map((t) => (t.id === updated.id ? updated : t))
           );
           showToast("Client story updated successfully!", "success");
           handleCancelEdit();
@@ -450,7 +447,6 @@ export default function TestimonialsTab({
                     type="button"
                     onClick={() => {
                       handleDeleteTestimonial(item.id);
-                      setTestimonialsList((prev) => prev.filter((t) => t.id !== item.id));
                       if (editingItem?.id === item.id) handleCancelEdit();
                     }}
                     className="p-2 border border-red-500/20 text-red-500 hover:bg-red-500/10 text-[8px] uppercase font-bold tracking-wider rounded-xl shrink-0 cursor-pointer active:scale-95 transition-colors"

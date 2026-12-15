@@ -4,6 +4,7 @@ import type React from "react";
 import { useEffect, useState } from "react";
 
 import { useFeedback } from "@/context/FeedbackContext";
+import { useStableCallback } from "@/hooks/useStableCallback";
 
 import type {
   AdminTestimonial
@@ -24,22 +25,26 @@ export function useAdminTestimonials({ active }: { active: boolean }) {
   const [newTestImage, setNewTestImage] = useState("");
   const [newTestVideo, setNewTestVideo] = useState("");
 
-  const fetchTestimonials = async () => {
+  const fetchTestimonials = useStableCallback(async () => {
     setIsLoadingTestimonials(true);
     try {
       const res = await fetch("/api/testimonials");
       if (res.ok) {
         const data: AdminTestimonial[] = await res.json();
         setAdminTestimonials(data);
+      } else {
+        showToast("Failed to load client stories.", "error");
       }
-    } catch {} finally {
+    } catch {
+      showToast("Connection error while loading client stories.", "error");
+    } finally {
       setIsLoadingTestimonials(false);
     }
-  };
+  });
 
   useEffect(() => {
     if (active) void fetchTestimonials();
-  }, [active]);
+  }, [active, fetchTestimonials]);
 
   const handleCreateTestimonial = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -68,8 +73,13 @@ export function useAdminTestimonials({ active }: { active: boolean }) {
         setAdminTestimonials(prev => [newStory, ...prev]);
         showToast("Client story published live!", "success");
         setNewTestName(""); setNewTestQuote(""); setNewTestAvatar(""); setNewTestImage(""); setNewTestVideo("");
+      } else {
+        const errorData = await res.json().catch(() => null);
+        showToast(errorData?.error || "Failed to publish the client story.", "error");
       }
-    } catch {}
+    } catch {
+      showToast("Connection error while publishing the client story.", "error");
+    }
   };
 
   const handleDeleteTestimonial = (id: string) => {
@@ -82,8 +92,12 @@ export function useAdminTestimonials({ active }: { active: boolean }) {
           if (res.ok) {
             setAdminTestimonials(prev => prev.filter(item => item.id !== id));
             showToast("Testimonial deleted.", "info");
+          } else {
+            showToast("Failed to delete the client story.", "error");
           }
-        } catch {}
+        } catch {
+          showToast("Connection error while deleting the client story.", "error");
+        }
       }
     });
   };
