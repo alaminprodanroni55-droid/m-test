@@ -15,7 +15,6 @@ import { useState, useEffect, useCallback } from "react";
 import Image from "next/image";
 import { ExternalLink, Sparkles, Pause, Play } from "lucide-react";
 import { useTranslation } from "@/context/LanguageContext";
-import { DEMO_PRESS_LOGOS } from "@/lib/demoData";
 
 export interface PressLogoItem {
   id: string;
@@ -40,24 +39,12 @@ export function PressLogosSection({
   const { dir, t } = useTranslation();
   const isRTL = dir === "rtl";
 
-  // Initialize press logos from props (the server always provides an array —
-  // demo logos on outage, an empty array when the admin intentionally emptied
-  // the list), then localStorage cache, then demo fallback.
-  const [logos, setLogos] = useState<PressLogoItem[]>(() => {
-    if (Array.isArray(initialLogos)) return initialLogos;
-    if (typeof window !== "undefined") {
-      const cached = localStorage.getItem("maison_cached_press_logos");
-      if (cached) {
-        try {
-          const parsed = JSON.parse(cached);
-          if (Array.isArray(parsed)) return parsed;
-        } catch (e) {
-          console.warn("[PressLogosSection] Error parsing cached press logos:", e);
-        }
-      }
-    }
-    return DEMO_PRESS_LOGOS as PressLogoItem[];
-  });
+  // Initialize press logos from props — the server (revalidate: 60s) is the
+  // single source of truth: demo logos on outage, an empty array when the
+  // admin intentionally emptied the list.
+  const [logos, setLogos] = useState<PressLogoItem[]>(() =>
+    Array.isArray(initialLogos) ? initialLogos : []
+  );
 
   const [isPaused, setIsPaused] = useState<boolean>(false);
   const [prefersReducedMotion, setPrefersReducedMotion] = useState<boolean>(false);
@@ -94,29 +81,6 @@ export function PressLogosSection({
       }
     }
   }, [initialLogos]);
-
-  // Background fetch to keep press logos data fresh (empty arrays are
-  // honored as-is — an emptied list never resurrects stale or demo logos).
-  useEffect(() => {
-    const fetchPressLogos = async () => {
-      try {
-        const res = await fetch("/api/press-logos");
-        if (res.ok) {
-          const data = await res.json();
-          if (Array.isArray(data)) {
-            setLogos(data);
-            if (typeof window !== "undefined") {
-              localStorage.setItem("maison_cached_press_logos", JSON.stringify(data));
-            }
-          }
-        }
-      } catch (err) {
-        console.error("Press logos fetch error:", err);
-      }
-    };
-
-    void fetchPressLogos();
-  }, []);
 
   // Marks an image as broken so the component falls back to text.
   const handleImageError = (id: string) => {

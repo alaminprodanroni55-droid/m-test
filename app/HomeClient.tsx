@@ -47,27 +47,33 @@ const NewCollectionSection = dynamic(
 );
 
 const InstagramUGCGallery = dynamic(
-  () => import("@/components/InstagramUGCGallery").then((m) => m.InstagramUGCGallery)
+  () => import("@/components/InstagramUGCGallery").then((m) => m.InstagramUGCGallery),
+  { loading: () => <div className="h-96 bg-[var(--bg)] animate-pulse" /> }
 );
 
 const StatsCounter = dynamic(
-  () => import("@/components/StatsCounter").then((m) => m.StatsCounter)
+  () => import("@/components/StatsCounter").then((m) => m.StatsCounter),
+  { loading: () => <div className="h-48 bg-[var(--bg)] animate-pulse" /> }
 );
 
 const TestimonialsSection = dynamic(
-  () => import("@/components/TestimonialsSection").then((m) => m.TestimonialsSection)
+  () => import("@/components/TestimonialsSection").then((m) => m.TestimonialsSection),
+  { loading: () => <div className="h-96 bg-[var(--bg)] animate-pulse" /> }
 );
 
 const JournalSection = dynamic(
-  () => import("@/components/JournalSection").then((m) => m.JournalSection)
+  () => import("@/components/JournalSection").then((m) => m.JournalSection),
+  { loading: () => <div className="h-96 bg-[var(--bg)] animate-pulse" /> }
 );
 
 const FAQAccordion = dynamic(
-  () => import("@/components/FAQAccordion").then((m) => m.FAQAccordion)
+  () => import("@/components/FAQAccordion").then((m) => m.FAQAccordion),
+  { loading: () => <div className="h-96 bg-[var(--bg)] animate-pulse" /> }
 );
 
 const VIPNewsletter = dynamic(
-  () => import("@/components/VIPNewsletter").then((m) => m.VIPNewsletter)
+  () => import("@/components/VIPNewsletter").then((m) => m.VIPNewsletter),
+  { loading: () => <div className="h-96 bg-[var(--bg)] animate-pulse" /> }
 );
 
 interface HomeClientProps {

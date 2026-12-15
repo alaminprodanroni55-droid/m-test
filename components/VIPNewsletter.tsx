@@ -137,7 +137,7 @@ export const VIPNewsletter: FC<VIPNewsletterProps> = ({
     e.preventDefault();
     const cleanEmail = email.trim().toLowerCase();
 
-    if (!cleanEmail || !cleanEmail.includes("@") || !cleanEmail.includes(".")) {
+    if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
       showToast(t("home.vipNewsletter.invalidEmail", "Please enter a valid email address."), "error");
       return;
     }
