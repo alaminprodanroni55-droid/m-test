@@ -4,6 +4,7 @@
 
 "use client";
 
+import { useEffect, useRef } from "react";
 import Link from "next/link";
 import { useTranslation } from "@/context/LanguageContext";
 import type { DynamicHeaderLink, NavSubLinkItem } from "./types";
@@ -18,11 +19,32 @@ interface DesktopSubmenuPopoverProps {
 
 export default function DesktopSubmenuPopover({ links, activeDropdown, setActiveDropdown, onCancelClose, onCloseDelayed }: DesktopSubmenuPopoverProps) {
   const { t } = useTranslation();
+  const popoverRef = useRef<HTMLDivElement>(null);
+
+  // Close on any pointer press outside the popover — without this, a click on
+  // the page body (or a touch outside the hover chain) leaves the menu stuck
+  // open since there is no mouseleave to fire.
+  useEffect(() => {
+    if (activeDropdown === null) return;
+    const handlePointerDown = (e: MouseEvent | TouchEvent) => {
+      const target = e.target as Node | null;
+      if (target && popoverRef.current && !popoverRef.current.contains(target)) {
+        setActiveDropdown(null);
+      }
+    };
+    document.addEventListener("mousedown", handlePointerDown);
+    document.addEventListener("touchstart", handlePointerDown);
+    return () => {
+      document.removeEventListener("mousedown", handlePointerDown);
+      document.removeEventListener("touchstart", handlePointerDown);
+    };
+  }, [activeDropdown, setActiveDropdown]);
 
   if (activeDropdown === null || !links[activeDropdown.index]?.children) return null;
 
   return (
         <div
+          ref={popoverRef}
           style={{
             position: "fixed",
             top: `${activeDropdown.top}px`,

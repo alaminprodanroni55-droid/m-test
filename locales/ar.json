@@ -62,7 +62,8 @@
     "voice_listening_toast": "أستمع... قل اسم المنتج أو SKU.",
     "voice_recognized": "تم التعرف: \"{speech}\"",
     "voice_mic_error": "خطأ في الميكروفون أو لم يتم اكتشاف أي كلام.",
-    "voice_mic_init_error": "خطأ في تهيئة الميكروفون."
+    "voice_mic_init_error": "خطأ في تهيئة الميكروفون.",
+    "toggle_submenu": "فتح أو إغلاق القائمة الفرعية"
   },
   "product": {
     "add_to_bag": "أضف إلى السلة",

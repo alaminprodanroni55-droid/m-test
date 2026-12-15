@@ -54,7 +54,7 @@ export default function SearchModal() {
         const saved = localStorage.getItem("maison_recent_searches");
         if (saved) {
           const parsed = JSON.parse(saved);
-          if (Array.isArray(parsed)) setRecentSearches(parsed);
+          if (Array.isArray(parsed)) setRecentSearches(parsed.filter((x): x is string => typeof x === "string" && x.trim().length > 0));
         }
       } catch (_error) {}
     }

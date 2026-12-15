@@ -41,6 +41,7 @@ export default function HeaderActions({ mounted, pulseWishlist, displayAvatar }:
             <button
               type="button"
               onClick={toggleDarkMode}
+              aria-label={t("header.toggle_theme", "Toggle Theme")}
               className="p-1 hover:text-[var(--gold)] transition-all cursor-pointer shrink-0 active:scale-95 group"
               title={t("header.toggle_theme", "Toggle Theme")}
             >
@@ -56,6 +57,7 @@ export default function HeaderActions({ mounted, pulseWishlist, displayAvatar }:
           <button
             type="button"
             onClick={() => setSearchOpen(true)}
+            aria-label={t("header.search_store", "Search Store (Ctrl+K)")}
             className="hidden md:inline-flex p-1 hover:text-[var(--gold)] transition-colors shrink-0 cursor-pointer"
             title={t("header.search_store", "Search Store (Ctrl+K)")}
           >
@@ -65,6 +67,7 @@ export default function HeaderActions({ mounted, pulseWishlist, displayAvatar }:
           {/* Wishlist */}
           <Link
             href="/wishlist"
+            aria-label={t("header.saved_wishlist", "Saved Wishlist")}
             className="relative hidden md:inline-flex p-1 hover:text-[var(--gold)] transition-colors shrink-0"
             title={t("header.saved_wishlist", "Saved Wishlist")}
           >
@@ -83,6 +86,7 @@ export default function HeaderActions({ mounted, pulseWishlist, displayAvatar }:
           {/* User account / avatar */}
           <Link
             href="/account"
+            aria-label={session?.user?.name ? t("header.account_of", "{name}'s Account").replace("{name}", session.user.name) : t("header.my_account", "My Account")}
             className="hidden md:inline-flex p-0.5 hover:text-[var(--gold)] transition-colors shrink-0"
             title={session?.user?.name ? t("header.account_of", "{name}'s Account").replace("{name}", session.user.name) : t("header.my_account", "My Account")}
           >

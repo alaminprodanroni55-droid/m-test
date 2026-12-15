@@ -26,6 +26,7 @@ export default function MiniCartPopover({ pulseBag, currency }: MiniCartPopoverP
             <button
               type="button"
               onClick={() => setCartOpen(true)}
+              aria-label={t("header.shopping_bag", "Shopping Bag")}
               className="relative p-1.5 hover:text-[var(--gold)] transition-colors shrink-0 cursor-pointer focus:outline-none"
               title={t("header.shopping_bag", "Shopping Bag")}
             >

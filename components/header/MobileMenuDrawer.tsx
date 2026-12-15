@@ -82,9 +82,10 @@ export default function MobileMenuDrawer({ mobileMenuOpen, setMobileMenuOpen, li
             {/* User status area */}
             <div className="mb-6 p-3 bg-[var(--bg)]/70 border border-[var(--gold)]/30 rounded-2xl flex items-center justify-between gap-3 text-left shadow-sm">
               {session?.user ? (
-                <div
+                <button
+                  type="button"
                   onClick={() => mobileNav("/account")}
-                  className="flex items-center gap-3 min-w-0 cursor-pointer group flex-1"
+                  className="flex items-center gap-3 min-w-0 cursor-pointer group flex-1 text-left"
                 >
                   <div className="relative w-9 h-9 rounded-full overflow-hidden border-2 border-[var(--gold)] shrink-0 shadow-sm bg-[var(--card-bg)] flex items-center justify-center font-serif text-[10px] text-[var(--gold)] font-bold">
                     {displayAvatar ? (
@@ -97,15 +98,16 @@ export default function MobileMenuDrawer({ mobileMenuOpen, setMobileMenuOpen, li
                     <span className="text-[7.5px] uppercase tracking-widest text-green-600 font-extrabold block flex items-center gap-1">
                       <UserCheck size={9} /> {t("header.member_active", "Member Active")}
                     </span>
-                    <h5 className="font-serif text-xs font-bold text-[var(--text)] group-hover:text-[var(--gold)] transition-colors truncate">
+                    <span className="font-serif text-xs font-bold text-[var(--text)] group-hover:text-[var(--gold)] transition-colors truncate block">
                       {session.user.name || "Valued Patron"}
-                    </h5>
+                    </span>
                   </div>
-                </div>
+                </button>
               ) : (
-                <div
+                <button
+                  type="button"
                   onClick={() => mobileNav("/account")}
-                  className="flex items-center justify-between w-full cursor-pointer group"
+                  className="flex items-center justify-between w-full cursor-pointer group text-left"
                 >
                   <div className="flex items-center gap-2.5">
                     <div className="w-8 h-8 rounded-full border border-[var(--border)] bg-[var(--card-bg)] flex items-center justify-center text-[var(--muted)] group-hover:text-[var(--gold)] group-hover:border-[var(--gold)] transition-colors">
@@ -120,7 +122,7 @@ export default function MobileMenuDrawer({ mobileMenuOpen, setMobileMenuOpen, li
                       </span>
                     </div>
                   </div>
-                </div>
+                </button>
               )}
             </div>
 
@@ -159,6 +161,9 @@ export default function MobileMenuDrawer({ mobileMenuOpen, setMobileMenuOpen, li
                             triggerHaptic();
                             setOpenMobileSubMenus(prev => ({ ...prev, [idx]: !isSubOpen }));
                           }}
+                          aria-haspopup="true"
+                          aria-expanded={isSubOpen}
+                          aria-label={t("header.toggle_submenu", "Toggle sub-menu")}
                           className="p-1 text-[var(--gold)] cursor-pointer"
                         >
                           <ChevronDown size={14} className={`transition-transform duration-300 ${isSubOpen ? "rotate-180" : ""}`} />
