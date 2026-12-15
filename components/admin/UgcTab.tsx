@@ -8,7 +8,7 @@
 "use client";
 
 import { useState } from "react";
-import {Camera, Search, Trash2, Upload} from "lucide-react";
+import {Camera, Pencil, Search, Trash2, Upload, X} from "lucide-react";
 import type { UgcTabProps, AdminUgcPost } from "@/types/admin";
 import type { Product } from "@/types/ecommerce";
 
@@ -17,9 +17,12 @@ import AdminEmptyState from "@/components/admin/AdminEmptyState";
 export default function UgcTab({
   handleCreateUgcPost,
   handleDeleteUgcPost,
+  handleEditUgcPost,
   handleUgcImageUpload,
   isLoadingUgc,
   isUploadingUgcImg,
+  editingUgcPost,
+  resetUgcForm,
   newUgcImage,
   newUgcInstagramUrl,
   newUgcLikes,
@@ -35,8 +38,24 @@ export default function UgcTab({
 }: UgcTabProps) {
   const [prodSearchQuery, setProdSearchQuery] = useState("");
   const [isProdDropdownOpen, setIsProdDropdownOpen] = useState(false);
+  const [postSearchQuery, setPostSearchQuery] = useState("");
 
   const selectedProduct = products.find((p: Product) => p.id === Number(newUgcProductId));
+
+  const filteredPosts = (ugcPosts || []).filter((post: AdminUgcPost) => {
+    if (!postSearchQuery.trim()) return true;
+    const q = postSearchQuery.toLowerCase().trim();
+    const matchedProd = products.find((p: Product) => p.id === post.productId);
+    return (
+      post.username.toLowerCase().includes(q) ||
+      String(post.likes).includes(q) ||
+      (matchedProd && (
+        matchedProd.title.toLowerCase().includes(q) ||
+        (matchedProd.sku && matchedProd.sku.toLowerCase().includes(q))
+      )) ||
+      String(post.productId).includes(q)
+    );
+  });
 
   const filteredProducts = products.filter((p: Product) => {
     if (!prodSearchQuery.trim()) return true;
@@ -59,9 +78,18 @@ export default function UgcTab({
               Social Proof UGC Hub
             </span>
             <h3 className="font-serif text-lg text-[var(--text)] font-semibold">
-              Publish Instagram Look
+              {editingUgcPost ? "Update Instagram Look" : "Publish Instagram Look"}
             </h3>
           </div>
+          {editingUgcPost && (
+            <button
+              type="button"
+              onClick={resetUgcForm}
+              className="flex items-center gap-1 px-3 py-1.5 border border-[var(--border)] hover:border-[var(--gold)] text-[8.5px] font-bold uppercase tracking-wider text-[var(--muted)] hover:text-[var(--gold)] rounded-xl transition-all cursor-pointer active:scale-95"
+            >
+              <X size={10} /> Cancel Edit
+            </button>
+          )}
         </div>
 
         <form onSubmit={handleCreateUgcPost} className="flex flex-col gap-4 text-xs font-sans">
@@ -238,7 +266,7 @@ export default function UgcTab({
             type="submit"
             className="w-full py-3.5 bg-[var(--gold)] text-black hover:bg-white font-bold uppercase tracking-widest text-[9.5px] rounded-2xl transition-all cursor-pointer mt-2 shadow-md active:scale-95 border border-transparent hover:border-[var(--gold)]"
           >
-            + Publish to Instagram Gallery ➔
+            {editingUgcPost ? "Update Instagram Look ➔" : "+ Publish to Instagram Gallery ➔"}
           </button>
         </form>
       </div>
@@ -257,13 +285,26 @@ export default function UgcTab({
           </span>
         </div>
 
+        {(ugcPosts?.length || 0) > 0 && (
+          <div className="relative mb-4">
+            <input
+              type="text"
+              value={postSearchQuery}
+              onChange={(e) => setPostSearchQuery(e.target.value)}
+              placeholder="Search by handle, likes, tagged product..."
+              className="w-full bg-[var(--bg)] border border-[var(--border)] rounded-xl px-3.5 py-2 pl-8 text-xs text-[var(--text)] focus:outline-none focus:border-[var(--gold)]"
+            />
+            <Search size={12} className="absolute left-2.5 top-2.5 text-[var(--muted)]" />
+          </div>
+        )}
+
         {isLoadingUgc ? (
           <div className="py-20 text-center text-xs text-[var(--gold)] font-bold uppercase tracking-widest animate-pulse">
             Atelier is retrieving Instagram gallery...
           </div>
         ) : ugcPosts && ugcPosts.length > 0 ? (
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            {ugcPosts.map((post: AdminUgcPost) => {
+            {filteredPosts.map((post: AdminUgcPost) => {
               const matchedProd = products.find((p: Product) => p.id === post.productId);
 
               return (
@@ -290,17 +331,35 @@ export default function UgcTab({
                     </div>
                   </div>
 
-                  <button
-                    type="button"
-                    onClick={() => handleDeleteUgcPost(post.id)}
-                    className="p-2 border border-red-500/20 text-red-500 hover:bg-red-500/10 text-[8px] uppercase font-bold tracking-wider rounded-xl transition-all cursor-pointer shrink-0 active:scale-95"
-                    title="Delete Look"
-                  >
-                    <Trash2 size={13} />
-                  </button>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => handleEditUgcPost(post)}
+                      className={`p-2 border text-[8px] uppercase font-bold tracking-wider rounded-xl transition-all cursor-pointer active:scale-95 ${
+                        editingUgcPost?.id === post.id
+                          ? "border-[var(--gold)] bg-[var(--gold)]/15 text-[var(--gold)]"
+                          : "border-[var(--gold)]/30 text-[var(--gold)] hover:bg-[var(--gold)]/10"
+                      }`}
+                      title="Edit Look"
+                    >
+                      <Pencil size={13} />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteUgcPost(post.id)}
+                      className="p-2 border border-red-500/20 text-red-500 hover:bg-red-500/10 text-[8px] uppercase font-bold tracking-wider rounded-xl transition-all cursor-pointer active:scale-95"
+                      title="Delete Look"
+                    >
+                      <Trash2 size={13} />
+                    </button>
+                  </div>
                 </div>
               );
             })}
+          </div>
+        ) : (ugcPosts?.length || 0) > 0 ? (
+          <div className="py-20 text-center text-xs text-[var(--muted)]">
+            No Instagram posts match your search.
           </div>
         ) : (
 <AdminEmptyState

@@ -789,9 +789,12 @@ export interface HeroSliderTabProps {
 export interface UgcTabProps {
   handleCreateUgcPost: (e: FormEvent) => void;
   handleDeleteUgcPost: (id: string) => void;
+  handleEditUgcPost: (post: AdminUgcPost) => void;
   handleUgcImageUpload: (e: ChangeEvent<HTMLInputElement>) => void;
   isLoadingUgc: boolean;
   isUploadingUgcImg: boolean;
+  editingUgcPost: AdminUgcPost | null;
+  resetUgcForm: () => void;
   newUgcImage: string;
   newUgcInstagramUrl: string;
   newUgcLikes: number | "";

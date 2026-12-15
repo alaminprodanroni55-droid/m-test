@@ -27,6 +27,9 @@ export const UgcPanel = ({ active }: { active: boolean }) => {
     newUgcProductId,
     setNewUgcProductId,
     isUploadingUgcImg,
+    editingUgcPost,
+    handleEditUgcPost,
+    resetUgcForm,
     handleUgcImageUpload,
     handleCreateUgcPost,
     handleDeleteUgcPost,
@@ -38,9 +41,12 @@ export const UgcPanel = ({ active }: { active: boolean }) => {
     <UgcTab
       handleCreateUgcPost={handleCreateUgcPost}
       handleDeleteUgcPost={handleDeleteUgcPost}
+      handleEditUgcPost={handleEditUgcPost}
       handleUgcImageUpload={handleUgcImageUpload}
       isLoadingUgc={isLoadingUgc}
       isUploadingUgcImg={isUploadingUgcImg}
+      editingUgcPost={editingUgcPost}
+      resetUgcForm={resetUgcForm}
       newUgcImage={newUgcImage}
       newUgcInstagramUrl={newUgcInstagramUrl}
       newUgcLikes={newUgcLikes}
