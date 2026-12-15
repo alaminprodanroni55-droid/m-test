@@ -1559,7 +1559,10 @@
   "wishlist": {
     "removed": "Removed \"{title}\" from saved wishlist.",
     "saved": "Saved \"{title}\" to your private wishlist.",
-    "movedToBag": "All {count} saved masterpieces moved to your shopping bag!",
+    "movedToBag": "{count} saved masterpiece(s) moved to your shopping bag!",
+    "movedToBagPartial": "{added} item(s) moved to your bag; {skipped} were unavailable and skipped.",
+    "noneAdded": "These items are currently unavailable and could not be added to your bag.",
+    "shareFailed": "Could not copy the link. Please copy it manually.",
     "shareTitle": "My {store} Curated Wishlist",
     "shareText": "Check out my curated luxury wishlist on {store}: {titles}{more} — {count} piece{plural} in total!",
     "linkCopied": "Wishlist collection link copied to clipboard!",
@@ -1578,7 +1581,7 @@
       "subtitle": "Curate your private selection by adding luxury masterpieces you wish to save for later.",
       "cta": "Explore Collection"
     },
-    "unavailableNotice": "{count} saved item{plural} no longer available and hidden from this view."
+    "unavailableNotice": "{count} saved item(s) no longer available and hidden from this view."
   },
   "contact": {
     "kicker": "Client Services & Support",

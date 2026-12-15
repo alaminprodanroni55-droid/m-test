@@ -4,6 +4,7 @@
 import type {
   ReactNode} from "react";
 import { createContext, useContext, useState, useEffect, useCallback, useMemo, useRef } from "react";
+import { useSession } from "next-auth/react";
 import { trackAddToCart } from "@/lib/analytics";
 import type { Product, Variant, CartItem } from "@/types/ecommerce";
 import { useProducts } from "./ProductsContext";
@@ -55,6 +56,9 @@ export function CartProvider({ children }: { children: ReactNode }) {
   // synchronously instead of firing side effects inside state updaters.
   const cartRef = useRef<CartItem[]>([]);
   const [wishlist, setWishlist] = useState<Product[]>([]);
+  // Marks the logged-in patron whose server wishlist has been merged into
+  // local state; null once signed out so the next login re-syncs.
+  const wishlistSyncedForRef = useRef<string | null>(null);
   const [cartOpen, setCartOpen] = useState<boolean>(false);
   const [searchOpen, setSearchOpen] = useState<boolean>(false);
   const [hideBottomNav, setHideBottomNav] = useState<boolean>(false);
@@ -64,6 +68,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const { products, storeSettings } = useProducts();
   const { showToast } = useFeedback();
   const { t } = useTranslation();
+  const { status, data: sessionData } = useSession();
 
   // Dynamic fee configuration resolved from global store settings
   const dynamicMonogramFee = Number(storeSettings?.monogramFee ?? 15);
@@ -158,13 +163,62 @@ export function CartProvider({ children }: { children: ReactNode }) {
           sizes: p.sizes,
         }));
         localStorage.setItem("maison_wishlist", JSON.stringify(lightweightWishlist));
+
+        // Logged-in patrons get the same snapshot mirrored to their account
+        // so the wishlist follows them across devices. Fire-and-forget; the
+        // next login's merge pass is the source of truth for conflicts.
+        if (wishlistSyncedForRef.current) {
+          fetch("/api/patron", {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ wishlist: lightweightWishlist }),
+          }).catch(() => {});
+        }
       } else {
         localStorage.removeItem("maison_wishlist");
+        if (wishlistSyncedForRef.current) {
+          fetch("/api/patron", {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ wishlist: [] }),
+          }).catch(() => {});
+        }
       }
     } catch (error) {
       console.error("[CartContext] Storage sync error for wishlist:", error);
     }
   }, [wishlist, isClientReady]);
+
+  // Server wishlist sync: once per login, union the account's saved snapshot
+  // with the local one (local items survive; nothing the patron saved on
+  // another device is silently dropped). The persist effect above then
+  // re-saves the merged list to both storage targets.
+  useEffect(() => {
+    if (!isClientReady) return;
+    const email = sessionData?.user?.email;
+    if (status === "authenticated" && email && wishlistSyncedForRef.current !== email) {
+      wishlistSyncedForRef.current = email;
+      fetch("/api/patron")
+        .then((res) => (res.ok ? res.json() : null))
+        .then((data) => {
+          const serverList = Array.isArray(data?.wishlist) ? data.wishlist : [];
+          if (serverList.length === 0) return;
+          setWishlist((prev) => {
+            const byId = new Map<number, Product>();
+            serverList.forEach((p: Product) => {
+              if (typeof p?.id === "number") byId.set(p.id, p);
+            });
+            prev.forEach((p) => {
+              if (!byId.has(p.id)) byId.set(p.id, p);
+            });
+            return Array.from(byId.values());
+          });
+        })
+        .catch(() => {});
+    } else if (status === "unauthenticated") {
+      wishlistSyncedForRef.current = null;
+    }
+  }, [status, sessionData, isClientReady]);
 
   // Recalculate dynamic discounts when product catalog or settings change
   useEffect(() => {

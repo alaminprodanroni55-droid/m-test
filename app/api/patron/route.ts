@@ -17,6 +17,23 @@ import { z } from "zod";
 
 export const dynamic = "force-dynamic";
 
+// Lightweight wishlist snapshot (same shape the client keeps in browser
+// storage). Validated so arbitrary payloads cannot be parked in the database.
+const WishlistItemSchema = z.object({
+  id: z.number(),
+  title: z.string().max(300),
+  price: z.number().nonnegative(),
+  oldPrice: z.number().nullable().optional(),
+  image: z.string().max(2000),
+  category: z.string().max(200).optional(),
+  rating: z.number().optional(),
+  reviewsCount: z.number().optional(),
+  variants: z.array(z.object({ color: z.string().max(100), image: z.string().max(2000) })).max(10).optional(),
+  sizes: z.array(z.string().max(100)).max(50).optional(),
+});
+
+const WishlistSyncSchema = z.array(WishlistItemSchema).max(100);
+
 // Zod schemas for input validation.
 const ProfileUpdateSchema = z.object({
   name: z.string().trim().min(2, "Name must be at least 2 characters").max(100).optional(),
@@ -24,6 +41,7 @@ const ProfileUpdateSchema = z.object({
   image: z.string().trim().url("Invalid image URL").or(z.literal("")).optional().nullable(),
   password: z.string().min(8, "New password must be at least 8 characters long").optional(),
   currentPassword: z.string().min(1).optional(),
+  wishlist: WishlistSyncSchema.optional(),
 });
 
 const AddressSchema = z.object({
@@ -87,7 +105,16 @@ export async function GET() {
     ]);
 
     // Omit the password hash from the response for security.
-    const { passwordHash: _passwordHash, ...safeUserData } = user;
+    const { passwordHash: _passwordHash, wishlistJson: _wishlistJson, ...safeUserData } = user;
+
+    // Parse the stored wishlist snapshot for the client-side sync merge.
+    let wishlist: unknown[] = [];
+    try {
+      const parsed = user.wishlistJson ? JSON.parse(user.wishlistJson) : [];
+      if (Array.isArray(parsed)) wishlist = parsed;
+    } catch {
+      wishlist = [];
+    }
 
     return NextResponse.json({
       ...safeUserData,
@@ -95,6 +122,7 @@ export async function GET() {
       addresses,
       orders,
       walletTransactions,
+      wishlist,
     });
   } catch (error) {
     return handleApiError(error, "Fetch Patron Profile");
@@ -141,6 +169,9 @@ export async function PUT(request: Request) {
     if (validData.name !== undefined) updatePayload.name = validData.name;
     if (validData.phone !== undefined) updatePayload.phone = validData.phone;
     if (validData.image !== undefined) updatePayload.image = validData.image;
+    if (validData.wishlist !== undefined) {
+      updatePayload.wishlistJson = JSON.stringify(validData.wishlist);
+    }
 
     // If a password is provided, hash it securely before updating and bump
     // the session version so every other session for this account dies.
@@ -155,7 +186,7 @@ export async function PUT(request: Request) {
       include: { addresses: true },
     });
 
-    const { passwordHash: _passwordHash, ...safeUserData } = updatedUser;
+    const { passwordHash: _passwordHash, wishlistJson: _wishlistJson, ...safeUserData } = updatedUser;
     return NextResponse.json(safeUserData);
   } catch (error) {
     return handleApiError(error, "Update Patron Profile");
