@@ -13,12 +13,13 @@ interface ShippingStepProps {
   shippingZones: ShippingZone[];
   currency: string;
   handleNextStep: (current: 1 | 2) => void;
+  handleStepHeader: (target: 1 | 2 | 3) => void;
 }
 
-export default function ShippingStep({ shippingZones, currency, handleNextStep }: ShippingStepProps) {
+export default function ShippingStep({ shippingZones, currency, handleNextStep, handleStepHeader }: ShippingStepProps) {
   const { t } = useTranslation();
   const {
-    step, setStep, email, phone,
+    step, setStep,
     name, setName, address, setAddress, city, setCity, postcode, setPostcode,
     selectedRegionId, setSelectedRegionId,
   } = useCheckoutStore();
@@ -27,7 +28,7 @@ export default function ShippingStep({ shippingZones, currency, handleNextStep }
             <div className={`bg-[var(--card-bg)] p-6 md:p-8 rounded-3xl border transition-all duration-300 mt-2 ${
               step === 2 ? "border-[var(--gold)]/60 shadow-md" : "border-[var(--border)] opacity-80"
             }`}>
-              <button onClick={() => email && phone && setStep(2)} type="button" className="w-full flex justify-between items-center text-left focus:outline-none cursor-pointer">
+              <button onClick={() => handleStepHeader(2)} type="button" className="w-full flex justify-between items-center text-left focus:outline-none cursor-pointer">
                 <div className="space-y-0.5">
                   <h3 className="font-serif text-sm md:text-base text-[var(--text)] font-semibold flex items-center gap-2">
                     <span className={`w-2 h-2 rounded-full ${step >= 2 ? "bg-[var(--gold)]" : "bg-[var(--border)]"}`} />

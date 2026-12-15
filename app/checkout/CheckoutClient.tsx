@@ -12,8 +12,8 @@
 "use client";
 
 import type { FormEvent} from "react";
-import React, { useState, useEffect, useMemo, useCallback } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import React, { useState, useEffect, useMemo, useCallback, useRef } from "react";
+import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { 
   ArrowLeft, ShoppingBag,
@@ -57,9 +57,8 @@ import OrderSummaryPanel from "./checkout/OrderSummaryPanel";
 import SuccessScreen from "./checkout/SuccessScreen";
 
 export default function CheckoutClient() {
-  const _router = useRouter();
   const searchParams = useSearchParams();
-  const { cart, clearCart, setCartOpen: _setCartOpen } = useCart();
+  const { cart, clearCart } = useCart();
   const { t, language } = useTranslation();
   const { showToast } = useFeedback();
   const { products, shippingZones = [], storeSettings } = useProducts();
@@ -90,6 +89,9 @@ export default function CheckoutClient() {
   const [isSuccess, setIsSuccess] = useState(false);
   const [confirmedOrder, setConfirmedOrder] = useState<PlacedOrderSummary | null>(null);
   const [hasPatronSession, setHasPatronSession] = useState(true);
+  // begin_checkout is a session-level conversion signal — it must fire once,
+  // not again on every step 2→3 re-entry.
+  const beginCheckoutFiredRef = useRef(false);
 
   // Short vibration on supported mobile browsers; silently no-ops elsewhere.
   const triggerHaptic = useCallback(() => {
@@ -536,17 +538,51 @@ export default function CheckoutClient() {
         return;
       }
       setStep(3);
-      trackBeginCheckout(
-        cart.map((i) => ({
-          item_id: i.id,
-          item_name: i.name,
-          price: i.price,
-          quantity: i.quantity,
-        })),
-        pricingSummary.totalAmount,
-        currency
-      );
+      if (!beginCheckoutFiredRef.current) {
+        beginCheckoutFiredRef.current = true;
+        trackBeginCheckout(
+          cart.map((i) => ({
+            item_id: i.id,
+            item_name: i.name,
+            price: i.price,
+            quantity: i.quantity,
+          })),
+          pricingSummary.totalAmount,
+          currency
+        );
+      }
     }
+  };
+
+  // Accordion headers let buyers jump back to completed steps; a click on
+  // an incomplete step routes to the earliest missing one with a toast
+  // instead of silently doing nothing.
+  const handleStepHeaderClick = (target: 1 | 2 | 3) => {
+    triggerHaptic();
+    if (target === 1) {
+      setStep(1);
+      return;
+    }
+    if (!email.trim() || !email.includes("@") || !email.includes(".")) {
+      showToast(t("checkout.toasts.invalidEmail", "Please enter a valid email address."), "error");
+      setStep(1);
+      return;
+    }
+    if (!phone.trim()) {
+      showToast(t("checkout.toasts.phoneRequired", "Please enter your contact phone number."), "error");
+      setStep(1);
+      return;
+    }
+    if (target === 2) {
+      setStep(2);
+      return;
+    }
+    if (!name.trim() || !address.trim() || !selectedRegionId || !city.trim() || !postcode.trim()) {
+      showToast(t("checkout.toasts.addressRequired", "Please select your Delivery Region and complete shipping address."), "error");
+      setStep(2);
+      return;
+    }
+    setStep(3);
   };
 
   // Final submission. Routes to Stripe for card/auto-EMI flows; falls
@@ -660,7 +696,7 @@ export default function CheckoutClient() {
       totalAmount: pricingSummary.totalAmount,
       currency,
       emiTenure,
-      monthlyInstallment: (pricingSummary.totalAmount / (emiTenure || 6)).toFixed(2),
+      monthlyInstallment: paymentMethod === "bnpl" ? (pricingSummary.totalAmount / (emiTenure || 6)).toFixed(2) : "",
     };
 
     try {
@@ -847,13 +883,14 @@ export default function CheckoutClient() {
               shippingZones={shippingZones}
               currency={currency}
               handleNextStep={handleNextStep}
+              handleStepHeader={handleStepHeaderClick}
             />
 
             {/* Step 3 — payment method */}
             <div className={`bg-[var(--card-bg)] p-6 md:p-8 rounded-3xl border transition-all duration-300 mt-2 ${
               step === 3 ? "border-[var(--gold)]/60 shadow-md" : "border-[var(--border)] opacity-80"
             }`}>
-              <button onClick={() => email && phone && name && address && selectedRegionId && setStep(3)} type="button" className="w-full flex justify-between items-center text-left focus:outline-none cursor-pointer">
+              <button onClick={() => handleStepHeaderClick(3)} type="button" className="w-full flex justify-between items-center text-left focus:outline-none cursor-pointer">
                 <h3 className="font-serif text-sm md:text-base text-[var(--text)] font-semibold flex items-center gap-2">
                   <span className={`w-2 h-2 rounded-full ${step === 3 ? "bg-[var(--gold)]" : "bg-[var(--border)]"}`} />
                   {t("checkout.step3.title", "3. Secure Payment Gateway")}

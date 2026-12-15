@@ -14,6 +14,7 @@ import { rateLimit, rateLimitResponse } from "@/lib/rate-limit";
 import { sendCustomerOrderEmail, sendAdminTelegramAlert } from "@/lib/notifications";
 import { handleApiError } from "@/lib/error-handler";
 import { validateAndCalculateOrder } from "@/lib/orderValidation";
+import { findMatchingSKU } from "@/lib/cartCalculations";
 import { buildOrderItemRecords, buildPaymentRecord, extractPaymentMethodName } from "@/lib/orderRecords";
 import type { Prisma } from "@prisma/client";
 import { getServerSession } from "next-auth";
@@ -144,45 +145,38 @@ export async function POST(request: NextRequest) {
         let hasChanges = false;
 
         const targetColor = (item.color || "default").trim().toLowerCase();
-        const targetSize = (item.size || "standard").trim().toLowerCase();
 
-        // Decrement SKU Matrix stock if present
-        if (targetProduct.skus) {
-          const skus: ProductSKU[] =
+        const parsedSkus: ProductSKU[] | null = (() => {
+          if (!targetProduct.skus) return null;
+          const list: ProductSKU[] =
             typeof targetProduct.skus === "string"
               ? JSON.parse(targetProduct.skus)
               : (targetProduct.skus as unknown as ProductSKU[]);
+          return Array.isArray(list) && list.length > 0 ? list : null;
+        })();
 
-          if (Array.isArray(skus)) {
-            let skuChanged = false;
-            const mappedSkus = skus.map((skuItem: ProductSKU) => {
-              const skuColor = (skuItem.color || "default").trim().toLowerCase();
-              const matchesColor = skuColor === "default" || skuColor === targetColor;
-
-              const matchesSpecs = skuItem.specs
-                ? Object.values(skuItem.specs).some((val: string) => {
-                    const sVal = String(val).trim().toLowerCase();
-                    return targetSize.includes(sVal) || sVal === targetSize;
-                  })
-                : true;
-
-              if (matchesColor && matchesSpecs) {
-                skuChanged = true;
-                const curStock = typeof skuItem.stock === "number" ? skuItem.stock : 35;
-                return { ...skuItem, stock: Math.max(0, curStock - item.quantity) };
-              }
-              return skuItem;
+        // Decrement SKU Matrix stock when the product is SKU-governed. The
+        // authoritative matcher picks exactly ONE SKU — a loose substring
+        // match would decrement sibling SKUs whose spec values happen to
+        // appear inside the size string (e.g. "S" inside "size:m").
+        if (parsedSkus) {
+          const matchedSku = findMatchingSKU(parsedSkus, item.color || "default", item.size || "standard");
+          if (matchedSku) {
+            const mappedSkus = parsedSkus.map((skuItem: ProductSKU) => {
+              if (skuItem !== matchedSku) return skuItem;
+              // Untracked stock stays untouched — there is no counter to decrement.
+              if (typeof skuItem.stock !== "number") return skuItem;
+              return { ...skuItem, stock: Math.max(0, skuItem.stock - item.quantity) };
             });
-
-            if (skuChanged) {
-              hasChanges = true;
-              updatedSkus = mappedSkus as unknown as Prisma.InputJsonValue;
-            }
+            hasChanges = true;
+            updatedSkus = mappedSkus as unknown as Prisma.InputJsonValue;
           }
         }
 
-        // Decrement standard variant stock if present
-        if (targetProduct.variants) {
+        // Decrement standard variant stock only when no SKU matrix governs
+        // this product — otherwise one order line would subtract from both
+        // the SKU counter and the legacy variant counter.
+        if (!parsedSkus && targetProduct.variants) {
           const variants: Variant[] =
             typeof targetProduct.variants === "string"
               ? JSON.parse(targetProduct.variants)
@@ -193,9 +187,10 @@ export async function POST(request: NextRequest) {
             const mappedVariants = variants.map((v: Variant) => {
               const vColor = (v.color || "default").trim().toLowerCase();
               if (vColor === targetColor || vColor === "default") {
+                // Untracked stock stays untouched — there is no counter to decrement.
+                if (typeof v.stock !== "number") return v;
                 variantChanged = true;
-                const curStock = typeof v.stock === "number" ? v.stock : 35;
-                return { ...v, stock: Math.max(0, curStock - item.quantity) };
+                return { ...v, stock: Math.max(0, v.stock - item.quantity) };
               }
               return v;
             });

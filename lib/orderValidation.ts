@@ -12,22 +12,6 @@ export interface ClientCartItemInput {
   color?: string;
   size?: string;
   customPrice?: number;
-}
-
-export interface OrderValidationInput {
-  items: ClientCartItemInput[];
-  couponCode?: string | null;
-  regionId?: string | null;
-  walletCreditsUsed?: number;
-  userEmail?: string;
-}
-
-export interface ClientCartItemInput {
-  id: number;
-  quantity: number;
-  color?: string;
-  size?: string;
-  customPrice?: number;
   promoType?: "bundle" | "lookbook" | "standard";
   isFreeGift?: boolean;
 }
@@ -137,7 +121,10 @@ export async function validateAndCalculateOrder(
     }
 
     const qty = Math.max(1, Number(clientItem.quantity) || 1);
-    let availableInventory = 35;
+    // Honest stock semantics: null means stock is untracked (no numeric
+    // SKU/variant stock resolved) — it never becomes an arbitrary allowance;
+    // only a real tracked number caps the quantity.
+    let availableInventory: number | null = null;
     let hasSkuMatched = false;
 
     // Verify stock against SKU matrix first
@@ -171,7 +158,7 @@ export async function validateAndCalculateOrder(
       }
     }
 
-    if (availableInventory < qty) {
+    if (availableInventory !== null && availableInventory < qty) {
       return {
         isValid: false,
         errorMessage: availableInventory <= 0
