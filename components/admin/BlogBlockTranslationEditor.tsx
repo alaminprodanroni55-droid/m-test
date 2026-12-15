@@ -1,28 +1,35 @@
-// components/admin/translations/BlockTranslationEditor.tsx
+// components/admin/BlogBlockTranslationEditor.tsx
 // Edits the text of each base editorial block for one language. Block order,
 // types, and media URLs are frozen from the base article; only display text
-// is translated.
+// is translated. The draft is persisted as serialized JSON so the storefront
+// renderer treats it exactly like any other block body. Moved here from the
+// retired central Content Translations tab.
 
 "use client";
 
 import React, { useMemo } from "react";
 import type { FC } from "react";
 import { parseRichBlocks, cloneBaseBlocks, translateBlockText } from "@/lib/richBlockTranslations";
-import type { RichDetailBlock } from "./editorTypes";
-import { BLOCK_TYPE_LABELS } from "./editorConfig";
+import type { RichDetailBlock } from "@/types/ecommerce";
 
-interface BlockTranslationEditorProps {
+const BLOCK_TYPE_LABELS: Record<RichDetailBlock["type"], string> = {
+  title: "Section Title",
+  paragraph: "Paragraph",
+  bullet: "Bullet List",
+  warning: "Quote (legacy)",
+  quote: "Quote",
+  image: "Image (shared media)",
+  video: "Video (shared media)",
+};
+
+interface BlogBlockTranslationEditorProps {
   baseBlocks: RichDetailBlock[];
   value: string;
   dir: string;
   onChange: (next: string) => void;
 }
 
-// Edits the text of each base editorial block for one language. Block order,
-// types, and media URLs are frozen from the base article; only display text
-// is translated. The draft is persisted as serialized JSON so the storefront
-// renderer treats it exactly like any other block body.
-export const BlockTranslationEditor: FC<BlockTranslationEditorProps> = ({ baseBlocks, value, dir, onChange }) => {
+export const BlogBlockTranslationEditor: FC<BlogBlockTranslationEditorProps> = ({ baseBlocks, value, dir, onChange }) => {
   const blocks = useMemo(() => parseRichBlocks(value) || cloneBaseBlocks(baseBlocks), [value, baseBlocks]);
 
   const updateBlock = (index: number, text: string, bullets: string[] | undefined) => {

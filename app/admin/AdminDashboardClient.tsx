@@ -31,7 +31,6 @@ import {
   WalletsTab,
   AnalyticsConfigTab,
   NavConfigTab,
-  TranslationsTab,
   PagesTab,
   UiStringsTab,
   WaitlistTab,
@@ -63,7 +62,10 @@ import {
 export default function AdminDashboardClient({ initialOrders, initialPatrons }: DashboardProps) {
   const _router = useRouter();
   const searchParams = useSearchParams();
-  const tabParam = searchParams.get("tab") as TabType | null;
+  const rawTab = searchParams.get("tab");
+  // The central Content Translations tab was retired (translations are edited
+  // inline in each manager now); stale bookmarks fall back to the overview.
+  const tabParam = (rawTab && rawTab !== "translations" ? rawTab : null) as TabType | null;
 
   const { storeSettings } = useProducts();
   
@@ -226,8 +228,6 @@ export default function AdminDashboardClient({ initialOrders, initialPatrons }: 
       <UgcPanel active={activeTab === "ugc"} />
 
       {activeTab === "nav_config" && <NavConfigTab />}
-
-      {activeTab === "translations" && <TranslationsTab />}
 
       {activeTab === "pages" && <PagesTab />}
 

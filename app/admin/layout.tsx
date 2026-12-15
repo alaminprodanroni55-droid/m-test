@@ -11,7 +11,7 @@
 import React, { useState, Suspense } from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { ShieldCheck, LayoutDashboard, ArrowLeft, Palette, ChevronDown, ShoppingBag, Package, Users, Ruler, Truck, Tag, MessageSquare, BookOpen, Settings, Image as ImageIcon, Camera, Sparkles, HelpCircle, Award, Landmark, BarChart2, Menu as MenuIcon, Mail, Video, Layers, LayoutTemplate, Building2, Star, Bell, LifeBuoy, Languages, FileText, Type } from "lucide-react";
+import { ShieldCheck, LayoutDashboard, ArrowLeft, Palette, ChevronDown, ShoppingBag, Package, Users, Ruler, Truck, Tag, MessageSquare, BookOpen, Settings, Image as ImageIcon, Camera, Sparkles, HelpCircle, Award, Landmark, BarChart2, Menu as MenuIcon, Mail, Video, Layers, LayoutTemplate, Building2, Star, Bell, LifeBuoy, FileText, Type } from "lucide-react";
 import AdminThemeToggle from "./AdminThemeToggle";
 import { useProducts } from "@/context/ProductsContext";
 import { AdminSupportModal } from "@/components/admin/AdminSupportModal";
@@ -145,9 +145,6 @@ function AdminSidebarNav({ onNavClick }: { onNavClick?: () => void }) {
           </Link>
           <Link href="/admin?tab=blog" onClick={onNavClick} className={navClass(isTabActive("blog"))}>
             <BookOpen size={14} /> Maison Journal
-          </Link>
-          <Link href="/admin?tab=translations" onClick={onNavClick} className={navClass(isTabActive("translations"))}>
-            <Languages size={14} /> Content Translations
           </Link>
           <Link href="/admin?tab=ui_strings" onClick={onNavClick} className={navClass(isTabActive("ui_strings"))}>
             <Type size={14} /> UI Strings
