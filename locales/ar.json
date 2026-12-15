@@ -76,7 +76,16 @@
     "toggle_wishlist_aria": "تبديل المفضلة",
     "select_variant_aria": "اختيار {color}",
     "added": "تمت الإضافة",
-    "stockOnRequest": "يُؤكَّد التوفر عند إتمام الطلب"
+    "stockOnRequest": "يُؤكَّد التوفر عند إتمام الطلب",
+    "bnpl": {
+      "partner1": "Apex Trust Commercial Card",
+      "partner2": "Continental Sovereign Bank",
+      "partner3": "Imperial Horizon Credit",
+      "partner4": "Metropolitan Global Reserve",
+      "reserve": "Maison Reserve (Amex / Visa / MC)"
+    },
+    "backToCollection": "العودة إلى المجموعة",
+    "fullDetails": "التفاصيل الكاملة"
   },
   "pdp": {
     "skuCopyTitle": "انقر لنسخ رمز SKU",
@@ -546,7 +555,9 @@
       "toastSubmitted": "أُرسل الاستفسار بنجاح إلى مكتب الكونسيرج!",
       "toastNameRequired": "الرجاء إدخال اسمك وإجابتك.",
       "toastAnswerPosted": "نُشرت إجابة المجتمع بنجاح!",
-      "toastAnswerFailed": "فشل نشر الإجابة."
+      "toastAnswerFailed": "فشل نشر الإجابة.",
+      "toastAnswerPending": "شكراً لك! تم إرسال إجابتك وستظهر في الدليل بعد موافقة فريقنا.",
+      "toastSubmittedPending": "تم إرسال استفسارك! سيظهر في الدليل بعد موافقة فريقنا."
     },
     "coshop": {
       "aiSize": "بخصوص \"{title}\"، يوصي master tailors لدينا بمقاسك المفصّل القياسي. يمكنك أيضاً استخدام أداة «دليل المقاسات والملاءمة بالذكاء الاصطناعي» التفاعلية أعلاه للحصول على دقة بالمليمتر.",
@@ -683,7 +694,8 @@
     "android_step2": "اختر 'تثبيت التطبيق' أو 'إضافة إلى الشاشة الرئيسية'.",
     "android_step3": "تأكيد 'تثبيت' لحفظ التطبيق.",
     "close_guide": "إغلاق الدليل",
-    "verified_app": "تطبيق PWA آمن وموثق 100%"
+    "verified_app": "تطبيق PWA آمن وموثق 100%",
+    "close_prompt": "إغلاق نافذة التثبيت"
   },
   "press": {
     "title": "الشركاء المميزون والرسميون",
@@ -869,7 +881,9 @@
       "searchPlaceholder": "ابحث عن الأسئلة أو الكلمات المفتاحية (مثل الشحن، الإرجاع)...",
       "noResults": "لا توجد أسئلة مطابقة لـ “{query}”.",
       "conciergePrompt": "لا تزال لديك أسئلة عن مجموعات {brand}؟",
-      "conciergeLink": "تحدث مع مكتب الكونسيرج ➔"
+      "conciergeLink": "تحدث مع مكتب الكونسيرج ➔",
+      "clearSearch": "مسح البحث",
+      "searchAria": "البحث في الأسئلة الشائعة"
     },
     "vipNewsletter": {
       "title": "احصل على {discount} على طلبك الأول",
@@ -1044,7 +1058,8 @@
     "region_country": "المنطقة والدولة",
     "master_artisan": "الحرفييّ الرئيسي",
     "map_error": "تعذّر تحميل الخريطة المباشرة. تحقق من اتصالك وحاول مرة أخرى.",
-    "map_retry": "إعادة المحاولة"
+    "map_retry": "إعادة المحاولة",
+    "curator_name": "Alessandro Rossi"
   },
   "checkout": {
     "backToBoutique": "العودة إلى البوتيك",
@@ -1411,7 +1426,11 @@
       "newPasswordMismatch": "كلمتا المرور الجديدتان غير متطابقتين.",
       "passwordSuccess": "تم تحديث كلمة المرور الخاصة بك بأمان.",
       "passwordFailed": "فشل تحديث كلمة المرور.",
-      "connection": "خطأ في الاتصال."
+      "connection": "خطأ في الاتصال.",
+      "currentPassword": "كلمة المرور الحالية",
+      "currentPasswordPlaceholder": "أكّد كلمة المرور الحالية",
+      "currentPasswordRequired": "يرجى إدخال كلمة المرور الحالية.",
+      "demoProtected": "حساب تجريبي — تغيير كلمة المرور معطّل"
     },
     "orders": {
       "headerTitle": "دليل الطلبات والمتتبع المباشر",
@@ -1741,5 +1760,71 @@
     "valuedPatron": "عميلنا الكريم",
     "dismissAria": "تجاهل إشعار الشراء",
     "dismiss": "تجاهل"
+  },
+  "bottomnav": {
+    "open_account": "عرض الملف الشخصي والطلبات",
+    "open_cart": "افتح سلة التسوق التي تحتوي على {count} منتج",
+    "open_search": "افتح نافذة البحث العام",
+    "view_wishlist": "عرض قائمة الرغبات التي تحتوي على {count} منتج"
+  },
+  "auth": {
+    "error": {
+      "title": "مشكلة في تسجيل الدخول",
+      "backToLogin": "العودة لتسجيل الدخول",
+      "oauthNotLinked": "حساب Google هذا غير مرتبط بملف شخصي حالي بعد. إذا كنت مسجلاً بالبريد الإلكتروني وكلمة المرور، سجّل الدخول بهذه البيانات أولاً.",
+      "oauthSignin": "لم نتمكن من إكمال تسجيل الدخول عبر Google. يرجى المحاولة مرة أخرى.",
+      "verification": "انتهت صلاحية رابط تسجيل الدخول. يرجى البدء من جديد.",
+      "accessDenied": "تم رفض تسجيل دخولك. إذا كنت تعتقد أن هذا خطأ، يرجى التواصل مع الدعم.",
+      "credentials": "البريد الإلكتروني أو كلمة المرور غير صحيحة.",
+      "generic": "حدث خطأ ما أثناء تسجيل الدخول. يرجى المحاولة مرة أخرى."
+    }
+  },
+  "email": {
+    "order": {
+      "subject": "تأكيد الطلب #{id} | {store}",
+      "invoiceTitle": "فاتورة #{id}",
+      "invoiceBadge": "فاتورة الطلب",
+      "billedTo": "الفاتورة إلى:",
+      "shippedTo": "الشحن إلى:",
+      "giftBadge": "🎁 هدية",
+      "itemDescription": "وصف المنتج",
+      "qty": "الكمية",
+      "price": "السعر",
+      "total": "الإجمالي",
+      "paymentMethod": "طريقة الدفع:",
+      "trxId": "رقم المعاملة:",
+      "subtotal": "المجموع الفرعي:",
+      "discount": "خصم",
+      "deliveryCharge": "رسوم التوصيل:",
+      "free": "مجاناً",
+      "vatTax": "ضريبة القيمة المضافة / الضريبة:",
+      "advancePaid": "المدفوع مقدماً:",
+      "totalPayable": "الإجمالي المستحق:",
+      "footerThanks": "شكراً لتسوقكم مع {store}!",
+      "footerContact": "للاستفسارات، تواصلوا مع:"
+    },
+    "status": {
+      "subject": "حالة الطلب #{id}: {status} | {store}",
+      "heading": "تم تحديث حالة الطلب #{id}",
+      "greeting": "عزيزي {name}، تم تحديث حالة شحنتك في نظامنا.",
+      "label": "حالة الشحن:",
+      "trackHint": "تتبع حالة التوصيل مباشرة في أي وقت عبر تسجيل الدخول إلى حسابك."
+    },
+    "backInStock": {
+      "subject": "متوفر مجدداً: {title} | {store}",
+      "heading": "إشعار توفر المنتج مجدداً",
+      "body": "المنتج الذي طلبته في قائمة الانتظار متوفر الآن مجدداً!",
+      "sizePrefix": "المقاس",
+      "cta": "اطلب الآن ➔"
+    },
+    "passwordReset": {
+      "subject": "أعد تعيين كلمة مرور {store}",
+      "hello": "مرحباً،",
+      "received": "تلقينا طلباً لإعادة تعيين كلمة المرور لحسابك في {store}.",
+      "cta": "اختر كلمة مرور جديدة",
+      "linkValidity": "هذا الرابط صالح لمدة 30 دقيقة ويمكن استخدامه مرة واحدة.",
+      "notRequested": "إذا لم تطلب هذا، يمكنك تجاهل هذه الرسالة بأمان؛ كلمة المرور الحالية تظل تعمل.",
+      "automated": "هذه رسالة آلية من {store}."
+    }
   }
 }

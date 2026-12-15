@@ -10,6 +10,7 @@ import nodemailer from "nodemailer";
 import { prisma } from "@/lib/prisma";
 import { parseOrderDetails } from "@/lib/orderParser";
 import { getEmailDeliveryConfig, getTelegramConfig } from "@/lib/secure-settings";
+import { createEmailStringResolver, type EmailStringResolver } from "@/lib/emailI18n";
 
 interface DispatchEmailArgs {
   to: string;
@@ -69,27 +70,47 @@ interface OrderPayload {
 }
 
 // Retrieves store metadata dynamically from the database with safe, brand-neutral fallbacks.
-async function getStoreMeta() {
+// Also carries the admin-managed UI string overrides so email copy resolves
+// through the "email" section of the UI Strings tab.
+async function getStoreMeta(): Promise<{
+  storeName: string;
+  currency: string;
+  storeLogoUrl: string;
+  supportEmail: string;
+  storeAddress: string;
+  contactPhone: string;
+  uiStringOverrides: unknown;
+  es: EmailStringResolver;
+}> {
+  const fallbacks = {
+    storeName: "Store",
+    currency: "$",
+    storeLogoUrl: "",
+    supportEmail: "support@example.com",
+    storeAddress: "123 Boutique Street",
+    contactPhone: "+1 (555) 019-0000",
+  };
   try {
     const setting = await prisma.storeSetting.findUnique({
       where: { id: "store-config-default" },
     });
+    const uiStringOverrides = setting?.uiStringOverrides ?? null;
     return {
-      storeName: setting?.storeName || "Store",
-      currency: setting?.currencySymbol || "$",
-      storeLogoUrl: setting?.storeLogoUrl || "",
-      supportEmail: setting?.supportEmail || "support@example.com",
-      storeAddress: setting?.storeAddress || "123 Boutique Street",
-      contactPhone: setting?.contactPhone || "+1 (555) 019-0000",
+      ...fallbacks,
+      storeName: setting?.storeName || fallbacks.storeName,
+      currency: setting?.currencySymbol || fallbacks.currency,
+      storeLogoUrl: setting?.storeLogoUrl || fallbacks.storeLogoUrl,
+      supportEmail: setting?.supportEmail || fallbacks.supportEmail,
+      storeAddress: setting?.storeAddress || fallbacks.storeAddress,
+      contactPhone: setting?.contactPhone || fallbacks.contactPhone,
+      uiStringOverrides,
+      es: createEmailStringResolver(uiStringOverrides),
     };
   } catch {
     return {
-      storeName: "Store",
-      currency: "$",
-      storeLogoUrl: "",
-      supportEmail: "support@example.com",
-      storeAddress: "123 Boutique Street",
-      contactPhone: "+1 (555) 019-0000",
+      ...fallbacks,
+      uiStringOverrides: null,
+      es: createEmailStringResolver(null),
     };
   }
 }
@@ -130,7 +151,7 @@ export async function sendCustomerOrderEmail(order: OrderPayload): Promise<void>
           <div style="font-weight: bold; color: #1e293b; font-size: 11px; line-height: 1.3;">${item.title}</div>
           <div style="font-size: 9.5px; color: #64748b; margin-top: 2px; text-transform: uppercase;">
             ${item.variant} ${item.size && item.size !== "Standard" ? `&bull; ${item.size}` : ""}
-            ${item.isFreeGift ? `<span style="background-color: #dcfce7; color: #15803d; font-size: 8.5px; padding: 1px 4px; border-radius: 4px; font-weight: bold;">🎁 GIFT</span>` : ""}
+            ${item.isFreeGift ? `<span style="background-color: #dcfce7; color: #15803d; font-size: 8.5px; padding: 1px 4px; border-radius: 4px; font-weight: bold;">${meta.es("email.order.giftBadge", "🎁 GIFT")}</span>` : ""}
           </div>
         </td>
         <td style="padding: 10px 4px; text-align: center; color: #475569; font-size: 11px; font-family: monospace; font-weight: bold;">
@@ -140,7 +161,7 @@ export async function sendCustomerOrderEmail(order: OrderPayload): Promise<void>
           ${item.isFreeGift ? `${meta.currency}0` : `${meta.currency}${item.price.toLocaleString()}`}
         </td>
         <td style="padding: 10px 6px; text-align: right; color: #0f172a; font-size: 11px; font-family: monospace; font-weight: bold;">
-          ${item.isFreeGift ? "FREE" : `${meta.currency}${(item.price * item.quantity).toLocaleString()}`}
+          ${item.isFreeGift ? meta.es("email.order.free", "FREE") : `${meta.currency}${(item.price * item.quantity).toLocaleString()}`}
         </td>
       </tr>
     `).join("");
@@ -169,7 +190,7 @@ export async function sendCustomerOrderEmail(order: OrderPayload): Promise<void>
       <head>
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        <title>Invoice #${order.id}</title>
+        <title>${meta.es("email.order.invoiceTitle", "Invoice #{id}", { id: order.id })}</title>
         <style>
           @media only screen and (max-width: 480px) {
             .mobile-stack {
@@ -216,7 +237,7 @@ export async function sendCustomerOrderEmail(order: OrderPayload): Promise<void>
                 
                 <td class="mobile-stack mobile-header-right" style="vertical-align: top; width: 45%; text-align: right;">
                   <span style="background-color: rgba(197,168,128,0.2); color: #C5A880; font-size: 9px; font-weight: bold; text-transform: uppercase; letter-spacing: 1.5px; padding: 3px 8px; border-radius: 4px; border: 1px solid rgba(197,168,128,0.4); display: inline-block;">
-                    ORDER INVOICE
+                    ${meta.es("email.order.invoiceBadge", "ORDER INVOICE")}
                   </span>
                   <div style="color: #f8fafc; font-size: 12.5px; font-family: monospace; font-weight: bold; margin-top: 6px;">#${order.id}</div>
                   <div style="color: #94a3b8; font-size: 10px; margin-top: 2px;">${orderDate}</div>
@@ -230,14 +251,14 @@ export async function sendCustomerOrderEmail(order: OrderPayload): Promise<void>
             <table style="width: 100%; border-collapse: collapse;">
               <tr>
                 <td class="mobile-stack" style="width: 50%; vertical-align: top; padding-right: 10px;">
-                  <span style="font-size: 8.5px; font-weight: bold; text-transform: uppercase; letter-spacing: 1px; color: #64748b; display: block; margin-bottom: 4px;">BILLED TO:</span>
+                  <span style="font-size: 8.5px; font-weight: bold; text-transform: uppercase; letter-spacing: 1px; color: #64748b; display: block; margin-bottom: 4px;">${meta.es("email.order.billedTo", "BILLED TO:")}</span>
                   <div style="font-size: 12.5px; font-weight: bold; color: #0f172a;">${order.patronName}</div>
                   <div style="font-size: 11px; color: #475569; margin-top: 2px; word-break: break-all;">${order.email}</div>
                   <div style="font-size: 11px; color: #C5A880; font-family: monospace; font-weight: bold; margin-top: 2px;">📞 ${order.phone}</div>
                 </td>
                 
                 <td class="mobile-stack mobile-shipped-box" style="width: 50%; vertical-align: top; padding-left: 10px; border-left: 1px solid #e2e8f0;">
-                  <span style="font-size: 8.5px; font-weight: bold; text-transform: uppercase; letter-spacing: 1px; color: #64748b; display: block; margin-bottom: 4px;">SHIPPED TO:</span>
+                  <span style="font-size: 8.5px; font-weight: bold; text-transform: uppercase; letter-spacing: 1px; color: #64748b; display: block; margin-bottom: 4px;">${meta.es("email.order.shippedTo", "SHIPPED TO:")}</span>
                   <div style="font-size: 12.5px; font-weight: bold; color: #0f172a;">${order.patronName}</div>
                   <div style="font-size: 11px; color: #475569; line-height: 1.4; margin-top: 2px;">
                     ${order.address}, ${order.city} ${order.postcode ? `(${order.postcode})` : ""}
@@ -253,10 +274,10 @@ export async function sendCustomerOrderEmail(order: OrderPayload): Promise<void>
               <thead>
                 <tr style="background-color: #f1f5f9; border-bottom: 2px solid #cbd5e1; font-size: 9px; text-transform: uppercase; color: #475569; letter-spacing: 0.5px;">
                   <th style="padding: 8px 4px; width: 20px; text-align: center;">#</th>
-                  <th style="padding: 8px 6px;">ITEM DESCRIPTION</th>
-                  <th style="padding: 8px 4px; width: 30px; text-align: center;">QTY</th>
-                  <th style="padding: 8px 6px; width: 65px; text-align: right;">PRICE</th>
-                  <th style="padding: 8px 6px; width: 75px; text-align: right;">TOTAL</th>
+                  <th style="padding: 8px 6px;">${meta.es("email.order.itemDescription", "ITEM DESCRIPTION")}</th>
+                  <th style="padding: 8px 4px; width: 30px; text-align: center;">${meta.es("email.order.qty", "QTY")}</th>
+                  <th style="padding: 8px 6px; width: 65px; text-align: right;">${meta.es("email.order.price", "PRICE")}</th>
+                  <th style="padding: 8px 6px; width: 75px; text-align: right;">${meta.es("email.order.total", "TOTAL")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -271,16 +292,16 @@ export async function sendCustomerOrderEmail(order: OrderPayload): Promise<void>
               <tr>
                 <td class="mobile-stack" style="width: 48%; vertical-align: top; padding-right: 10px; margin-bottom: 12px;">
                   <div style="background-color: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 10px; font-size: 10.5px;">
-                    <span style="font-size: 8px; font-weight: bold; text-transform: uppercase; color: #64748b; display: block; margin-bottom: 2px; letter-spacing: 0.5px;">PAYMENT METHOD:</span>
+                    <span style="font-size: 8px; font-weight: bold; text-transform: uppercase; color: #64748b; display: block; margin-bottom: 2px; letter-spacing: 0.5px;">${meta.es("email.order.paymentMethod", "PAYMENT METHOD:")}</span>
                     <strong style="color: #0f172a; font-size: 11px;">${paymentMethodName}</strong>
-                    ${trxInfo ? `<div style="color: #C5A880; font-family: monospace; font-size: 9.5px; margin-top: 2px; font-weight: bold;">TrxID: ${trxInfo}</div>` : ""}
+                    ${trxInfo ? `<div style="color: #C5A880; font-family: monospace; font-size: 9.5px; margin-top: 2px; font-weight: bold;">${meta.es("email.order.trxId", "TrxID:")} ${trxInfo}</div>` : ""}
                   </div>
                 </td>
                 
                 <td class="mobile-stack" style="width: 52%; vertical-align: top;">
                   <table style="width: 100%; border-collapse: collapse; font-size: 11px;">
                     <tr>
-                      <td style="padding: 3px 0; color: #64748b;">Subtotal:</td>
+                      <td style="padding: 3px 0; color: #64748b;">${meta.es("email.order.subtotal", "Subtotal:")}</td>
                       <td style="padding: 3px 0; text-align: right; font-family: monospace; color: #1e293b; font-weight: bold;">
                         ${meta.currency}${grossSubtotal.toLocaleString()}
                       </td>
@@ -289,7 +310,7 @@ export async function sendCustomerOrderEmail(order: OrderPayload): Promise<void>
                     ${discountAmount > 0 ? `
                       <tr>
                         <td style="padding: 3px 0; color: #16a34a; font-weight: bold;">
-                          Discount ${couponCode ? `(${couponCode})` : ""}:
+                          ${meta.es("email.order.discount", "Discount")}${couponCode ? ` (${couponCode})` : ""}:
                         </td>
                         <td style="padding: 3px 0; text-align: right; font-family: monospace; color: #16a34a; font-weight: bold;">
                           -${meta.currency}${discountAmount.toLocaleString()}
@@ -298,15 +319,15 @@ export async function sendCustomerOrderEmail(order: OrderPayload): Promise<void>
                     ` : ""}
 
                     <tr>
-                      <td style="padding: 3px 0; color: #64748b;">Delivery Charge:</td>
+                      <td style="padding: 3px 0; color: #64748b;">${meta.es("email.order.deliveryCharge", "Delivery Charge:")}</td>
                       <td style="padding: 3px 0; text-align: right; font-family: monospace; color: #1e293b; font-weight: bold;">
-                        ${shippingCost === 0 ? `<span style="color: #16a34a; font-weight: bold;">FREE</span>` : `+${meta.currency}${shippingCost.toLocaleString()}`}
+                        ${shippingCost === 0 ? `<span style="color: #16a34a; font-weight: bold;">${meta.es("email.order.free", "FREE")}</span>` : `+${meta.currency}${shippingCost.toLocaleString()}`}
                       </td>
                     </tr>
 
                     ${taxCost > 0 ? `
                       <tr>
-                        <td style="padding: 3px 0; color: #64748b;">VAT / Tax:</td>
+                        <td style="padding: 3px 0; color: #64748b;">${meta.es("email.order.vatTax", "VAT / Tax:")}</td>
                         <td style="padding: 3px 0; text-align: right; font-family: monospace; color: #1e293b; font-weight: bold;">
                           +${meta.currency}${taxCost.toLocaleString()}
                         </td>
@@ -315,7 +336,7 @@ export async function sendCustomerOrderEmail(order: OrderPayload): Promise<void>
 
                     ${advancePaid > 0 ? `
                       <tr>
-                        <td style="padding: 3px 0; color: #15803d; font-weight: bold;">Advance Paid:</td>
+                        <td style="padding: 3px 0; color: #15803d; font-weight: bold;">${meta.es("email.order.advancePaid", "Advance Paid:")}</td>
                         <td style="padding: 3px 0; text-align: right; font-family: monospace; color: #15803d; font-weight: bold;">
                           -${meta.currency}${advancePaid.toLocaleString()}
                         </td>
@@ -324,7 +345,7 @@ export async function sendCustomerOrderEmail(order: OrderPayload): Promise<void>
 
                     <tr style="border-top: 2px solid #0f172a;">
                       <td style="padding: 6px 0 0 0; font-size: 12px; font-weight: bold; color: #0f172a; text-transform: uppercase;">
-                        Total Payable:
+                        ${meta.es("email.order.totalPayable", "Total Payable:")}
                       </td>
                       <td class="mobile-text-lg" style="padding: 6px 0 0 0; text-align: right; font-family: monospace; font-size: 16px; font-weight: bold; color: #C5A880;">
                         ${meta.currency}${finalTotal.toLocaleString()}
@@ -338,9 +359,9 @@ export async function sendCustomerOrderEmail(order: OrderPayload): Promise<void>
 
           <!-- Footer Notice -->
           <div class="mobile-padding" style="background-color: #f8fafc; padding: 14px 20px; text-align: center; border-top: 1px solid #e2e8f0; font-size: 10px; color: #64748b;">
-            <p style="margin: 0 0 3px 0; font-weight: bold; color: #1e293b;">Thank you for shopping with ${meta.storeName}!</p>
+            <p style="margin: 0 0 3px 0; font-weight: bold; color: #1e293b;">${meta.es("email.order.footerThanks", "Thank you for shopping with {store}!", { store: meta.storeName })}</p>
             <p style="margin: 0; font-size: 9.5px; line-height: 1.4;">
-              For inquiries, contact: <a href="mailto:${meta.supportEmail}" style="color: #C5A880; text-decoration: none; font-weight: bold;">${meta.supportEmail}</a> &bull; ${meta.contactPhone}
+              ${meta.es("email.order.footerContact", "For inquiries, contact:")} <a href="mailto:${meta.supportEmail}" style="color: #C5A880; text-decoration: none; font-weight: bold;">${meta.supportEmail}</a> &bull; ${meta.contactPhone}
             </p>
           </div>
 
@@ -351,7 +372,7 @@ export async function sendCustomerOrderEmail(order: OrderPayload): Promise<void>
 
     await dispatchEmail({
       to: order.email,
-      subject: `Order Confirmed #${order.id} | ${meta.storeName}`,
+      subject: meta.es("email.order.subject", "Order Confirmed #{id} | {store}", { id: order.id, store: meta.storeName }),
       html: htmlInvoice,
       fromName: meta.storeName,
       fromAddress: (await getEmailDeliveryConfig()).fromAddress,
@@ -425,23 +446,23 @@ export async function sendOrderStatusUpdateEmail(
         <h1 style="color: #0f172a; letter-spacing: 2px; text-transform: uppercase; font-size: 16px; text-align: center; margin-top: 0;">${meta.storeName}</h1>
         <hr style="border: 0; border-top: 1px solid #e2e8f0; margin: 15px 0;" />
         
-        <h2 style="font-size: 14px; color: #0f172a; font-weight: bold; text-align: center; margin-bottom: 6px;">Order #${orderId} Status Updated</h2>
-        <p style="font-size: 11.5px; color: #64748b; line-height: 1.5; text-align: center; margin-top: 0;">Dear <strong>${patronName}</strong>, your shipment status has been updated in our system.</p>
+        <h2 style="font-size: 14px; color: #0f172a; font-weight: bold; text-align: center; margin-bottom: 6px;">${meta.es("email.status.heading", "Order #{id} Status Updated", { id: orderId })}</h2>
+        <p style="font-size: 11.5px; color: #64748b; line-height: 1.5; text-align: center; margin-top: 0;">${meta.es("email.status.greeting", "Dear {name}, your shipment status has been updated in our system.", { name: patronName })}</p>
 
         <div style="background-color: #f8fafc; padding: 16px; border-radius: 12px; margin: 20px 0; text-align: center; border: 1px solid #e2e8f0;">
-          <span style="font-size: 8.5px; text-transform: uppercase; letter-spacing: 1px; color: #64748b; display: block; margin-bottom: 4px; font-weight: bold;">SHIPMENT STATUS:</span>
+          <span style="font-size: 8.5px; text-transform: uppercase; letter-spacing: 1px; color: #64748b; display: block; margin-bottom: 4px; font-weight: bold;">${meta.es("email.status.label", "SHIPMENT STATUS:")}</span>
           <span style="font-size: 16px; font-weight: bold; color: ${color}; text-transform: uppercase; letter-spacing: 1px;">${newStatus}</span>
         </div>
 
         <p style="font-size: 10.5px; color: #64748b; text-align: center; margin: 15px 0 0 0; line-height: 1.4;">
-          Track your live delivery status anytime by logging into your member account.
+          ${meta.es("email.status.trackHint", "Track your live delivery status anytime by logging into your member account.")}
         </p>
       </div>
     `;
 
     await dispatchEmail({
       to: email,
-      subject: `Order #${orderId} Status: ${newStatus} | ${meta.storeName}`,
+      subject: meta.es("email.status.subject", "Order #{id} Status: {status} | {store}", { id: orderId, status: newStatus, store: meta.storeName }),
       html: htmlContent,
       fromName: meta.storeName,
       fromAddress: (await getEmailDeliveryConfig()).fromAddress,
@@ -495,20 +516,20 @@ export async function sendBackInStockEmail(
         <h1 style="color: #0f172a; letter-spacing: 2px; text-transform: uppercase; font-size: 16px; text-align: center; margin-top: 0;">${meta.storeName}</h1>
         <hr style="border: 0; border-top: 1px solid #e2e8f0; margin: 15px 0;" />
 
-        <h2 style="font-size: 14px; color: #0f172a; text-align: center; font-weight: bold; margin-bottom: 6px;">Back in Stock Notification</h2>
+        <h2 style="font-size: 14px; color: #0f172a; text-align: center; font-weight: bold; margin-bottom: 6px;">${meta.es("email.backInStock.heading", "Back in Stock Notification")}</h2>
         <p style="font-size: 11.5px; color: #64748b; line-height: 1.5; text-align: center; margin-top: 0;">
-          The item you requested on our waitlist is now back in stock!
+          ${meta.es("email.backInStock.body", "The item you requested on our waitlist is now back in stock!")}
         </p>
 
         <div style="background-color: #f8fafc; padding: 16px; border-radius: 12px; margin: 20px 0; text-align: center; border: 1px solid #e2e8f0;">
           <img src="${productImage}" alt="${safeTitle}" style="width: 120px; height: 140px; object-fit: cover; border-radius: 8px; margin-bottom: 10px;" />
           <h3 style="color: #0f172a; font-size: 13px; margin: 4px 0;">${safeTitle}</h3>
-          ${safeVariant || safeSize ? `<p style="color: #C5A880; font-size: 10.5px; margin: 3px 0; font-weight: bold;">${safeVariant} ${safeSize ? '· Size ' + safeSize : ''}</p>` : ''}
+          ${safeVariant || safeSize ? `<p style="color: #C5A880; font-size: 10.5px; margin: 3px 0; font-weight: bold;">${safeVariant} ${safeSize ? '· ' + meta.es("email.backInStock.sizePrefix", "Size") + ' ' + safeSize : ''}</p>` : ''}
         </div>
 
         <div style="text-align: center; margin-top: 20px;">
           <a href="${productUrl}" style="background-color: #C5A880; color: #000000; padding: 10px 24px; text-decoration: none; font-weight: bold; font-size: 10px; text-transform: uppercase; letter-spacing: 1.5px; border-radius: 8px; display: inline-block;">
-            Order Now ➔
+            ${meta.es("email.backInStock.cta", "Order Now ➔")}
           </a>
         </div>
       </div>
@@ -516,7 +537,7 @@ export async function sendBackInStockEmail(
 
     await dispatchEmail({
       to: email,
-      subject: `Back in Stock: ${productTitle} | ${meta.storeName}`,
+      subject: meta.es("email.backInStock.subject", "Back in Stock: {title} | {store}", { title: productTitle, store: meta.storeName }),
       html: htmlContent,
       fromName: meta.storeName,
       fromAddress: (await getEmailDeliveryConfig()).fromAddress,

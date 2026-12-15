@@ -447,7 +447,7 @@ export function QuickViewModal() {
                   onClick={closeQuickView}
                   className="text-[var(--gold)] hover:underline flex items-center gap-1"
                 >
-                  Full Details <ArrowRight size={10} />
+                  {t("product.fullDetails", "Full Details")} <ArrowRight size={10} />
                 </Link>
               </div>
             </div>

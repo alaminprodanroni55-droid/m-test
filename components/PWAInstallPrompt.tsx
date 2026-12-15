@@ -120,7 +120,7 @@ export function PWAInstallPrompt() {
           type="button"
           onClick={handleDismiss}
           className="absolute top-2.5 right-2.5 text-[var(--muted)] hover:text-[var(--text)] p-1 cursor-pointer transition-colors"
-          aria-label="Close Install Prompt"
+          aria-label={t("pwa.close_prompt", "Close Install Prompt")}
         >
           <X size={14} />
         </button>

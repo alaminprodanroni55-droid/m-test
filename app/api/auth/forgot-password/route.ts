@@ -14,6 +14,7 @@ import { getEmailDeliveryConfig } from "@/lib/secure-settings";
 import { dispatchEmail } from "@/lib/notifications";
 import { getSiteBaseUrl } from "@/lib/siteUrl";
 import { getCachedStoreSettings } from "@/lib/cachedData";
+import { createEmailStringResolver } from "@/lib/emailI18n";
 
 const ForgotSchema = z.object({
   email: z.string().email("Invalid email address"),
@@ -65,18 +66,19 @@ export async function POST(req: NextRequest) {
 
     const [baseUrl, settings] = await Promise.all([getSiteBaseUrl(), getCachedStoreSettings()]);
     const storeName = settings?.storeName || "Maison";
+    const es = createEmailStringResolver(settings?.uiStringOverrides);
     const resetUrl = `${baseUrl}/account?reset=${token}`;
 
     try {
       await dispatchEmail({
         to: cleanEmail,
-        subject: `Reset your ${storeName} password`,
+        subject: es("email.passwordReset.subject", "Reset your {store} password", { store: storeName }),
         html: [
-          `<p>Hello,</p>`,
-          `<p>We received a request to reset the password for your ${storeName} account.</p>`,
-          `<p><a href="${resetUrl}">Choose a new password</a> — this link is valid for 30 minutes and can be used once.</p>`,
-          `<p>If you did not request this, you can safely ignore this email; your current password keeps working.</p>`,
-          `<p style="color:#888;font-size:12px">This is an automated message from ${storeName}.</p>`,
+          `<p>${es("email.passwordReset.hello", "Hello,")}</p>`,
+          `<p>${es("email.passwordReset.received", "We received a request to reset the password for your {store} account.", { store: storeName })}</p>`,
+          `<p><a href="${resetUrl}">${es("email.passwordReset.cta", "Choose a new password")}</a> — ${es("email.passwordReset.linkValidity", "this link is valid for 30 minutes and can be used once.")}</p>`,
+          `<p>${es("email.passwordReset.notRequested", "If you did not request this, you can safely ignore this email; your current password keeps working.")}</p>`,
+          `<p style="color:#888;font-size:12px">${es("email.passwordReset.automated", "This is an automated message from {store}.", { store: storeName })}</p>`,
         ].join(""),
         fromName: emailConfig.fromName || storeName,
         fromAddress: emailConfig.fromAddress,
