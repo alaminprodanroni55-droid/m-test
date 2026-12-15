@@ -69,8 +69,8 @@ export async function GET() {
 
     const { user } = auth;
 
-    // Fetch the user's addresses and orders in parallel.
-    const [addresses, orders] = await Promise.all([
+    // Fetch the user's addresses, orders, and wallet ledger in parallel.
+    const [addresses, orders, walletTransactions] = await Promise.all([
       prisma.address.findMany({
         where: { userId: user.id },
         orderBy: { id: "desc" },
@@ -78,6 +78,11 @@ export async function GET() {
       prisma.order.findMany({
         where: { email: { equals: user.email!, mode: "insensitive" } },
         orderBy: { date: "desc" },
+      }),
+      prisma.walletTransaction.findMany({
+        where: { userId: user.id },
+        orderBy: { createdAt: "desc" },
+        take: 20,
       }),
     ]);
 
@@ -89,6 +94,7 @@ export async function GET() {
       demoProtected: isDemoAccountEmail(user.email),
       addresses,
       orders,
+      walletTransactions,
     });
   } catch (error) {
     return handleApiError(error, "Fetch Patron Profile");

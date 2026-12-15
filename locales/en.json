@@ -1419,6 +1419,8 @@
       "avatarSuccess": "Profile picture updated successfully.",
       "avatarFailed": "Failed to upload avatar.",
       "avatarConnection": "Connection error during upload.",
+      "avatarPersistFailed": "Photo uploaded but could not be saved to your profile. Please try again.",
+      "passwordSuccessSignOut": "Your password has been updated securely. You will now be signed out — please log in with your new password.",
       "saveSuccess": "Profile information updated successfully.",
       "saveFailed": "Failed to save profile changes.",
       "saveFailedGeneric": "Failed to save changes.",
@@ -1459,6 +1461,9 @@
       "contactSupport": "Contact Concierge Support",
       "doneReviewing": "Done Reviewing",
       "track": "Track",
+      "reorder": "Reorder",
+      "reorderSuccess": "{count} item(s) from order #{id} were added to your cart.",
+      "reorderUnavailable": "These items are no longer available and could not be added to your cart.",
       "noMatches": "No matching orders found.",
       "status": {
         "Ordered": "Ordered",
@@ -1484,6 +1489,8 @@
       "modalTitle": "Add New Address",
       "editTitle": "Edit Address",
       "shippingOption": "Shipping Address",
+      "billingOption": "Billing Address",
+      "addressType": "Address Type",
       "recipient": "Recipient Name",
       "recipientPlaceholder": "e.g. John Doe",
       "street": "Street Address",
@@ -1521,7 +1528,9 @@
       "rulesTitle": "How {store} Wallet Credits Work",
       "rule1": "Your wallet balance is linked directly to your registered email account ({email}).",
       "rule2": "On the checkout page, toggle \"Apply {store} Wallet Credits\" to automatically deduct your credits from the payable total.",
-      "rule3": "Refunds, welcome registration bonuses, or cashback credits are added automatically to this wallet."
+      "rule3": "Refunds, welcome registration bonuses, or cashback credits are added automatically to this wallet.",
+      "ledgerTitle": "Recent Wallet Activity",
+      "ledgerEmpty": "No wallet activity yet — bonuses, cashback, refunds, and credit usage will appear here."
     }
   },
   "blog": {

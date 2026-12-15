@@ -16,6 +16,7 @@ import { cookies } from "next/headers";
 import { isDemoAccountEmail } from "@/lib/demo-guard";
 import type { Address } from "./tabs/AddressesTab";
 import type { Order } from "./tabs/OrdersTab";
+import type { WalletTx } from "./tabs/WalletTab";
 
 // Account data is session-bound, so the page must not be statically cached.
 export const dynamic = "force-dynamic";
@@ -37,6 +38,7 @@ export default async function AccountPage() {
   let initialBalance = 0;
   let initialAddresses: Address[] = [];
   let initialOrders: Order[] = [];
+  let initialWalletTransactions: WalletTx[] = [];
 
   // Pre-fetch patron data server-side so the client renders with real values
   // on the first paint (no loading flash).
@@ -49,6 +51,7 @@ export default async function AccountPage() {
         where: { email: cleanEmail },
         include: {
           addresses: { orderBy: { id: "desc" } },
+          transactions: { orderBy: { createdAt: "desc" }, take: 20 },
         },
       });
 
@@ -91,6 +94,15 @@ export default async function AccountPage() {
           city: o.city,
           postcode: o.postcode,
         }));
+
+        initialWalletTransactions = (user.transactions || []).map((tx) => ({
+          id: tx.id,
+          amount: tx.amount,
+          type: tx.type,
+          reason: tx.reason,
+          orderId: tx.orderId,
+          date: formatLocalizedDate(tx.createdAt, cookieLang),
+        }));
       }
     } catch (e) {
       // Non-fatal: AccountClient will retry the fetch on the client side.
@@ -104,6 +116,7 @@ export default async function AccountPage() {
       initialBalance={initialBalance}
       initialAddresses={initialAddresses}
       initialOrders={initialOrders}
+      initialWalletTransactions={initialWalletTransactions}
     />
   );
 }

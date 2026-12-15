@@ -19,12 +19,22 @@ export interface WalletConfig {
   welcomeBonusAmount: number;
 }
 
+export interface WalletTx {
+  id: string;
+  amount: number;
+  type: "CREDIT" | "DEBIT" | string;
+  reason: string;
+  orderId?: string | null;
+  date: string;
+}
+
 interface WalletTabProps {
   balance: number;
   currency: string;
   storeName: string;
   walletConfig: WalletConfig;
   userEmail: string;
+  transactions?: WalletTx[];
 }
 
 export default function WalletTab({
@@ -33,6 +43,7 @@ export default function WalletTab({
   storeName,
   walletConfig,
   userEmail,
+  transactions = [],
 }: WalletTabProps) {
   const { t } = useTranslation();
 
@@ -119,6 +130,35 @@ export default function WalletTab({
           )}
         </>
       )}
+
+      {/* Recent wallet activity ledger, newest first. */}
+      <div className="p-5 border border-[var(--border)] rounded-2xl bg-[var(--card-bg)] mb-6">
+        <div className="flex items-center gap-2 text-[var(--gold)] font-bold text-xs uppercase tracking-wider pb-3 border-b border-[var(--border)]/50">
+          <ShieldCheck size={16} />
+          <span>{t("account.wallet.ledgerTitle", "Recent Wallet Activity")}</span>
+        </div>
+
+        {transactions.length > 0 ? (
+          <ul className="divide-y divide-[var(--border)]/40">
+            {transactions.map((tx) => (
+              <li key={tx.id} className="flex justify-between items-center gap-3 py-2.5">
+                <div className="min-w-0">
+                  <span className="block text-[11px] text-[var(--text)] font-medium truncate">{tx.reason}</span>
+                  <span className="block text-[9px] text-[var(--muted)] font-mono">{tx.date}</span>
+                </div>
+                <span className={`font-mono text-xs font-bold shrink-0 ${tx.type === "DEBIT" ? "text-red-500" : "text-green-600"}`}>
+                  {tx.type === "DEBIT" ? "−" : "+"}
+                  {currency}{Math.abs(tx.amount).toFixed(2)}
+                </span>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="text-[11px] text-[var(--muted)] font-light py-4 text-center">
+            {t("account.wallet.ledgerEmpty", "No wallet activity yet — bonuses, cashback, refunds, and credit usage will appear here.")}
+          </p>
+        )}
+      </div>
 
       {/* Rules and information section explaining how the wallet system works */}
       <div className="p-5 border border-[var(--border)] rounded-2xl bg-[var(--bg)]/30 space-y-3">
