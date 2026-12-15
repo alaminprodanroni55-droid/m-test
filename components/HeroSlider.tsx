@@ -13,7 +13,6 @@ import type { FC} from "react";
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { DEMO_HERO_SLIDES } from "@/lib/demoData";
 import { ChevronLeft, ChevronRight, Volume2, VolumeX, Play } from "lucide-react";
 import { useTranslation } from "@/context/LanguageContext";
 import { useProducts } from "@/context/ProductsContext";
@@ -78,24 +77,12 @@ export const HeroSlider: FC<HeroSliderProps> = ({ initialSlides }): JSX.Element 
   const { storeSettings } = useProducts();
   const brandName = storeSettings?.storeName || "Maison";
 
-  // Initialize slides from props (the server always provides an array — demo
-  // slides on outage, an empty array when the admin intentionally emptied the
-  // slider), then localStorage cache, then demo fallback.
-  const [slides, setSlides] = useState<Slide[]>(() => {
-    if (Array.isArray(initialSlides)) return initialSlides;
-    if (typeof window !== "undefined") {
-      const cached = localStorage.getItem("maison_cached_hero_slides");
-      if (cached) {
-        try {
-          const parsed = JSON.parse(cached);
-          if (Array.isArray(parsed)) return parsed;
-        } catch (e) {
-          console.warn("[HeroSlider] Error parsing cached hero slides:", e);
-        }
-      }
-    }
-    return DEMO_HERO_SLIDES as Slide[];
-  });
+  // Initialize slides from props — the server (revalidate: 60s) is the single
+  // source of truth: demo slides on outage, an empty array when the admin
+  // intentionally emptied the slider.
+  const [slides, setSlides] = useState<Slide[]>(() =>
+    Array.isArray(initialSlides) ? initialSlides : []
+  );
 
   const [current, setCurrent] = useState<number>(0);
   const [isMuted, setIsMuted] = useState<boolean>(true);
@@ -160,28 +147,6 @@ export const HeroSlider: FC<HeroSliderProps> = ({ initialSlides }): JSX.Element 
       }
     }
   }, [initialSlides]);
-
-  // Fetch live hero slides from the API (empty arrays are honored as-is).
-  useEffect(() => {
-    const fetchHeroSlides = async () => {
-      try {
-        const res = await fetch("/api/hero-slides");
-        if (res.ok) {
-          const data = await res.json();
-          if (Array.isArray(data)) {
-            setSlides(data);
-            if (typeof window !== "undefined") {
-              localStorage.setItem("maison_cached_hero_slides", JSON.stringify(data));
-            }
-          }
-        }
-      } catch (err) {
-        console.error("Hero slides fetch error:", err);
-      }
-    };
-
-    void fetchHeroSlides();
-  }, []);
 
   const nextSlide = useCallback((): void => {
     setCurrent((prev) => (prev === slides.length - 1 ? 0 : prev + 1));
@@ -405,9 +370,17 @@ export const HeroSlider: FC<HeroSliderProps> = ({ initialSlides }): JSX.Element 
                 {localizeText(slide, language, "subtitle", slide.subtitle)}
               </span>
               <div className="luxe-hairline w-14 mt-4 animate-luxury-fadeup [animation-delay:0.3s]" />
-              <h1 className="font-serif text-3xl md:text-5xl lg:text-6xl text-white font-normal leading-[1.15] mt-4 whitespace-pre-line animate-luxury-fadeup [animation-delay:0.4s] tracking-[0.01em]">
-                {localizeText(slide, language, "title", slide.title)}
-              </h1>
+              {/* One h1 per page: the active slide carries it; inactive
+                  slides render their title as a secondary heading. */}
+              {isActive ? (
+                <h1 className="font-serif text-3xl md:text-5xl lg:text-6xl text-white font-normal leading-[1.15] mt-4 whitespace-pre-line animate-luxury-fadeup [animation-delay:0.4s] tracking-[0.01em]">
+                  {localizeText(slide, language, "title", slide.title)}
+                </h1>
+              ) : (
+                <h2 className="font-serif text-3xl md:text-5xl lg:text-6xl text-white font-normal leading-[1.15] mt-4 whitespace-pre-line animate-luxury-fadeup [animation-delay:0.4s] tracking-[0.01em]">
+                  {localizeText(slide, language, "title", slide.title)}
+                </h2>
+              )}
               <div className="mt-6 md:mt-8">
                 {/* Magnetic luxury button attraction */}
                 <MagneticButton strength={0.3} maxDisplacement={14}>

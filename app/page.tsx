@@ -10,6 +10,7 @@ import HomeClient from "./HomeClient";
 import { getCachedProducts, getCachedStoreSettings, getCachedLookbooks } from "@/lib/cachedData";
 import { prisma } from "@/lib/prisma";
 import { DEFAULT_HOMEPAGE_SECTIONS } from "@/lib/constants";
+import { sanitizeHomepageLayout } from "@/lib/homepage-layout";
 import { PRODUCTS_DATA, BLOG_POSTS } from "@/lib/data";
 import { getStoreStats } from "@/lib/stats";
 import { DEMO_HERO_SLIDES, DEMO_PRESS_LOGOS, DEMO_LOOKBOOK } from "@/lib/demoData";
@@ -132,14 +133,17 @@ export default async function HomePage() {
     );
   }
 
-  // Resolve section layout hierarchy from database preferences or fall back to the default sequence.
+  // Resolve the section layout through the shared sanitizer so hand-edited or
+  // legacy DB values can never inject unknown sections, drop newly introduced
+  // defaults, or honor malformed enabled flags.
   let layoutOrder: AdminHomeSection[] = DEFAULT_HOMEPAGE_SECTIONS;
   if (dbSetting && dbSetting.homepageLayout) {
     try {
-      layoutOrder =
+      const parsed: unknown =
         typeof dbSetting.homepageLayout === "string"
           ? JSON.parse(dbSetting.homepageLayout)
-          : (dbSetting.homepageLayout as unknown as AdminHomeSection[]);
+          : dbSetting.homepageLayout;
+      layoutOrder = sanitizeHomepageLayout(parsed);
     } catch (_parseError) {
       layoutOrder = DEFAULT_HOMEPAGE_SECTIONS;
     }
