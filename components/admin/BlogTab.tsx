@@ -9,10 +9,12 @@
 "use client";
 
 import React, { useState, useMemo } from "react";
-import { Plus, Search, BookOpen, ExternalLink, Trash2, Edit3 } from "lucide-react";
+import { Plus, Search, BookOpen, ExternalLink, Trash2, Edit3, Globe } from "lucide-react";
 import Link from "next/link";
 
 import AdminEmptyState from "@/components/admin/AdminEmptyState";
+import BlogTranslationsModal from "@/components/admin/BlogTranslationsModal";
+import type { TranslatableBlogPost } from "@/components/admin/BlogTranslationsModal";
 
 type BlogPost = {
   id: string;
@@ -23,6 +25,7 @@ type BlogPost = {
   status?: string;
   date?: string;
   content?: string;
+  translations?: unknown;
 };
 
 type BlogTabProps = {
@@ -32,6 +35,7 @@ type BlogTabProps = {
   isLoadingBlog: boolean;
   resetBlogForm: () => void;
   setIsBlogModalOpen: React.Dispatch<React.SetStateAction<boolean>>;
+  refetchBlogPosts?: () => void;
 };
 
 export default function BlogTab({
@@ -41,10 +45,12 @@ export default function BlogTab({
   isLoadingBlog,
   resetBlogForm,
   setIsBlogModalOpen,
+  refetchBlogPosts,
 }: BlogTabProps) {
   // State for search and category filtering.
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("All");
+  const [translationsPost, setTranslationsPost] = useState<TranslatableBlogPost | null>(null);
 
   // Derive the list of unique categories from all blog posts.
   const categories = useMemo(() => {
@@ -202,6 +208,14 @@ export default function BlogTab({
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
+                    onClick={() => setTranslationsPost(post)}
+                    className="px-2.5 py-1 border border-[var(--border)] hover:border-[var(--gold)] bg-[var(--card-bg)] text-[var(--muted)] hover:text-[var(--gold)] text-[8.5px] uppercase font-bold tracking-wider rounded-lg transition-all cursor-pointer active:scale-95 flex items-center gap-1"
+                    title="Manage per-language translations"
+                  >
+                    <Globe size={10} /> Translate
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => handleEditBlogPost(post)}
                     className="px-2.5 py-1 border border-[var(--gold)]/30 hover:border-[var(--gold)] bg-[var(--card-bg)] text-[var(--gold)] text-[8.5px] uppercase font-bold tracking-wider rounded-lg transition-all cursor-pointer shadow-sm active:scale-95 flex items-center gap-1"
                   >
@@ -233,6 +247,14 @@ export default function BlogTab({
           onAction={searchQuery ? () => setSearchQuery("") : undefined}
         />
       )}
+
+      {/* Per-article translations modal */}
+      <BlogTranslationsModal
+        open={translationsPost !== null}
+        onClose={() => setTranslationsPost(null)}
+        post={translationsPost}
+        onSaved={refetchBlogPosts}
+      />
     </div>
   );
 }
