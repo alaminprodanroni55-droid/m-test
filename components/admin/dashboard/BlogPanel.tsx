@@ -16,6 +16,7 @@ export const BlogPanel = ({ active }: { active: boolean }) => {
     isLoadingBlog,
     isBlogModalOpen,
     setIsBlogModalOpen,
+    fetchBlogPosts,
     blogTitle,
     setBlogTitle,
     blogCategory,
@@ -49,6 +50,7 @@ export const BlogPanel = ({ active }: { active: boolean }) => {
         isLoadingBlog={isLoadingBlog}
         resetBlogForm={resetBlogForm}
         setIsBlogModalOpen={setIsBlogModalOpen}
+        refetchBlogPosts={fetchBlogPosts}
       />
 
       {isBlogModalOpen && (

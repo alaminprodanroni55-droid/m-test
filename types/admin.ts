@@ -122,6 +122,7 @@ export interface AdminBlogPost {
   status?: string;
   date?: string;
   content?: string;
+  translations?: unknown;
 }
 
 export interface AdminCoupon {
