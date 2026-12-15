@@ -59,25 +59,38 @@ export const Header: FC = (): JSX.Element => {
   const [pulseBag, setPulseBag] = useState<boolean>(false);
   const [pulseWishlist, setPulseWishlist] = useState<boolean>(false);
 
-  const [mounted, setMounted] = useState<boolean>(false);
-  const [visible, setVisible] = useState<boolean>(true);
-
   const prevScrollPos = useRef<number>(0);
   const isHomePage = pathname === "/";
   const isTransparentHero = isHomePage && !isScrolled;
 
+  const [mounted, setMounted] = useState<boolean>(false);
+  const [visible, setVisible] = useState<boolean>(true);
+
+  // localStorage can only be read after mount — reading it during the first
+  // render would diverge from the server HTML and break hydration.
+  const [cachedNavConfig, setCachedNavConfig] = useState<unknown>(null);
+
   useEffect(() => {
     setMounted(true);
+    try {
+      const cached = localStorage.getItem("maison_cached_settings");
+      if (cached) {
+        const parsedCache = JSON.parse(cached);
+        if (parsedCache?.headerNavConfig) {
+          setCachedNavConfig(parsedCache.headerNavConfig);
+        }
+      }
+    } catch (_e) {}
   }, []);
 
   useEffect(() => {
     if (mobileMenuOpen || searchOpen) {
       document.body.style.overflow = "hidden";
     } else {
-      document.body.style.overflow = "unset";
+      document.body.style.overflow = "";
     }
     return () => {
-      document.body.style.overflow = "unset";
+      document.body.style.overflow = "";
     };
   }, [mobileMenuOpen, searchOpen]);
 
@@ -109,22 +122,10 @@ export const Header: FC = (): JSX.Element => {
     }
   }, [totalItems]);
 
-  // Resolve navigation links from store settings with instant localStorage fallback.
+  // Resolve navigation links from store settings with post-mount localStorage
+  // fallback for near-instant display on repeat visits.
   const allNavLinks = useMemo<DynamicHeaderLink[]>(() => {
-    let rawNav = storeSettings?.headerNavConfig;
-
-    // If not yet loaded from context, read from localStorage for zero-lag display.
-    if (!rawNav && typeof window !== "undefined") {
-      try {
-        const cached = localStorage.getItem("maison_cached_settings");
-        if (cached) {
-          const parsedCache = JSON.parse(cached);
-          if (parsedCache?.headerNavConfig) {
-            rawNav = parsedCache.headerNavConfig;
-          }
-        }
-      } catch (_e) {}
-    }
+    let rawNav = storeSettings?.headerNavConfig || cachedNavConfig;
 
     if (rawNav) {
       try {
@@ -147,7 +148,7 @@ export const Header: FC = (): JSX.Element => {
       { label: t("header.contact", "Contact Us"), href: "/contact", openInNewTab: false },
       { label: t("header.faqs_care", "FAQs & Care"), href: "/faq", openInNewTab: false },
     ];
-  }, [storeSettings, t, language]);
+  }, [storeSettings, t, language, cachedNavConfig]);
 
   // Hide-on-scroll-down / reveal-on-scroll-up behavior.
   useEffect(() => {
@@ -156,7 +157,7 @@ export const Header: FC = (): JSX.Element => {
     const handleScroll = (): void => {
       if (!ticking) {
         window.requestAnimationFrame(() => {
-          const currentScrollPos = window.pageYOffset || document.documentElement.scrollTop || window.scrollY || 0;
+          const currentScrollPos = window.scrollY || document.documentElement.scrollTop || 0;
           const maxScrollable = document.documentElement.scrollHeight - window.innerHeight;
 
           if (currentScrollPos < 0 || currentScrollPos > maxScrollable) {
@@ -186,6 +187,9 @@ export const Header: FC = (): JSX.Element => {
             if (Math.abs(delta) > 5) {
               if (delta < 0) {
                 setVisible(true);
+                // The popover is anchored to the viewport, so any scroll
+                // leaves it misaligned — close it on either direction.
+                setActiveDropdown(null);
               } else if (delta > 0 && currentScrollPos > 60) {
                 setVisible(false);
                 setActiveDropdown(null);

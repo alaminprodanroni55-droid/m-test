@@ -36,6 +36,8 @@ export default function DesktopNavLinks({ links, activeIndex, onOpenDropdown, on
                     <button
                       type="button"
                       onClick={(e) => onOpenDropdown(idx, e)}
+                      aria-haspopup="true"
+                      aria-expanded={isDropdownActive}
                       className={`relative flex items-center gap-1 transition-colors cursor-pointer hover:text-[var(--gold)] ${
                         pathname === link.href ? "text-[var(--gold)] font-bold" : ""
                       }`}

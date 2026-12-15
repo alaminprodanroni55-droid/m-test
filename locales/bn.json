@@ -62,7 +62,8 @@
     "voice_listening_toast": "শুনছি... পণ্যের নাম বা SKU বলুন।",
     "voice_recognized": "চিহ্নিত: \"{speech}\"",
     "voice_mic_error": "মাইক্রোফোন ত্রুটি বা কোনো কথা শনাক্ত হয়নি।",
-    "voice_mic_init_error": "মাইক্রোফোন চালু করতে ত্রুটি।"
+    "voice_mic_init_error": "মাইক্রোফোন চালু করতে ত্রুটি।",
+    "toggle_submenu": "সাব-মেনু খুলুন বা বন্ধ করুন"
   },
   "product": {
     "add_to_bag": "ব্যাগে যোগ করুন",

@@ -62,7 +62,8 @@
     "voice_listening_toast": "Listening... Speak product name or SKU.",
     "voice_recognized": "Recognized: \"{speech}\"",
     "voice_mic_error": "Microphone error or no speech detected.",
-    "voice_mic_init_error": "Microphone initialization error."
+    "voice_mic_init_error": "Microphone initialization error.",
+    "toggle_submenu": "Toggle sub-menu"
   },
   "product": {
     "add_to_bag": "Add to Shopping Bag",
