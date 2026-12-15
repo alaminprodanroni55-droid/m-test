@@ -11,7 +11,7 @@
 
 import React, { useState, useMemo } from "react";
 import type { Product } from "@/types/ecommerce";
-import { Search, Upload, Trash2, Sparkles, Tag } from "lucide-react";
+import { Search, Upload, Trash2, Sparkles, Tag, Pencil, X } from "lucide-react";
 
 import AdminEmptyState from "@/components/admin/AdminEmptyState";
 
@@ -28,6 +28,7 @@ interface LookbookItem {
 interface LookbookTabProps {
   handleCreateLookbook: (e: React.FormEvent) => void;
   handleDeleteLookbook: (id: string) => void;
+  handleEditLookbook: (look: LookbookItem) => void;
   handleLookbookImageUpload: (e: React.ChangeEvent<HTMLInputElement>) => void;
   isLoadingLookbook: boolean;
   isUploadingLookImg: boolean;
@@ -45,11 +46,14 @@ interface LookbookTabProps {
   setNewLookTitle: (value: string) => void;
   toggleProductSelection: (id: number) => void;
   products: Product[];
+  editingLook: LookbookItem | null;
+  resetLookForm: () => void;
 }
 
 export default function LookbookTab({
   handleCreateLookbook,
   handleDeleteLookbook,
+  handleEditLookbook,
   handleLookbookImageUpload,
   isLoadingLookbook,
   isUploadingLookImg,
@@ -67,10 +71,25 @@ export default function LookbookTab({
   setNewLookTitle,
   toggleProductSelection,
   products = [],
+  editingLook,
+  resetLookForm,
 }: LookbookTabProps) {
   // State for product search and filtering within the tagger.
   const [prodSearchQuery, setProdSearchQuery] = useState("");
   const [showOnlySelected, setShowOnlySelected] = useState(false);
+  // State for searching the published looks list.
+  const [lookSearchQuery, setLookSearchQuery] = useState("");
+
+  const filteredLooks = useMemo(() => {
+    const query = lookSearchQuery.toLowerCase().trim();
+    if (!query) return lookbookList;
+    return lookbookList.filter(
+      (look) =>
+        look.title.toLowerCase().includes(query) ||
+        look.category.toLowerCase().includes(query) ||
+        look.description.toLowerCase().includes(query)
+    );
+  }, [lookbookList, lookSearchQuery]);
 
   // Filter products based on search query and selected-only toggle.
   // Search matches against title, SKU, ID, and category.
@@ -106,11 +125,20 @@ export default function LookbookTab({
             Editorial Lookbook Architect
           </span>
           <h3 className="font-serif text-lg text-[var(--text)] font-semibold">
-            Create Lookbook Editorial
+            {editingLook ? "Update Lookbook Editorial" : "Create Lookbook Editorial"}
           </h3>
           <p className="text-xs text-[var(--muted)] font-light mt-0.5">
             Create handcrafted outfit sets and tag multiple catalog products for a complete lookbook editorial.
           </p>
+          {editingLook && (
+            <button
+              type="button"
+              onClick={resetLookForm}
+              className="mt-2 inline-flex items-center gap-1 text-[8.5px] uppercase font-bold tracking-wider text-[var(--muted)] hover:text-[var(--gold)] border border-[var(--border)] hover:border-[var(--gold)] px-2.5 py-1 rounded-lg transition-all cursor-pointer"
+            >
+              <X size={10} /> Cancel Editing &ldquo;{editingLook.title}&rdquo;
+            </button>
+          )}
         </div>
 
         <form onSubmit={handleCreateLookbook} className="flex flex-col gap-4 text-xs font-sans">
@@ -345,7 +373,7 @@ export default function LookbookTab({
             type="submit"
             className="w-full py-3.5 bg-[var(--gold)] text-black hover:bg-white font-bold uppercase tracking-widest text-[9.5px] rounded-2xl transition-all cursor-pointer mt-2 shadow-md active:scale-95 border border-transparent hover:border-[var(--gold)]"
           >
-            + Publish Lookbook Editorial ➔
+            {editingLook ? "✓ Update Lookbook Editorial" : "+ Publish Lookbook Editorial ➔"}
           </button>
         </form>
       </div>
@@ -360,17 +388,29 @@ export default function LookbookTab({
             </p>
           </div>
           <span className="text-[9px] font-mono font-bold text-[var(--gold)] bg-[var(--gold)]/10 px-2.5 py-1 rounded-full border border-[var(--gold)]/20 uppercase">
-            {lookbookList.length} Looks
+            {filteredLooks.length} Looks
           </span>
+        </div>
+
+        {/* Published looks search */}
+        <div className="relative mb-4">
+          <input
+            type="text"
+            value={lookSearchQuery}
+            onChange={(e) => setLookSearchQuery(e.target.value)}
+            placeholder="Search published looks by title, category or description..."
+            className="w-full bg-[var(--bg)] border border-[var(--border)] rounded-xl px-3.5 py-2 pl-9 text-xs text-[var(--text)] focus:outline-none focus:border-[var(--gold)]"
+          />
+          <Search size={13} className="absolute left-3 top-2.5 text-[var(--muted)]" />
         </div>
 
         {isLoadingLookbook ? (
           <div className="py-20 text-center text-xs text-[var(--gold)] font-bold uppercase tracking-widest animate-pulse font-mono">
             Retrieving Lookbook gallery...
           </div>
-        ) : lookbookList.length > 0 ? (
+        ) : filteredLooks.length > 0 ? (
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            {lookbookList.map((look: LookbookItem) => (
+            {filteredLooks.map((look: LookbookItem) => (
               <div
                 key={look.id}
                 className="p-3.5 border border-[var(--border)] hover:border-[var(--gold)]/40 rounded-2xl bg-[var(--bg)]/30 flex items-center justify-between gap-3 transition-all shadow-sm"
@@ -393,14 +433,24 @@ export default function LookbookTab({
                   </div>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={() => handleDeleteLookbook(look.id)}
-                  className="p-2 border border-red-500/20 text-red-500 hover:bg-red-500/10 text-[8px] uppercase font-bold rounded-xl transition-colors cursor-pointer shrink-0 active:scale-95"
-                  title="Delete Editorial"
-                >
-                  <Trash2 size={13} />
-                </button>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => handleEditLookbook(look)}
+                    className="p-2 border border-[var(--gold)]/30 text-[var(--gold)] hover:bg-[var(--gold)]/10 text-[8px] uppercase font-bold rounded-xl transition-colors cursor-pointer active:scale-95"
+                    title="Edit Editorial"
+                  >
+                    <Pencil size={13} />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteLookbook(look.id)}
+                    className="p-2 border border-red-500/20 text-red-500 hover:bg-red-500/10 text-[8px] uppercase font-bold rounded-xl transition-colors cursor-pointer shrink-0 active:scale-95"
+                    title="Delete Editorial"
+                  >
+                    <Trash2 size={13} />
+                  </button>
+                </div>
               </div>
             ))}
           </div>

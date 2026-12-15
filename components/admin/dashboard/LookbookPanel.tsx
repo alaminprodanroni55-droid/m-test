@@ -28,6 +28,9 @@ export const LookbookPanel = ({ active }: { active: boolean }) => {
     setNewLookImage,
     selectedLookProductIds,
     isUploadingLookImg,
+    editingLook,
+    handleEditLookbook,
+    resetLookForm,
     handleLookbookImageUpload,
     handleCreateLookbook,
     handleDeleteLookbook,
@@ -40,6 +43,7 @@ export const LookbookPanel = ({ active }: { active: boolean }) => {
     <LookbookTab
       handleCreateLookbook={handleCreateLookbook}
       handleDeleteLookbook={handleDeleteLookbook}
+      handleEditLookbook={handleEditLookbook}
       handleLookbookImageUpload={handleLookbookImageUpload}
       isLoadingLookbook={isLoadingLookbook}
       isUploadingLookImg={isUploadingLookImg}
@@ -57,6 +61,8 @@ export const LookbookPanel = ({ active }: { active: boolean }) => {
       setNewLookTitle={setNewLookTitle}
       toggleProductSelection={toggleProductSelection}
       products={products}
+      editingLook={editingLook}
+      resetLookForm={resetLookForm}
     />
   );
 };

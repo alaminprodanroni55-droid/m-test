@@ -4,6 +4,7 @@ import type React from "react";
 import { useEffect, useState } from "react";
 
 import { useFeedback } from "@/context/FeedbackContext";
+import { useStableCallback } from "@/hooks/useStableCallback";
 
 import type {
   AdminLookbook
@@ -23,23 +24,28 @@ export function useAdminLookbook({ active }: { active: boolean }) {
   const [newLookImage, setNewLookImage] = useState("");
   const [selectedLookProductIds, setSelectedLookProductIds] = useState<number[]>([]);
   const [isUploadingLookImg, setIsUploadingLookImg] = useState(false);
+  const [editingLook, setEditingLook] = useState<AdminLookbook | null>(null);
 
-  const fetchLookbooks = async () => {
+  const fetchLookbooks = useStableCallback(async () => {
     setIsLoadingLookbook(true);
     try {
       const res = await fetch("/api/lookbook");
       if (res.ok) {
         const data: AdminLookbook[] = await res.json();
         setLookbookList(data);
+      } else {
+        showToast("Failed to load the lookbook.", "error");
       }
-    } catch {} finally {
+    } catch {
+      showToast("Connection error while loading the lookbook.", "error");
+    } finally {
       setIsLoadingLookbook(false);
     }
-  };
+  });
 
   useEffect(() => {
     if (active) void fetchLookbooks();
-  }, [active]);
+  }, [active, fetchLookbooks]);
 
   const handleLookbookImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -55,10 +61,37 @@ export function useAdminLookbook({ active }: { active: boolean }) {
         const result = await res.json();
         setNewLookImage(result.url);
         showToast("Lookbook cover photo uploaded successfully!", "success");
+      } else {
+        showToast("Failed to upload the cover photo.", "error");
       }
-    } catch {} finally {
+    } catch {
+      showToast("Connection error while uploading the cover photo.", "error");
+    } finally {
       setIsUploadingLookImg(false);
     }
+  };
+
+  const resetLookForm = () => {
+    setEditingLook(null);
+    setNewLookTitle("");
+    setNewLookCategory("Editorial");
+    setNewLookDescription("");
+    setNewLookDesignerNote("");
+    setNewLookImage("");
+    setSelectedLookProductIds([]);
+  };
+
+  // Populates the form for editing an existing editorial instead of
+  // delete-and-recreate.
+  const handleEditLookbook = (look: AdminLookbook) => {
+    setEditingLook(look);
+    setNewLookTitle(look.title);
+    setNewLookCategory(look.category);
+    setNewLookDescription(look.description);
+    setNewLookDesignerNote(look.designerNote || "");
+    setNewLookImage(look.image);
+    setSelectedLookProductIds(Array.isArray(look.productIds) ? [...look.productIds] : []);
+    window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
   const handleCreateLookbook = async (e: React.FormEvent) => {
@@ -68,31 +101,47 @@ export function useAdminLookbook({ active }: { active: boolean }) {
       return;
     }
 
+    const payload = {
+      title: newLookTitle,
+      category: newLookCategory,
+      description: newLookDescription,
+      designerNote: newLookDesignerNote,
+      image: newLookImage,
+      productIds: selectedLookProductIds,
+    };
+
     try {
-      const res = await fetch("/api/lookbook", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          title: newLookTitle,
-          category: newLookCategory,
-          description: newLookDescription,
-          designerNote: newLookDesignerNote,
-          image: newLookImage,
-          productIds: selectedLookProductIds,
-        }),
-      });
+      const res = editingLook
+        ? await fetch("/api/lookbook", {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ id: editingLook.id, ...payload }),
+          })
+        : await fetch("/api/lookbook", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload),
+          });
 
       if (res.ok) {
-        const newLook: AdminLookbook = await res.json();
-        setLookbookList(prev => [newLook, ...prev]);
-        showToast("New Lookbook published live!", "success");
-        setNewLookTitle("");
-        setNewLookDescription("");
-        setNewLookDesignerNote("");
-        setNewLookImage("");
-        setSelectedLookProductIds([]);
+        const savedLook: AdminLookbook = await res.json();
+        setLookbookList(prev =>
+          editingLook
+            ? prev.map(l => (l.id === savedLook.id ? savedLook : l))
+            : [savedLook, ...prev]
+        );
+        showToast(
+          editingLook ? "Lookbook editorial updated." : "New Lookbook published live!",
+          "success"
+        );
+        resetLookForm();
+      } else {
+        const errorData = await res.json().catch(() => null);
+        showToast(errorData?.error || "Failed to save the lookbook editorial.", "error");
       }
-    } catch {}
+    } catch {
+      showToast("Connection error while saving the lookbook editorial.", "error");
+    }
   };
 
   const handleDeleteLookbook = (id: string) => {
@@ -105,8 +154,12 @@ export function useAdminLookbook({ active }: { active: boolean }) {
           if (res.ok) {
             setLookbookList(prev => prev.filter(l => l.id !== id));
             showToast("Lookbook editorial removed.", "info");
+          } else {
+            showToast("Failed to delete the lookbook editorial.", "error");
           }
-        } catch {}
+        } catch {
+          showToast("Connection error while deleting the lookbook editorial.", "error");
+        }
       }
     });
   };
@@ -136,7 +189,10 @@ export function useAdminLookbook({ active }: { active: boolean }) {
     setSelectedLookProductIds,
     isUploadingLookImg,
     setIsUploadingLookImg,
+    editingLook,
     fetchLookbooks,
+    handleEditLookbook,
+    resetLookForm,
     handleLookbookImageUpload,
     handleCreateLookbook,
     handleDeleteLookbook,
