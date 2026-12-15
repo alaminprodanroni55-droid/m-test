@@ -18,6 +18,11 @@ export const FaqPanel = ({ active }: { active: boolean }) => {
     setNewFaqQuestion,
     newFaqAnswer,
     setNewFaqAnswer,
+    editingFaq,
+    handleEditFaq,
+    resetFaqForm,
+    handleMoveFaq,
+    fetchFaqs,
     handleCreateFaq,
     handleDeleteFaq,
   } = useAdminFaq({ active });
@@ -29,11 +34,16 @@ export const FaqPanel = ({ active }: { active: boolean }) => {
       faqList={faqList}
       handleCreateFaq={handleCreateFaq}
       handleDeleteFaq={handleDeleteFaq}
+      handleEditFaq={handleEditFaq}
+      handleMoveFaq={handleMoveFaq}
+      resetFaqForm={resetFaqForm}
+      editingFaq={editingFaq}
       isLoadingFaq={isLoadingFaq}
       newFaqAnswer={newFaqAnswer}
       newFaqQuestion={newFaqQuestion}
       setNewFaqAnswer={setNewFaqAnswer}
       setNewFaqQuestion={setNewFaqQuestion}
+      refetchFaqs={fetchFaqs}
     />
   );
 };

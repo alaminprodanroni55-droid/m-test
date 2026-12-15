@@ -209,6 +209,7 @@ export interface AdminFaq {
   question: string;
   answer: string;
   order?: number;
+  translations?: unknown;
 }
 
 export interface PressLogo {
