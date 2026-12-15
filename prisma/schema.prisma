@@ -308,6 +308,7 @@ model User {
   joinedDate    DateTime  @default(now())
   addresses     Address[]
   transactions  WalletTransaction[]
+  wishlistJson  String?   @db.Text
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
 

@@ -27,17 +27,22 @@ export default function WishlistClient() {
   const brandName = storeSettings?.storeName || "Maison";
   const [mounted, setMounted] = useState(false);
 
-  // Drop saved items that no longer exist in the live catalog — clicking one
-  // would land on a 404 page and "Add All To Bag" would cart a ghost. When
-  // the catalog has not loaded yet (empty list), the wishlist is shown as-is
-  // rather than vanishing behind an unknown filter.
+  // Resolve saved entries onto their live catalog products so the cards show
+  // current price, badges, translations, and stock — never a stale browser
+  // snapshot. Entries whose product left the catalog are counted honestly;
+  // when the catalog has not loaded yet (empty list), the wishlist is shown
+  // as-is rather than vanishing behind an unknown filter.
   const { availableWishlist, droppedCount } = useMemo(() => {
     if (!products || products.length === 0) {
       return { availableWishlist: wishlist, droppedCount: 0 };
     }
-    const availableIds = new Set(products.map((p) => p.id));
-    const available = wishlist.filter((p) => availableIds.has(p.id));
-    return { availableWishlist: available, droppedCount: wishlist.length - available.length };
+    const productById = new Map(products.map((p) => [p.id, p]));
+    const resolved: Product[] = [];
+    wishlist.forEach((saved) => {
+      const live = productById.get(saved.id);
+      if (live) resolved.push(live);
+    });
+    return { availableWishlist: resolved, droppedCount: wishlist.length - resolved.length };
   }, [wishlist, products]);
 
   // Provides subtle haptic feedback on supported mobile devices.
@@ -49,19 +54,35 @@ export default function WishlistClient() {
 
   useEffect(() => setMounted(true), []);
 
-  // Bulk add all wishlist items to the shopping cart.
+  // Bulk add all wishlist items to the shopping bag, reporting the honest
+  // outcome: addToCart refuses out-of-stock lines, so the count of items
+  // actually added (not the wishlist length) drives the toast.
   const handleMoveAllToBag = () => {
     if (availableWishlist.length === 0) return;
     triggerHaptic();
 
+    let addedCount = 0;
+    let skippedCount = 0;
     availableWishlist.forEach((product) => {
       const variant = product.variants?.[0] || { color: "Default", image: product.image };
       const defaultSize = product.sizes && product.sizes.length > 0 ? product.sizes[0] : "Standard";
-      addToCart(product, variant, defaultSize, false);
+      if (addToCart(product, variant, defaultSize, false)) addedCount += 1;
+      else skippedCount += 1;
     });
 
-    setCartOpen(true);
-    showToast(t("wishlist.movedToBag", "All {count} saved masterpieces moved to your shopping bag!").replace("{count}", String(availableWishlist.length)), "success");
+    if (addedCount > 0) {
+      setCartOpen(true);
+      showToast(
+        skippedCount > 0
+          ? t("wishlist.movedToBagPartial", "{added} item(s) moved to your bag; {skipped} were unavailable and skipped.")
+              .replace("{added}", String(addedCount))
+              .replace("{skipped}", String(skippedCount))
+          : t("wishlist.movedToBag", "{count} saved masterpiece(s) moved to your shopping bag!").replace("{count}", String(addedCount)),
+        "success"
+      );
+    } else {
+      showToast(t("wishlist.noneAdded", "These items are currently unavailable and could not be added to your bag."), "error");
+    }
   };
 
   // Share the wishlist honestly: the collection lives in this browser's
@@ -94,8 +115,12 @@ export default function WishlistClient() {
         })
         .catch(() => {});
     } else if (typeof window !== "undefined") {
-      await navigator.clipboard.writeText(`${shareText} ${shareUrl}`);
-      showToast(t("wishlist.linkCopied", "Wishlist collection link copied to clipboard!"), "success");
+      try {
+        await navigator.clipboard.writeText(`${shareText} ${shareUrl}`);
+        showToast(t("wishlist.linkCopied", "Wishlist collection link copied to clipboard!"), "success");
+      } catch (_err) {
+        showToast(t("wishlist.shareFailed", "Could not copy the link. Please copy it manually."), "error");
+      }
     }
   };
 
@@ -181,9 +206,8 @@ export default function WishlistClient() {
         {/* Honest notice when the catalog no longer carries some saved items */}
         {droppedCount > 0 && (
           <p className="text-[10px] text-[var(--muted)] text-center -mt-6 mb-8 tracking-wide">
-            {t("wishlist.unavailableNotice", "{count} saved item{plural} no longer available and hidden from this view.")
-              .replace("{count}", String(droppedCount))
-              .replace("{plural}", droppedCount === 1 ? " is" : "s are")}
+            {t("wishlist.unavailableNotice", "{count} saved item(s) no longer available and hidden from this view.")
+              .replace("{count}", String(droppedCount))}
           </p>
         )}
 
