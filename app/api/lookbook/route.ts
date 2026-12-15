@@ -6,6 +6,10 @@
 //
 // `productIds` is stored as JSONB but may come back as a stringified array
 // from older rows, so every response runs it through the same normaliser.
+// Tagged product ids must be positive integers that exist in the catalog,
+// and the first-run bootstrap seeds behind a transaction-scoped advisory
+// lock so two concurrent cold requests can never double-seed the demo
+// looks.
 
 import { NextResponse } from "next/server";
 import { z } from "zod";
@@ -25,7 +29,7 @@ const LookbookSchema = z.object({
   image: z.string().min(1).max(2000),
   category: z.string().max(120).default("Editorial"),
   designerNote: z.union([z.string().max(2000), z.null()]).optional(),
-  productIds: z.array(z.coerce.number().int()).max(200).default([]),
+  productIds: z.array(z.coerce.number().int().positive()).max(200).default([]),
 });
 
 const LookbookPatchSchema = LookbookSchema.partial().and(
@@ -42,6 +46,43 @@ const DEFAULT_LOOKS: Prisma.LookbookCreateManyInput[] = DEMO_LOOKBOOK.map((item)
   productIds: (item.productIds || []) as unknown as Prisma.InputJsonValue,
 }));
 
+// Serializes the JSONB productIds field that older rows may have written as
+// a raw string.
+function normalizeLook<T extends { productIds: unknown }>(look: T) {
+  return {
+    ...look,
+    productIds:
+      typeof look.productIds === "string"
+        ? JSON.parse(look.productIds)
+        : (look.productIds as unknown as number[]),
+  };
+}
+
+// Verifies every tagged product exists in the catalog. Returns the list of
+// missing ids (empty when all are valid); duplicates are ignored.
+async function findMissingProductIds(productIds: number[]) {
+  const uniqueIds = Array.from(new Set(productIds));
+  if (uniqueIds.length === 0) return [];
+  const existing = await prisma.product.findMany({
+    where: { id: { in: uniqueIds } },
+    select: { id: true },
+  });
+  const existingIds = new Set(existing.map((p) => p.id));
+  return uniqueIds.filter((id) => !existingIds.has(id));
+}
+
+// Seeds the curated starter looks exactly once, even under concurrent cold
+// requests: the transaction-scoped advisory lock serializes bootstraps, and
+// the emptiness check inside the lock makes the write idempotent.
+async function bootstrapDemoLooks() {
+  await prisma.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(918273645)`;
+    const existing = await tx.lookbook.count();
+    if (existing > 0) return;
+    await tx.lookbook.createMany({ data: DEFAULT_LOOKS });
+  });
+}
+
 export async function GET() {
   try {
     let looks = await prisma.lookbook.findMany({
@@ -51,25 +92,13 @@ export async function GET() {
     // First-run bootstrap: seed the curated starter looks so the storefront
     // isn't empty before an admin has added anything.
     if (looks.length === 0) {
-      await prisma.lookbook.createMany({
-        data: DEFAULT_LOOKS,
-      });
+      await bootstrapDemoLooks();
       looks = await prisma.lookbook.findMany({
         orderBy: { date: "desc" },
       });
     }
 
-    // Normalise productIds: Prisma may return either a real array or a
-    // stringified one depending on how the row was written.
-    const parsedLooks = looks.map((l) => ({
-      ...l,
-      productIds:
-        typeof l.productIds === "string"
-          ? JSON.parse(l.productIds)
-          : (l.productIds as unknown as number[]),
-    }));
-
-    return NextResponse.json(parsedLooks);
+    return NextResponse.json(looks.map(normalizeLook));
   } catch (_error) {
     // Return centralized demo lookbooks if database is unreachable
     return NextResponse.json(DEMO_LOOKBOOK);
@@ -84,6 +113,15 @@ export async function POST(request: Request) {
 
   try {
     const body = LookbookSchema.parse(await request.json());
+
+    const missing = await findMissingProductIds(body.productIds);
+    if (missing.length > 0) {
+      return NextResponse.json(
+        { error: `Tagged product(s) not found in the catalog: ${missing.join(", ")}` },
+        { status: 400 }
+      );
+    }
+
     const newLook = await prisma.lookbook.create({
       data: {
         title: body.title,
@@ -91,7 +129,7 @@ export async function POST(request: Request) {
         image: body.image,
         category: body.category,
         designerNote: body.designerNote || null,
-        productIds: body.productIds as unknown as Prisma.InputJsonValue,
+        productIds: Array.from(new Set(body.productIds)) as unknown as Prisma.InputJsonValue,
       },
     });
 
@@ -105,13 +143,7 @@ export async function POST(request: Request) {
       console.warn("[Lookbook API] Cache revalidation notice on POST:", cacheErr);
     }
 
-    return NextResponse.json({
-      ...newLook,
-      productIds:
-        typeof newLook.productIds === "string"
-          ? JSON.parse(newLook.productIds)
-          : (newLook.productIds as unknown as number[]),
-    });
+    return NextResponse.json(normalizeLook(newLook));
   } catch (error) {
     return handleApiError(error, "Create Lookbook");
   }
@@ -130,6 +162,16 @@ export async function PATCH(request: Request) {
       return NextResponse.json({ error: "Lookbook ID is required" }, { status: 400 });
     }
 
+    if (data.productIds !== undefined) {
+      const missing = await findMissingProductIds(data.productIds);
+      if (missing.length > 0) {
+        return NextResponse.json(
+          { error: `Tagged product(s) not found in the catalog: ${missing.join(", ")}` },
+          { status: 400 }
+        );
+      }
+    }
+
     // Every field is spread conditionally — omitted keys keep their current
     // value, so this is a partial update rather than a full replace.
     const updatedLook = await prisma.lookbook.update({
@@ -141,7 +183,7 @@ export async function PATCH(request: Request) {
         ...(data.category && { category: data.category }),
         ...(data.designerNote !== undefined && { designerNote: data.designerNote }),
         ...(data.productIds !== undefined && {
-          productIds: (data.productIds || []) as unknown as Prisma.InputJsonValue,
+          productIds: Array.from(new Set(data.productIds || [])) as unknown as Prisma.InputJsonValue,
         }),
       },
     });
@@ -154,13 +196,7 @@ export async function PATCH(request: Request) {
       console.warn("[Lookbook API] Cache revalidation notice on PATCH:", cacheErr);
     }
 
-    return NextResponse.json({
-      ...updatedLook,
-      productIds:
-        typeof updatedLook.productIds === "string"
-          ? JSON.parse(updatedLook.productIds)
-          : (updatedLook.productIds as unknown as number[]),
-    });
+    return NextResponse.json(normalizeLook(updatedLook));
   } catch (error) {
     return handleApiError(error, "Update Lookbook");
   }
