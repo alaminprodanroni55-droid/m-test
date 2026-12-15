@@ -188,6 +188,7 @@ export interface AdminLookbook {
   designerNote?: string;
   productIds: number[];
   date?: string;
+  translations?: unknown;
 }
 
 export interface AdminTestimonial {

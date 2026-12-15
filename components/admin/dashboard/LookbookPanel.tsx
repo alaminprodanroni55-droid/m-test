@@ -29,6 +29,7 @@ export const LookbookPanel = ({ active }: { active: boolean }) => {
     selectedLookProductIds,
     isUploadingLookImg,
     editingLook,
+    fetchLookbooks,
     handleEditLookbook,
     resetLookForm,
     handleLookbookImageUpload,
@@ -63,6 +64,7 @@ export const LookbookPanel = ({ active }: { active: boolean }) => {
       products={products}
       editingLook={editingLook}
       resetLookForm={resetLookForm}
+      refetchLookbooks={fetchLookbooks}
     />
   );
 };
