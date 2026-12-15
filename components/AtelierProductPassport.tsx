@@ -416,7 +416,7 @@ export function AtelierProductPassport({ product }: AtelierProductPassportProps)
                 <div className="pt-4 border-t border-[var(--gold)]/30 flex justify-between items-end font-sans">
                   <div className="text-left space-y-0.5">
                     <span style={{ fontFamily: "'Brush Script MT', 'Great Vibes', cursive" }} className="text-xl text-[var(--gold)] block">
-                      Alessandro Rossi
+                      {t("passport.curator_name", "Alessandro Rossi")}
                     </span>
                     <span className="text-[7.5px] uppercase tracking-widest text-stone-400 font-bold block border-t border-stone-700 pt-1">
                       {t("passport.curator_signature", "Chief Atelier Curator Signature")}
@@ -513,7 +513,7 @@ export function AtelierProductPassport({ product }: AtelierProductPassportProps)
             <div className="pt-5 border-t-2 border-[var(--gold)]/40 flex justify-between items-end font-sans">
               <div className="text-left space-y-1">
                 <span style={{ fontFamily: "'Brush Script MT', 'Great Vibes', cursive" }} className="text-2xl text-[var(--gold)] block">
-                  Alessandro Rossi
+                  {t("passport.curator_name", "Alessandro Rossi")}
                 </span>
                 <span className="text-[8px] uppercase tracking-widest text-stone-400 font-bold block border-t border-stone-700 pt-1">
                   {t("passport.curator_signature", "Chief Atelier Curator Signature")}

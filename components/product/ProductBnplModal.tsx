@@ -280,11 +280,11 @@ export function ProductBnplModal({
                   onChange={(e) => setSelectedBank(e.target.value)}
                   className="w-full bg-[var(--bg)] border border-[var(--border)] rounded-xl px-3 py-2 text-xs font-semibold text-[var(--text)] focus:outline-none"
                 >
-                  <option value="Maison Reserve Private Card">Maison Reserve (Amex / Visa / MC)</option>
-                  <option value="Apex Trust Commercial Bank">Apex Trust Commercial Card</option>
-                  <option value="Continental Sovereign Bank">Continental Sovereign Bank</option>
-                  <option value="Imperial Horizon Credit">Imperial Horizon Credit</option>
-                  <option value="Metropolitan Global Reserve">Metropolitan Global Reserve</option>
+                  <option value="Maison Reserve Private Card">{t("product.bnpl.reserve", "Maison Reserve (Amex / Visa / MC)")}</option>
+                  <option value="Apex Trust Commercial Bank">{t("product.bnpl.partner1", "Apex Trust Commercial Card")}</option>
+                  <option value="Continental Sovereign Bank">{t("product.bnpl.partner2", "Continental Sovereign Bank")}</option>
+                  <option value="Imperial Horizon Credit">{t("product.bnpl.partner3", "Imperial Horizon Credit")}</option>
+                  <option value="Metropolitan Global Reserve">{t("product.bnpl.partner4", "Metropolitan Global Reserve")}</option>
                 </select>
               </div>
 

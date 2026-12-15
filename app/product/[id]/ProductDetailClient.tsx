@@ -76,7 +76,7 @@ export default function ProductDetailClient({
   const router = useRouter();
   const _searchParams = useSearchParams();
   const { products: allProducts, sizeCharts: contextSizeCharts, storeSettings: contextStoreSettings } = useProducts();
-  const { language } = useTranslation();
+  const { language, t } = useTranslation();
 
   // Server-provided values take priority; context data is the fallback for
   // client-side navigations where the page wasn't re-fetched.
@@ -149,7 +149,7 @@ export default function ProductDetailClient({
             onClick={() => router.push("/shop")}
             className="inline-flex items-center gap-2 text-xs uppercase tracking-[0.18em] text-[var(--gold)] hover:opacity-80 font-bold cursor-pointer"
           >
-            <ArrowLeft size={12} /> Back to Collection
+            <ArrowLeft size={12} /> {t("product.backToCollection", "Back to Collection")}
           </button>
         </div>
 

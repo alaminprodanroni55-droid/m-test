@@ -76,7 +76,16 @@
     "toggle_wishlist_aria": "Toggle Wishlist",
     "select_variant_aria": "Select {color}",
     "added": "Added",
-    "stockOnRequest": "Availability confirmed at checkout"
+    "stockOnRequest": "Availability confirmed at checkout",
+    "bnpl": {
+      "partner1": "Apex Trust Commercial Card",
+      "partner2": "Continental Sovereign Bank",
+      "partner3": "Imperial Horizon Credit",
+      "partner4": "Metropolitan Global Reserve",
+      "reserve": "Maison Reserve (Amex / Visa / MC)"
+    },
+    "backToCollection": "Back to Collection",
+    "fullDetails": "Full Details"
   },
   "pdp": {
     "skuCopyTitle": "Click to copy SKU ID",
@@ -546,7 +555,9 @@
       "toastSubmitted": "Inquiry submitted successfully to the concierge desk!",
       "toastNameRequired": "Please enter your name and answer.",
       "toastAnswerPosted": "Community answer posted successfully!",
-      "toastAnswerFailed": "Failed to post answer."
+      "toastAnswerFailed": "Failed to post answer.",
+      "toastAnswerPending": "Thank you! Your answer was submitted and will appear once approved by our team.",
+      "toastSubmittedPending": "Inquiry submitted! It will appear in the directory once approved by our team."
     },
     "coshop": {
       "aiSize": "For \"{title}\", our master tailors recommend your standard tailored size. You can also utilize our interactive 'Sizing Guide & AI Fit' tool above for exact millimeter precision.",
@@ -683,7 +694,8 @@
     "android_step2": "Select 'Install app' or 'Add to Home screen'.",
     "android_step3": "Confirm 'Install' to save app to home screen.",
     "close_guide": "Close Guide",
-    "verified_app": "100% Insured & Verified PWA Web App"
+    "verified_app": "100% Insured & Verified PWA Web App",
+    "close_prompt": "Close Install Prompt"
   },
   "press": {
     "title": "Featured In & Official Partners",
@@ -869,7 +881,9 @@
       "searchPlaceholder": "Search questions or keywords (e.g. shipping, returns)...",
       "noResults": "No matching questions found for “{query}”.",
       "conciergePrompt": "Still have questions about our {brand} collections?",
-      "conciergeLink": "Chat with our concierge desk ➔"
+      "conciergeLink": "Chat with our concierge desk ➔",
+      "clearSearch": "Clear search",
+      "searchAria": "Search frequently asked questions"
     },
     "vipNewsletter": {
       "title": "Unlock {discount} Off Your First Order",
@@ -1044,7 +1058,8 @@
     "region_country": "Region & Country",
     "master_artisan": "Master Artisan",
     "map_error": "Live map could not be loaded. Check your connection and try again.",
-    "map_retry": "Retry"
+    "map_retry": "Retry",
+    "curator_name": "Alessandro Rossi"
   },
   "checkout": {
     "backToBoutique": "Return to Boutique",
@@ -1411,7 +1426,11 @@
       "newPasswordMismatch": "New passwords do not match.",
       "passwordSuccess": "Your password has been updated securely.",
       "passwordFailed": "Failed to update password.",
-      "connection": "Connection error."
+      "connection": "Connection error.",
+      "currentPassword": "Current Password",
+      "currentPasswordPlaceholder": "Confirm your current password",
+      "currentPasswordRequired": "Please enter your current password.",
+      "demoProtected": "Demo account — password changes are disabled"
     },
     "orders": {
       "headerTitle": "Order Directory & Live Tracker",
@@ -1741,5 +1760,71 @@
     "valuedPatron": "Valued Patron",
     "dismissAria": "Dismiss purchase notification",
     "dismiss": "Dismiss"
+  },
+  "bottomnav": {
+    "open_account": "View member profile and orders",
+    "open_cart": "Open shopping cart containing {count} items",
+    "open_search": "Open global search dialog",
+    "view_wishlist": "View wishlist containing {count} items"
+  },
+  "auth": {
+    "error": {
+      "title": "Sign-in Issue",
+      "backToLogin": "Back to Login",
+      "oauthNotLinked": "This Google account is not linked to an existing profile yet. If you already registered with email and password, log in with those credentials first.",
+      "oauthSignin": "We could not complete the Google sign-in. Please try again.",
+      "verification": "That sign-in link has expired. Please start again.",
+      "accessDenied": "Your sign-in was denied. If you believe this is a mistake, please contact support.",
+      "credentials": "Invalid email or password.",
+      "generic": "Something went wrong while signing in. Please try again."
+    }
+  },
+  "email": {
+    "order": {
+      "subject": "Order Confirmed #{id} | {store}",
+      "invoiceTitle": "Invoice #{id}",
+      "invoiceBadge": "ORDER INVOICE",
+      "billedTo": "BILLED TO:",
+      "shippedTo": "SHIPPED TO:",
+      "giftBadge": "🎁 GIFT",
+      "itemDescription": "ITEM DESCRIPTION",
+      "qty": "QTY",
+      "price": "PRICE",
+      "total": "TOTAL",
+      "paymentMethod": "PAYMENT METHOD:",
+      "trxId": "TrxID:",
+      "subtotal": "Subtotal:",
+      "discount": "Discount",
+      "deliveryCharge": "Delivery Charge:",
+      "free": "FREE",
+      "vatTax": "VAT / Tax:",
+      "advancePaid": "Advance Paid:",
+      "totalPayable": "Total Payable:",
+      "footerThanks": "Thank you for shopping with {store}!",
+      "footerContact": "For inquiries, contact:"
+    },
+    "status": {
+      "subject": "Order #{id} Status: {status} | {store}",
+      "heading": "Order #{id} Status Updated",
+      "greeting": "Dear {name}, your shipment status has been updated in our system.",
+      "label": "SHIPMENT STATUS:",
+      "trackHint": "Track your live delivery status anytime by logging into your member account."
+    },
+    "backInStock": {
+      "subject": "Back in Stock: {title} | {store}",
+      "heading": "Back in Stock Notification",
+      "body": "The item you requested on our waitlist is now back in stock!",
+      "sizePrefix": "Size",
+      "cta": "Order Now ➔"
+    },
+    "passwordReset": {
+      "subject": "Reset your {store} password",
+      "hello": "Hello,",
+      "received": "We received a request to reset the password for your {store} account.",
+      "cta": "Choose a new password",
+      "linkValidity": "this link is valid for 30 minutes and can be used once.",
+      "notRequested": "If you did not request this, you can safely ignore this email; your current password keeps working.",
+      "automated": "This is an automated message from {store}."
+    }
   }
 }
