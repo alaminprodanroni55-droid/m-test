@@ -11,7 +11,7 @@ import { useCart } from "@/context/CartContext";
 import { useProducts } from "@/context/ProductsContext";
 import { useFeedback } from "@/context/FeedbackContext";
 import { useTranslation } from "@/context/LanguageContext";
-import { findMatchingSKU } from "@/lib/cartCalculations";
+import { hasCartStockIssues } from "@/lib/cartCalculations";
 import type { PricingSummaryResult } from "@/lib/cartCalculations";
 
 
@@ -29,28 +29,9 @@ export const CartFooter: FC<CartFooterProps> = ({ pricing, setCartOpen }) => {
   const currency = storeSettings?.currencySymbol || "$";
   const { t } = useTranslation();
 
-  // Accurately evaluate inventory stock across SKUs and variants. Unknown
-  // stock (missing or non-numeric data) is treated as available — never as
-  // a fabricated allowance.
-  const hasOutOfStockItem = cart.some((item) => {
-    const prod = products.find((p) => p.id === item.id);
-    if (!prod) return false;
-
-    let stock: number | null = null;
-    if (prod.skus && Array.isArray(prod.skus) && prod.skus.length > 0) {
-      const matched = findMatchingSKU(prod.skus, item.color, item.size);
-      if (matched && typeof matched.stock === "number") {
-        stock = matched.stock;
-      }
-    } else if (prod.variants) {
-      const v = (prod.variants as unknown as { color?: string; stock?: number | string }[]).find(
-        (x) => (x.color || "").toLowerCase() === (item.color || "").toLowerCase()
-      );
-      if (v && typeof v.stock === "number") stock = v.stock;
-    }
-
-    return stock !== null && (stock <= 0 || item.quantity > stock);
-  });
+  // Shared checkout guard: blocks out-of-stock rows and rows whose product
+  // vanished from the catalog (the server would reject those anyway).
+  const hasOutOfStockItem = hasCartStockIssues(cart, products);
 
   return (
     <div className="p-5 border-t border-[var(--border)] bg-[var(--bg)] font-sans text-left select-none">

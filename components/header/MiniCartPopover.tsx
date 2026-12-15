@@ -6,9 +6,13 @@
 
 import Link from "next/link";
 import Image from "next/image";
+import { useMemo } from "react";
 import { ShoppingBag, Sparkles } from "lucide-react";
 import { useCart } from "@/context/CartContext";
+import { useProducts } from "@/context/ProductsContext";
+import { useFeedback } from "@/context/FeedbackContext";
 import { useTranslation } from "@/context/LanguageContext";
+import { calculateCartPricing, hasCartStockIssues } from "@/lib/cartCalculations";
 
 interface MiniCartPopoverProps {
   pulseBag: boolean;
@@ -17,7 +21,27 @@ interface MiniCartPopoverProps {
 
 export default function MiniCartPopover({ pulseBag, currency }: MiniCartPopoverProps) {
   const { t } = useTranslation();
-  const { cart, subtotal, totalItems, setCartOpen } = useCart();
+  const { cart, totalItems, setCartOpen } = useCart();
+  const { products, storeSettings } = useProducts();
+  const { showToast } = useFeedback();
+
+  // Same pricing pipeline as the drawer footer, so the popover never shows a
+  // subtotal that disagrees with the drawer (tier-2 milestone included).
+  const pricing = useMemo(
+    () =>
+      calculateCartPricing({
+        cart,
+        products,
+        cartProgressBarConfig: storeSettings?.cartProgressBarConfig,
+        monogramFee: Number(storeSettings?.monogramFee ?? 15),
+        mtmPercent: Number(storeSettings?.mtmPercent ?? 25),
+      }),
+    [cart, products, storeSettings]
+  );
+
+  // Shared checkout guard — mirrors CartFooter so out-of-stock or removed
+  // catalog items can't slip into checkout from the header.
+  const checkoutBlocked = hasCartStockIssues(cart, products);
 
   return (
     <>
@@ -78,7 +102,7 @@ export default function MiniCartPopover({ pulseBag, currency }: MiniCartPopoverP
                   <div className="flex justify-between items-baseline text-xs">
                     <span className="text-[9px] uppercase tracking-wider text-[var(--muted)] font-semibold">{t("header.subtotal", "Subtotal:")}</span>
                     <span className="font-serif font-bold text-sm text-[var(--text)]">
-                      {currency}{subtotal.toLocaleString()}
+                      {currency}{pricing.finalSubtotalAfterOffers.toLocaleString()}
                     </span>
                   </div>
 
@@ -91,12 +115,26 @@ export default function MiniCartPopover({ pulseBag, currency }: MiniCartPopoverP
                       {t("header.view_bag", "View Bag")}
                     </button>
 
-                    <Link
-                      href="/checkout"
-                      className="w-full py-2 bg-[var(--gold)] hover:bg-black text-black hover:text-[var(--gold)] text-[8.5px] font-bold uppercase tracking-wider rounded-xl transition-all cursor-pointer text-center flex items-center justify-center gap-1 shadow-sm"
-                    >
-                      {t("header.checkout", "Checkout ➔")}
-                    </Link>
+                    {checkoutBlocked ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          showToast(t("cart.outOfStockToast", "Please remove or update out-of-stock items before checkout."), "error");
+                          setCartOpen(true);
+                        }}
+                        className="w-full py-2 bg-stone-800 text-stone-500 border border-stone-700 text-[8.5px] font-bold uppercase tracking-wider rounded-xl transition-all cursor-not-allowed opacity-70 text-center"
+                      >
+                        {t("cart.checkoutBlocked", "Checkout Blocked (Out of Stock)")}
+                      </button>
+                    ) : (
+                      <Link
+                        href="/checkout"
+                        onClick={() => setCartOpen(false)}
+                        className="w-full py-2 bg-[var(--gold)] hover:bg-black text-black hover:text-[var(--gold)] text-[8.5px] font-bold uppercase tracking-wider rounded-xl transition-all cursor-pointer text-center flex items-center justify-center gap-1 shadow-sm"
+                      >
+                        {t("header.checkout", "Checkout ➔")}
+                      </Link>
+                    )}
                   </div>
                 </div>
               </div>

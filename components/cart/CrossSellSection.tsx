@@ -24,7 +24,7 @@ interface CrossSellRowProps {
     openDrawer?: boolean,
     customPrice?: number | null,
     originalPrice?: number | null
-  ) => void;
+  ) => boolean;
   currency: string;
   setCartOpen: (open: boolean) => void;
 }
@@ -42,9 +42,12 @@ const CrossSellItemRow: FC<CrossSellRowProps> = ({
 
   const handleQuickAdd = (e: React.MouseEvent) => {
     e.stopPropagation();
-    addToCart(item, firstVariant, defaultSize, false);
-    setIsAdded(true);
-    setTimeout(() => setIsAdded(false), 2000);
+    // Only flash the success badge when the add actually passed stock
+    // validation — addToCart already toasts the reason on rejection.
+    if (addToCart(item, firstVariant, defaultSize, false)) {
+      setIsAdded(true);
+      setTimeout(() => setIsAdded(false), 2000);
+    }
   };
 
   return (
@@ -100,7 +103,7 @@ type AddToCartFn = (
   openDrawer?: boolean,
   customPrice?: number | null,
   originalPrice?: number | null
-) => void;
+) => boolean;
 
 interface CrossSellSectionProps {
   items: Product[];

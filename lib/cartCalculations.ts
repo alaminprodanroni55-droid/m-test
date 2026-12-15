@@ -360,6 +360,68 @@ export function calculateCartPricing({
   };
 }
 /**
+ * Resolves whether a cart can proceed to checkout: every row must map to a
+ * live catalog product with sufficient stock. A product that vanished from
+ * the catalog also blocks checkout — the server would reject it anyway.
+ */
+export function hasCartStockIssues(
+  cart: CartItem[],
+  products: Product[]
+): boolean {
+  return cart.some((item) => {
+    const prod = products.find((p) => p.id === item.id);
+    if (!prod) return true;
+
+    let stock: number | null = null;
+    if (prod.skus && Array.isArray(prod.skus) && prod.skus.length > 0) {
+      const matched = findMatchingSKU(prod.skus, item.color, item.size);
+      if (matched && typeof matched.stock === "number") {
+        stock = matched.stock;
+      }
+    } else if (prod.variants) {
+      const v = (prod.variants as unknown as { color?: string; stock?: number | string }[]).find(
+        (x) => (x.color || "").toLowerCase() === (item.color || "").toLowerCase()
+      );
+      if (v && typeof v.stock === "number") stock = v.stock;
+    }
+
+    return stock !== null && (stock <= 0 || item.quantity > stock);
+  });
+}
+
+const numericStock = (raw: number | string | undefined | null): number | null => {
+  if (typeof raw === "number") return Number.isFinite(raw) ? raw : null;
+  if (raw === undefined || raw === null || raw === "") return null;
+  const parsed = Number(raw);
+  return Number.isFinite(parsed) ? parsed : null;
+};
+
+/**
+ * Whether a product can be added to the cart at all: true when stock data is
+ * missing (untracked) or at least one SKU/variant holds stock; false only
+ * when tracked stock exists and is entirely zero.
+ */
+export function isProductOrderable(product: Product): boolean {
+  const skus = Array.isArray(product.skus) ? product.skus : [];
+  if (skus.length > 0) {
+    const stocks = skus
+      .map((s) => numericStock(s.stock))
+      .filter((n): n is number => n !== null);
+    if (stocks.length > 0) return stocks.some((n) => n > 0);
+  }
+
+  const variants = Array.isArray(product.variants) ? product.variants : [];
+  if (variants.length > 0) {
+    const stocks = variants
+      .map((v) => numericStock(v.stock))
+      .filter((n): n is number => n !== null);
+    if (stocks.length > 0) return stocks.some((n) => n > 0);
+  }
+
+  return true;
+}
+
+/**
  * Sanitizes and parses multi-attribute specifications string into a structured key-value map.
  * Strips out operational annotations like (Gift Wrapped: ...), (Monogram: ...), (Bespoke Fit: ...).
  * Supports any delimiter: commas, slashes, pipes, or semicolons.

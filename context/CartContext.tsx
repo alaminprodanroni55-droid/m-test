@@ -3,7 +3,7 @@
 
 import type {
   ReactNode} from "react";
-import { createContext, useContext, useState, useEffect, useCallback, useMemo } from "react";
+import { createContext, useContext, useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { trackAddToCart } from "@/lib/analytics";
 import type { Product, Variant, CartItem } from "@/types/ecommerce";
 import { useProducts } from "./ProductsContext";
@@ -31,7 +31,7 @@ interface CartContextType {
     customPrice?: number | null,
     originalPrice?: number | null,
     promoType?: "bundle" | "lookbook" | "standard"
-  ) => void;
+  ) => boolean;
   addBundleToCart: (
     product: Product,
     bundleItems: { variant: Variant; size: string; price: number; originalPrice: number }[]
@@ -51,6 +51,9 @@ const CartContext = createContext<CartContextType | undefined>(undefined);
 
 export function CartProvider({ children }: { children: ReactNode }) {
   const [cart, setCart] = useState<CartItem[]>([]);
+  // Mirrors the cart so handlers can validate and report success/failure
+  // synchronously instead of firing side effects inside state updaters.
+  const cartRef = useRef<CartItem[]>([]);
   const [wishlist, setWishlist] = useState<Product[]>([]);
   const [cartOpen, setCartOpen] = useState<boolean>(false);
   const [searchOpen, setSearchOpen] = useState<boolean>(false);
@@ -118,6 +121,11 @@ export function CartProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
+  // Keep the ref in sync with whatever wrote to cart state last
+  useEffect(() => {
+    cartRef.current = cart;
+  }, [cart]);
+
   // Sync cart changes to localStorage
   useEffect(() => {
     if (!isClientReady) return;
@@ -167,7 +175,9 @@ export function CartProvider({ children }: { children: ReactNode }) {
     }
   }, [products, dynamicMonogramFee, dynamicMtmPercent]);
 
-  // Primary Add to Cart handler with inventory validation and promotion isolation
+  // Primary Add to Cart handler with inventory validation and promotion isolation.
+  // Runs synchronously against cartRef so analytics and the drawer only react
+  // when the add actually succeeded; returns false when validation rejected it.
   const addToCart = useCallback((
     product: Product,
     variant: Variant,
@@ -176,7 +186,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
     customPrice: number | null = null,
     originalPrice: number | null = null,
     promoType: "bundle" | "lookbook" | "standard" = "standard"
-  ) => {
+  ): boolean => {
     triggerHaptic();
 
     // Honest stock semantics: null means unknown (missing or non-numeric
@@ -188,8 +198,10 @@ export function CartProvider({ children }: { children: ReactNode }) {
 
     if (matchedSku && typeof matchedSku.stock === "number") {
       availableStock = matchedSku.stock;
-      // Hydrate missing specs attributes from matched SKU for accurate invoices and drawer display
-      if ((!size || size === "Standard" || !size.includes(":")) && matchedSku.specs && Object.keys(matchedSku.specs).length > 0) {
+      // Hydrate a truly generic size ("", "Standard") from the matched SKU
+      // for accurate invoices and drawer display; a real size like "M" stays
+      // as-is so the stored row and its dedupe key never drift apart.
+      if ((!size || size === "Standard") && matchedSku.specs && Object.keys(matchedSku.specs).length > 0) {
         resolvedSize = Object.entries(matchedSku.specs).map(([k, v]) => `${k}:${v}`).join(", ");
       }
     } else if (product.skus && Array.isArray(product.skus) && product.skus.length > 0) {
@@ -208,63 +220,64 @@ export function CartProvider({ children }: { children: ReactNode }) {
     }
 
     const cartItemId = `${product.id}-${variant.color}-${resolvedSize}-${promoType}`;
+    const currentCart = cartRef.current;
+    const existingIndex = currentCart.findIndex((item) => item.cartItemId === cartItemId);
+    const currentQty = existingIndex > -1 ? currentCart[existingIndex].quantity : 0;
 
-    setCart((prevCart) => {
-      const existingIndex = prevCart.findIndex((item) => item.cartItemId === cartItemId);
-      const currentQty = existingIndex > -1 ? prevCart[existingIndex].quantity : 0;
+    if (availableStock !== null && currentQty + 1 > availableStock) {
+      showToast(
+        availableStock <= 0
+          ? t("cart.addToCartOutOfStock", '"{title}" ({color}) is currently out of stock.')
+              .replace("{title}", product.title)
+              .replace("{color}", variant.color)
+          : t("cart.stockLimit", "Only {count} units available in stock for this selection.")
+              .replace("{count}", String(availableStock)),
+        "error"
+      );
+      return false;
+    }
 
-      if (availableStock !== null && currentQty + 1 > availableStock) {
-        showToast(
-          availableStock <= 0
-            ? t("cart.addToCartOutOfStock", '"{title}" ({color}) is currently out of stock.')
-                .replace("{title}", product.title)
-                .replace("{color}", variant.color)
-            : t("cart.stockLimit", "Only {count} units available in stock for this selection.")
-                .replace("{count}", String(availableStock)),
-          "error"
-        );
-        return prevCart;
-      }
+    const activePrice = customPrice !== null ? customPrice : product.price;
+    const activeOriginalPrice =
+      originalPrice !== null
+        ? originalPrice
+        : customPrice !== null
+        ? customPrice
+        : variant.price || product.price;
 
-      const activePrice = customPrice !== null ? customPrice : product.price;
-      const activeOriginalPrice =
-        originalPrice !== null
-          ? originalPrice
-          : customPrice !== null
-          ? customPrice
-          : variant.price || product.price;
+    let nextCart: CartItem[];
+    if (existingIndex > -1) {
+      nextCart = currentCart.map((item, idx) =>
+        idx === existingIndex
+          ? {
+              ...item,
+              quantity: item.quantity + 1,
+              price: activePrice,
+              originalPrice: activeOriginalPrice,
+            }
+          : item
+      );
+    } else {
+      nextCart = [
+        ...currentCart,
+        {
+          cartItemId,
+          id: product.id,
+          name: product.title,
+          price: activePrice,
+          originalPrice: activeOriginalPrice,
+          image: variant.image,
+          color: variant.color,
+          size: resolvedSize,
+          quantity: 1,
+          promoType,
+        },
+      ];
+    }
 
-      let nextCart: CartItem[];
-      if (existingIndex > -1) {
-        nextCart = prevCart.map((item, idx) =>
-          idx === existingIndex
-            ? {
-                ...item,
-                quantity: item.quantity + 1,
-                price: activePrice,
-                originalPrice: activeOriginalPrice,
-              }
-            : item
-        );
-      } else {
-        nextCart = [
-          ...prevCart,
-          {
-            cartItemId,
-            id: product.id,
-            name: product.title,
-            price: activePrice,
-            originalPrice: activeOriginalPrice,
-            image: variant.image,
-            color: variant.color,
-            size: size,
-            quantity: 1,
-            promoType,
-          },
-        ];
-      }
-      return recalculateCartItems(nextCart, products, dynamicMonogramFee, dynamicMtmPercent);
-    });
+    const recalculated = recalculateCartItems(nextCart, products, dynamicMonogramFee, dynamicMtmPercent);
+    cartRef.current = recalculated;
+    setCart(recalculated);
 
     if (openDrawer) setCartOpen(true);
     trackAddToCart({
@@ -274,6 +287,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
       price: customPrice !== null ? customPrice : product.price,
       quantity: 1,
     });
+    return true;
   }, [products, dynamicMonogramFee, dynamicMtmPercent, showToast, triggerHaptic, t]);
 
   // Adds an entire bundle atomically with multi-attribute SKU inventory evaluation
@@ -283,64 +297,67 @@ export function CartProvider({ children }: { children: ReactNode }) {
   ) => {
     triggerHaptic();
 
-    setCart((prevCart) => {
-      const nextCart = [...prevCart];
+    const nextCart = [...cartRef.current];
+    let addedAny = false;
 
-      for (const bItem of bundleItems) {
-        // Tag bundle items with distinct promo identifier
-        const cartItemId = `${product.id}-${bItem.variant.color}-${bItem.size}-bundle`;
-        const existingIndex = nextCart.findIndex((i) => i.cartItemId === cartItemId);
+    for (const bItem of bundleItems) {
+      // Tag bundle items with distinct promo identifier
+      const cartItemId = `${product.id}-${bItem.variant.color}-${bItem.size}-bundle`;
+      const existingIndex = nextCart.findIndex((i) => i.cartItemId === cartItemId);
 
-        // Resolve accurate SKU inventory — unknown stock never grants an allowance
-        let availableStock: number | null = null;
-        const matchedSku = findMatchingSKU(product.skus, bItem.variant.color, bItem.size);
+      // Resolve accurate SKU inventory — unknown stock never grants an allowance
+      let availableStock: number | null = null;
+      const matchedSku = findMatchingSKU(product.skus, bItem.variant.color, bItem.size);
 
-        if (matchedSku && typeof matchedSku.stock === "number") {
-          availableStock = matchedSku.stock;
-        } else if (typeof bItem.variant.stock === "number") {
-          availableStock = bItem.variant.stock;
-        } else if (bItem.variant.stock && Number(bItem.variant.stock) > 0) {
-          availableStock = Number(bItem.variant.stock);
-        }
-
-        const currentQty = existingIndex > -1 ? nextCart[existingIndex].quantity : 0;
-        if (availableStock !== null && currentQty + 1 > availableStock) {
-          showToast(
-            t("cart.bundleStockLimit", 'Only {count} units available in stock for "{title}" ({color}).')
-              .replace("{count}", String(availableStock))
-              .replace("{title}", product.title)
-              .replace("{color}", bItem.variant.color),
-            "error"
-          );
-          continue;
-        }
-
-        if (existingIndex > -1) {
-          nextCart[existingIndex] = {
-            ...nextCart[existingIndex],
-            quantity: nextCart[existingIndex].quantity + 1,
-            price: bItem.price,
-            originalPrice: bItem.originalPrice,
-          };
-        } else {
-          nextCart.push({
-            cartItemId,
-            id: product.id,
-            name: product.title,
-            price: bItem.price,
-            originalPrice: bItem.originalPrice,
-            image: bItem.variant.image,
-            color: bItem.variant.color,
-            size: bItem.size,
-            quantity: 1,
-            promoType: "bundle",
-          });
-        }
+      if (matchedSku && typeof matchedSku.stock === "number") {
+        availableStock = matchedSku.stock;
+      } else if (typeof bItem.variant.stock === "number") {
+        availableStock = bItem.variant.stock;
+      } else if (bItem.variant.stock && Number(bItem.variant.stock) > 0) {
+        availableStock = Number(bItem.variant.stock);
       }
 
-      return recalculateCartItems(nextCart, products, dynamicMonogramFee, dynamicMtmPercent);
-    });
+      const currentQty = existingIndex > -1 ? nextCart[existingIndex].quantity : 0;
+      if (availableStock !== null && currentQty + 1 > availableStock) {
+        showToast(
+          t("cart.bundleStockLimit", 'Only {count} units available in stock for "{title}" ({color}).')
+            .replace("{count}", String(availableStock))
+            .replace("{title}", product.title)
+            .replace("{color}", bItem.variant.color),
+          "error"
+        );
+        continue;
+      }
 
+      if (existingIndex > -1) {
+        nextCart[existingIndex] = {
+          ...nextCart[existingIndex],
+          quantity: nextCart[existingIndex].quantity + 1,
+          price: bItem.price,
+          originalPrice: bItem.originalPrice,
+        };
+      } else {
+        nextCart.push({
+          cartItemId,
+          id: product.id,
+          name: product.title,
+          price: bItem.price,
+          originalPrice: bItem.originalPrice,
+          image: bItem.variant.image,
+          color: bItem.variant.color,
+          size: bItem.size,
+          quantity: 1,
+          promoType: "bundle",
+        });
+      }
+      addedAny = true;
+    }
+
+    if (!addedAny) return;
+
+    const recalculated = recalculateCartItems(nextCart, products, dynamicMonogramFee, dynamicMtmPercent);
+    cartRef.current = recalculated;
+    setCart(recalculated);
     setCartOpen(true);
   }, [products, dynamicMonogramFee, dynamicMtmPercent, showToast, triggerHaptic, t]);
 
