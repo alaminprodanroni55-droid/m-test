@@ -833,6 +833,7 @@ export interface LookbookTabProps {
 
 export interface TestimonialsTabProps {
   adminTestimonials: AdminTestimonial[];
+  setAdminTestimonials: (updater: (prev: AdminTestimonial[]) => AdminTestimonial[]) => void;
   handleCreateTestimonial: (e: FormEvent) => void;
   handleDeleteTestimonial: (id: string) => void;
   isLoadingTestimonials: boolean;

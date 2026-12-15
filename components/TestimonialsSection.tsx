@@ -8,6 +8,7 @@ import type { FC } from "react";
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import { createPortal } from "react-dom";
 import Image from "next/image";
+import { canUseNextImage } from "@/lib/remote-image";
 import { Star, Quote, CheckCircle2, Camera, Video, X, ChevronLeft, ChevronRight, Sparkles } from "lucide-react";
 import { useProducts } from "@/context/ProductsContext";
 import { useTranslation } from "@/context/LanguageContext";
@@ -40,13 +41,23 @@ function renderUniversalMedia(
   if (media.type === "image") {
     return (
       <div className="relative w-full h-[75vh]">
-        <Image
-          src={media.url}
-          alt={translate("home.testimonials.attachmentPreviewAlt", "Review attachment preview")}
-          fill
-          className="object-contain rounded-2xl shadow-2xl"
-          sizes="100vw"
-        />
+        {canUseNextImage(media.url) ? (
+          <Image
+            src={media.url}
+            alt={translate("home.testimonials.attachmentPreviewAlt", "Review attachment preview")}
+            fill
+            className="object-contain rounded-2xl shadow-2xl"
+            sizes="100vw"
+          />
+        ) : (
+          <img
+            src={media.url}
+            alt={translate("home.testimonials.attachmentPreviewAlt", "Review attachment preview")}
+            className="absolute inset-0 w-full h-full object-contain rounded-2xl shadow-2xl"
+            loading="lazy"
+            decoding="async"
+          />
+        )}
       </div>
     );
   }
@@ -352,13 +363,23 @@ export const TestimonialsSection: FC<TestimonialsSectionProps> = ({
                       className="relative w-12 h-12 sm:w-14 sm:h-14 rounded-xl overflow-hidden border border-[var(--border)] bg-[var(--bg)] hover:border-[var(--gold)] transition-all cursor-pointer group/img shrink-0 shadow-sm"
                       title={t("home.testimonials.viewFullPhoto", "Click to view full photo")}
                     >
-                      <Image
-                        src={item.image}
-                        alt={t("home.testimonials.attachmentAlt", "Review attachment")}
-                        fill
-                        className="object-cover group-hover/img:scale-110 transition-transform"
-                        sizes="56px"
-                      />
+                      {canUseNextImage(item.image) ? (
+                        <Image
+                          src={item.image}
+                          alt={t("home.testimonials.attachmentAlt", "Review attachment")}
+                          fill
+                          className="object-cover group-hover/img:scale-110 transition-transform"
+                          sizes="56px"
+                        />
+                      ) : (
+                        <img
+                          src={item.image}
+                          alt={t("home.testimonials.attachmentAlt", "Review attachment")}
+                          className="absolute inset-0 w-full h-full object-cover group-hover/img:scale-110 transition-transform"
+                          loading="lazy"
+                          decoding="async"
+                        />
+                      )}
                       <span className="absolute inset-0 bg-black/40 flex items-center justify-center opacity-0 group-hover/img:opacity-100 transition-opacity text-white">
                         <Camera size={13} />
                       </span>
@@ -389,7 +410,17 @@ export const TestimonialsSection: FC<TestimonialsSectionProps> = ({
             <div className="border-t border-[var(--border)]/50 pt-4 sm:pt-5 flex items-center gap-3">
               <div className="relative w-9 h-9 sm:w-10 sm:h-10 rounded-full border border-[var(--border)] bg-[var(--bg)] overflow-hidden shrink-0 flex items-center justify-center font-serif text-xs sm:text-sm font-bold text-[var(--gold)] shadow-inner">
                 {item.avatar ? (
-                  <Image src={item.avatar} alt={item.name} fill className="object-cover" sizes="40px" />
+                  canUseNextImage(item.avatar) ? (
+                    <Image src={item.avatar} alt={item.name} fill className="object-cover" sizes="40px" />
+                  ) : (
+                    <img
+                      src={item.avatar}
+                      alt={item.name}
+                      className="absolute inset-0 w-full h-full object-cover"
+                      loading="lazy"
+                      decoding="async"
+                    />
+                  )
                 ) : (
                   item.name.slice(0, 2).toUpperCase()
                 )}
