@@ -9,7 +9,7 @@
 
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Save, Search, RotateCcw, Languages } from "lucide-react";
 import { useFeedback } from "@/context/FeedbackContext";
 import { useOptionalStoreSettings } from "@/context/ProductsContext";
@@ -32,7 +32,7 @@ const labelClass =
   "block text-[10px] font-bold uppercase tracking-wider text-[var(--muted)] mb-1";
 
 export default function UiStringsTab() {
-  const { showToast } = useFeedback();
+  const { showToast, showConfirm } = useFeedback();
   const storeSettings = useOptionalStoreSettings();
 
   const [strings, setStrings] = useState<Record<string, string> | null>(null);
@@ -43,7 +43,6 @@ export default function UiStringsTab() {
   const [query, setQuery] = useState("");
   const [isSaving, setIsSaving] = useState(false);
   const [isInitialLoading, setIsInitialLoading] = useState(true);
-  const [hasLoaded, setHasLoaded] = useState(false);
 
   const editableLanguages = useMemo<EditableLanguage[]>(() => {
     const base: EditableLanguage[] = [
@@ -57,22 +56,27 @@ export default function UiStringsTab() {
     return [...base, ...custom];
   }, [storeSettings]);
 
-  if (!hasLoaded) {
-    setHasLoaded(true);
+  useEffect(() => {
+    let cancelled = false;
     void (async () => {
       try {
         const res = await fetch("/api/admin/ui-strings");
         if (!res.ok) throw new Error();
         const data = (await res.json()) as UiStringsResponse;
+        if (cancelled) return;
         setStrings(data.strings);
         setOverrides(data.overrides || {});
       } catch {
-        showToast("Could not load UI strings.", "error");
+        if (!cancelled) showToast("Could not load UI strings.", "error");
       } finally {
-        setIsInitialLoading(false);
+        if (!cancelled) setIsInitialLoading(false);
       }
     })();
-  }
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const sections = useMemo<string[]>(() => {
     if (!strings) return [];
@@ -113,6 +117,26 @@ export default function UiStringsTab() {
 
   const setEntry = (key: string, value: string) => {
     setDirty((prev) => ({ ...prev, [key]: value }));
+  };
+
+  // Switching language drops this language's unsaved edits; when any exist,
+  // the admin confirms first so a stray click cannot wipe a batch of work.
+  const handleLanguageSwitch = (code: string) => {
+    if (code === activeLang) return;
+    const dirtyCount = Object.keys(dirty).length;
+    const discard = () => {
+      setActiveLang(code);
+      setDirty({});
+    };
+    if (dirtyCount === 0) {
+      discard();
+      return;
+    }
+    showConfirm({
+      title: "Discard unsaved changes?",
+      message: `You have ${dirtyCount} unsaved edit${dirtyCount === 1 ? "" : "s"} for ${activeLang.toUpperCase()}. Switching language will discard them.`,
+      onConfirm: discard,
+    });
   };
 
   const revertEntry = (key: string) => {
@@ -162,9 +186,7 @@ export default function UiStringsTab() {
           more) is editable here in any storefront language — no code changes needed. Leave a
           field empty to keep the built-in default. Admin-editable page content lives in the
           <span className="text-[var(--gold)] font-semibold"> Page Manager </span>
-          and
-          <span className="text-[var(--gold)] font-semibold"> Content Translations </span>
-          tabs instead.
+          and each section&apos;s own manager tab instead.
         </p>
       </div>
 
@@ -174,10 +196,7 @@ export default function UiStringsTab() {
             <button
               key={lang.code}
               type="button"
-              onClick={() => {
-                setActiveLang(lang.code);
-                setDirty({});
-              }}
+              onClick={() => handleLanguageSwitch(lang.code)}
               className={
                 "px-4 py-2 text-[10px] font-bold uppercase tracking-wider rounded-xl border transition-all cursor-pointer " +
                 (activeLang === lang.code
